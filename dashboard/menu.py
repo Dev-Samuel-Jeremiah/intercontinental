@@ -45,6 +45,9 @@ DEFAULT_HIDDEN_GROUPS = {'TEACHER': ['grp-admissions', 'grp-idcards-safety'], 'L
 # Links that can never be hidden or closed
 LOCKED = {'dashboard:router'}
 ALWAYS_OPEN_NAMESPACES = {'dashboard'}
+# These apps also hold pages everyone needs (my profile, my results…), so hiding all their links keeps the rest open
+SHARED_NAMESPACES = {'users', 'security', 'idcards', 'safety', 'results', 'timetable', 'payroll', 'finance',
+                     'moments', 'staffchat', 'schoolai'}
 ALWAYS_OPEN = {'users:change_password', 'users:logout', 'security:verify', 'security:setup', 'security:me',
                'security:backup_codes', 'idcards:my_id_card'}
 
@@ -127,17 +130,6 @@ def sections_for(role):
     return out
 
 
-@lru_cache(maxsize=1)
-def _owned_namespaces():
-    """{namespace: group id} for namespaces whose staff links all sit in one section,
-    e.g. every 'admissions:' link is under Admissions."""
-    where = {}
-    for g in sidebar():
-        for i in g['items']:
-            where.setdefault(i['name'].split(':')[0], set()).add(g['id'])
-    return {ns: next(iter(gs)) for ns, gs in where.items() if len(gs) == 1 and ns not in ALWAYS_OPEN_NAMESPACES}
-
-
 # ─────────────────────────────────────────────────────────────────────────────
 # The school's choices
 # ─────────────────────────────────────────────────────────────────────────────
@@ -185,10 +177,11 @@ def save(tenant, role, hidden, user=None, staff=None):
 
 
 def expand(role, hidden):
-    """Add the ids of sections whose every link is hidden (so the whole section disappears)."""
+    """Add the ids of sections with nothing left to show (so the whole section disappears)."""
     out = set(hidden)
-    for g in sections_for(role):
-        if all(i['name'] in out for i in g['items']):
+    offered = {g['id']: g['items'] for g in sections_for(role)}
+    for g in sidebar():
+        if all(i['name'] in out for i in offered.get(g['id'], [])):
             out.add(g['id'])
     return out
 
@@ -228,20 +221,20 @@ def not_shown(request):
 
 
 def blocked(role, hidden, view_name):
-    """Is this page closed to the role? Hidden links are closed, and so is any page of a
-    section that is hidden completely (e.g. every admissions page when Admissions is hidden)."""
+    """Is this page closed to the role? Hidden links are closed, and so is any page of an app
+    whose every link is hidden (e.g. every admissions page when Admissions is hidden)."""
     if not role or not view_name or view_name in ALWAYS_OPEN:
         return False
     ns = view_name.split(':')[0]
     if ns in ALWAYS_OPEN_NAMESPACES:
         return False
-    visible = {i['name'] for g in sections_for(role) for i in g['items'] if i['name'] not in hidden}
-    if view_name in visible:
-        return False
+    offered = {i['name'] for g in sections_for(role) for i in g['items']}
+    if view_name in offered:
+        return view_name in hidden
     if view_name in hidden:
         return True
-    group = _owned_namespaces().get(ns)
-    return bool(group) and group in hidden
+    same_app = {name for name in offered if name.split(':')[0] == ns}
+    return ns not in SHARED_NAMESPACES and bool(same_app) and same_app <= hidden
 
 
 # ─────────────────────────────────────────────────────────────────────────────
