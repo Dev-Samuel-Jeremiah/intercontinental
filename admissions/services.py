@@ -176,10 +176,10 @@ def enrol_applicant(application, actor=None, school_class=None, send_credentials
         'parent_password': parent_password,
     }
 
-    if send_credentials and application.parent_email:
+    if send_credentials and (application.parent_email or application.parent_phone):
         from communications.services import send_login_details
         from lms_project.tasks import run_in_background
-        run_in_background(send_login_details, student, student_password,
+        run_in_background(send_login_details, student, student_password, parent_password,
                           tenant=tenant)
 
     return student, credentials

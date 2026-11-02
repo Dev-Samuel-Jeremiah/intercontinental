@@ -307,3 +307,43 @@ class QuotaAndSiblingTests(TenantTestCase):
         other = make_school('beta')
         set_current_tenant(other)
         self.assertIsNone(find_sibling(other, 'shared@example.com', ''))
+
+
+@override_settings(ROOT_DOMAIN='localhost', ALLOWED_HOSTS=['*'], RUN_TASKS_EAGERLY=True)
+class ParentHandoverTests(TenantTestCase):
+    """What enrolment sends the parent must be what the parent sign-in actually asks for."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        set_current_tenant(self.school)
+        self.jss1 = make_class(self.school, 'JSS 1')
+
+    def enrol(self, **kw):
+        app = Application.objects.create(tenant=self.school, reference='APP-1', full_name='Zainab Yusuf',
+                                         parent_name='Mrs Yusuf', parent_phone='08000000000', applying_for=self.jss1,
+                                         status=Application.ACCEPTED, **kw)
+        return enrol_applicant(app, send_credentials=True)
+
+    def test_a_parent_can_sign_in_with_what_the_email_says(self):
+        from django.core import mail
+        student, cred = self.enrol(parent_email='mum@example.com')
+        email = mail.outbox[-1]
+        html = email.alternatives[0][0]
+        self.assertIn(self.school.name, email.subject)
+        self.assertNotIn('{{', email.subject + html)
+        self.assertIn(cred['parent_password'], html)
+        self.assertNotIn('same as before', html)
+        self.client.logout()
+        self.client.post('/parent/login/', {'admission_number': cred['admission_number'],
+                                            'password': cred['parent_password']}, HTTP_HOST=self.host(self.school))
+        user = User.objects.get(pk=self.client.session['_auth_user_id'])
+        self.assertTrue(user.is_parent)
+
+    def test_a_parent_with_only_a_phone_gets_the_details_by_sms(self):
+        from unittest import mock
+        with mock.patch('communications.services.send_sms', return_value=(True, 'ok')) as sms:
+            student, cred = self.enrol()
+        text = sms.call_args.args[1]
+        self.assertIn(cred['admission_number'], text)
+        self.assertIn(cred['parent_password'], text)

@@ -888,14 +888,14 @@ def send_login_details(student, student_password: str = None,
     from django.conf import settings as dj_settings
     
     school_url  = getattr(dj_settings, 'SCHOOL_PORTAL_URL', 'http://127.0.0.1:8000')
-    school_name = '{{school_name}}'
+    school_name = student.tenant.name
     errors = []
 
     # ── Student username (= admission number) ──────────────────────────────
     student_username = student.admission_number
 
-    # ── Parent username (= parent_email) ──────────────────────────────────
-    parent_username = student.parent_email or '(not set)'
+    # ── Parent username: parents sign in with their child's admission number ──
+    parent_username = student.admission_number
 
     # ── EMAIL ──────────────────────────────────────────────────────────────
     if channel in ('EMAIL', 'BOTH') and student.parent_email:
