@@ -115,7 +115,7 @@ def create_exam(request):
 
     # BASE DATA
     sessions = AcademicSession.objects.all()
-    terms = Term.objects.all()
+    terms = Term.objects.select_related('session').order_by('-session__name', 'name')
 
     # SUBJECTS & CLASSES ACCESS CONTROL
     if is_admin:
@@ -167,6 +167,9 @@ def create_exam(request):
             return _window_error("Choose the start date and time and the end date and time.")
         if end_datetime <= start_datetime:
             return _window_error("The exam must end after it starts — check the end date and time.")
+        # Students only see exams for the active session and term, so the two must belong together.
+        if not terms.filter(pk=request.POST.get('term'), session_id=request.POST.get('session')).exists():
+            return _window_error("That term belongs to a different session. Choose a term from the selected session.")
         try:
             duration = int(request.POST.get('duration_minutes'))
         except (TypeError, ValueError):
@@ -221,6 +224,8 @@ def create_exam(request):
         'classes': classes,
         'sessions': sessions,
         'terms': terms,
+        'active_session': get_active_session(),
+        'active_term': get_active_term(),
         'is_admin': is_admin,
         'hours': hours,
     })

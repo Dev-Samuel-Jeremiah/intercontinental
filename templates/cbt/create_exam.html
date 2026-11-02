@@ -955,10 +955,10 @@ input[type="date"].form-control::-webkit-calendar-picker-indicator {
               <label class="form-label">
                 Academic Session <span class="required-star">*</span>
               </label>
-              <select name="session" class="form-select" required>
+              <select name="session" id="examSession" class="form-select" required>
                 <option value="">— Select Session —</option>
                 {% for session in sessions %}
-                  <option value="{{ session.id }}" {% if session == sessions.0 %}selected{% endif %}>
+                  <option value="{{ session.id }}" {% if session == active_session %}selected{% endif %}>
                     {{ session.name }}
                   </option>
                 {% endfor %}
@@ -969,11 +969,11 @@ input[type="date"].form-control::-webkit-calendar-picker-indicator {
               <label class="form-label">
                 Term <span class="required-star">*</span>
               </label>
-              <select name="term" class="form-select" required>
+              <select name="term" id="examTerm" class="form-select" required>
                 <option value="">— Select Term —</option>
                 {% for term in terms %}
-                  <option value="{{ term.id }}" {% if term == terms.0 %}selected{% endif %}>
-                    {{ term.name }}
+                  <option value="{{ term.id }}" data-session="{{ term.session_id }}" {% if term == active_term %}selected{% endif %}>
+                    {{ term.name }} ({{ term.session.name }}){% if term.is_active %} · active{% endif %}
                   </option>
                 {% endfor %}
               </select>
@@ -1267,6 +1267,21 @@ input[type="date"].form-control::-webkit-calendar-picker-indicator {
 </div>
 
 <!-- AJAX Script -->
+<script>
+  // Only offer the terms of the chosen session: students see exams for the active session and term only.
+  (function () {
+    var session = document.getElementById('examSession'), term = document.getElementById('examTerm');
+    function sync() {
+      Array.prototype.forEach.call(term.options, function (o) {
+        if (!o.value) return;
+        var mine = o.dataset.session === session.value;
+        o.hidden = !mine; o.disabled = !mine;
+        if (!mine && o.selected) term.value = '';
+      });
+    }
+    session.addEventListener('change', sync); sync();
+  })();
+</script>
 <script>
 document.getElementById("subject").addEventListener("change", function () {
   const subjectId = this.value;
