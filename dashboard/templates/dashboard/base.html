@@ -879,9 +879,6 @@
         {% if 'hr:my_hr' not in menu_hidden %}<a href="{% url 'hr:my_hr' %}" class="nav-item" data-tooltip="My HR Record">
           <i class="bi bi-person-badge-fill"></i><span class="ni-label">My HR Record</span>
         </a>{% endif %}
-        {% if 'hr:my_reports' not in menu_hidden %}<a href="{% url 'hr:my_reports' %}" class="nav-item" data-tooltip="My Work Reports">
-          <i class="bi bi-journal-text"></i><span class="ni-label">My Work Reports</span>
-        </a>{% endif %}
         {% if 'payroll:me' not in menu_hidden %}<a href="{% url 'payroll:me' %}" class="nav-item" data-tooltip="My Payslips">
           <i class="bi bi-wallet-fill"></i><span class="ni-label">My Payslips</span>
         </a>{% endif %}
@@ -1986,6 +1983,24 @@
   <div class="nav-module" id="mod-tools" style="--c:#e879f9">
     <button type="button" class="mod-hdr" onclick="toggleModule('mod-tools')" data-tooltip="Reports &amp; Tools" aria-expanded="false"><span class="mod-ic"><i class="bi bi-magic"></i></span><span class="mod-label">Reports &amp; Tools</span><i class="bi bi-chevron-right mod-chev"></i></button>
     <div class="mod-body"><div class="mod-inner">
+    <!-- ── My Reports ── -->
+    {% if user.is_superuser or user.is_staff_user %}
+    {% if user.staff %}
+    {% if 'grp-myreports' not in menu_hidden %}
+    <div class="nav-group" id="grp-myreports">
+      <div class="nav-section-hdr" onclick="toggleGroup('grp-myreports')">
+        <span class="sec-label">My Reports</span>
+        <i class="bi bi-chevron-down sec-icon"></i>
+      </div>
+      <div class="group-items">
+        {% if 'hr:my_reports' not in menu_hidden %}<a href="{% url 'hr:my_reports' %}" class="nav-item" data-tooltip="My Work Reports">
+          <i class="bi bi-journal-text"></i><span class="ni-label">My Work Reports</span>
+        </a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% endif %}
     <!-- ── Reports & Analytics ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if user.is_superuser or user.staff.role == 'ADMIN' or user.staff.role == 'ACCOUNT' %}
