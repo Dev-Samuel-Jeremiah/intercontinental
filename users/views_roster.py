@@ -41,6 +41,11 @@ def class_arms(request):
             if action == 'add':
                 cls = roster.add_class(request.tenant, request.POST.get('name'))
                 messages.success(request, f'{cls.name} created.')
+            elif action == 'edit':
+                cls = get_object_or_404(Class, pk=request.POST.get('class_id'))
+                old = roster.edit_class(cls, request.POST.get('name'), request.POST.get('level'),
+                                        request.POST.get('arm'))
+                messages.success(request, f'{old} is now {cls.name}.' if old != cls.name else f'{cls.name} saved.')
             elif action == 'delete':
                 name = roster.delete_class(get_object_or_404(Class, pk=request.POST.get('class_id')))
                 messages.success(request, f'{name} deleted.')
@@ -59,11 +64,12 @@ def class_arms(request):
                                  if n else 'Every class already has a level.')
             elif action == 'update':
                 cls = get_object_or_404(Class, pk=request.POST.get('class_id'))
-                level = ' '.join((request.POST.get('level') or '').split())
-                arm = ' '.join((request.POST.get('arm') or '').split())
-                roster.check_level_and_arm(level, arm)
-                cls.level, cls.arm = level, arm
-                cls.save(update_fields=['level', 'arm'])
+                if 'level' in request.POST or 'arm' in request.POST:
+                    level = ' '.join((request.POST.get('level') or '').split())
+                    arm = ' '.join((request.POST.get('arm') or '').split())
+                    roster.check_level_and_arm(level, arm)
+                    cls.level, cls.arm = level, arm
+                    cls.save(update_fields=['level', 'arm'])
                 ids = [i for i in request.POST.getlist('form_teachers') if i.isdigit()]
                 cls.form_teachers.set(Staff.objects.filter(tenant=request.tenant, pk__in=ids))
                 messages.success(request, f'{cls.name} saved.')

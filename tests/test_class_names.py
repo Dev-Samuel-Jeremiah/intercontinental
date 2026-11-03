@@ -78,3 +78,41 @@ class ClassesPageTests(TenantTestCase):
         self.post(action='delete', class_id=cls.pk)
         self.assertFalse(Class.objects.filter(name='Sneaky').exists())
         self.assertTrue(Class.objects.filter(pk=cls.pk).exists())
+
+
+class EditClassTests(TenantTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        self.client.force_login(make_admin(self.school))
+        set_current_tenant(self.school)
+        self.cls = Class.objects.create(tenant=self.school, name='Grade 1A', level='Grade 1', arm='A')
+
+    def edit(self, **data):
+        return self.client.post(URL, {'action': 'edit', 'class_id': self.cls.pk, 'level': self.cls.level,
+                                      'arm': self.cls.arm, **data}, HTTP_HOST=self.host(self.school), follow=True)
+
+    def test_the_card_has_an_edit_button(self):
+        page = self.client.get(URL, HTTP_HOST=self.host(self.school))
+        self.assertContains(page, f'data-edit="{self.cls.pk}"')
+        self.assertContains(page, 'name="action" value="edit"')
+
+    def test_renaming_moves_level_and_arm_with_the_name(self):
+        self.assertContains(self.edit(name='  JSS 1B '), 'Grade 1A is now JSS 1B.')
+        self.cls.refresh_from_db()
+        self.assertEqual((self.cls.name, self.cls.level, self.cls.arm), ('JSS 1B', 'JSS 1', 'B'))
+
+    def test_name_level_and_arm_can_be_set_together(self):
+        self.edit(name='Bright Sparks', level='Grade 1', arm='Bright Sparks')
+        self.cls.refresh_from_db()
+        self.assertEqual((self.cls.name, self.cls.level, self.cls.arm), ('Bright Sparks', 'Grade 1', 'Bright Sparks'))
+
+    def test_bad_names_are_refused(self):
+        Class.objects.create(tenant=self.school, name='Grade 2')
+        self.assertContains(self.edit(name='grade 2'), 'A class called &quot;grade 2&quot; already exists.')
+        self.assertContains(self.edit(name=' '), 'Type the name of the class.')
+        self.assertContains(self.edit(name='Grade 1A', arm='x' * 31), 'is too long')
+        self.cls.refresh_from_db()
+        self.assertEqual((self.cls.name, self.cls.arm), ('Grade 1A', 'A'))
+        self.assertContains(self.edit(name='grade 1a'), 'grade 1a')        # its own name in new capitals is fine

@@ -119,6 +119,28 @@ def add_class(tenant, name):
     return Class.objects.create(tenant=tenant, name=name, level=level, arm=arm)
 
 
+def edit_class(cls, name, level, arm):
+    """Rename a class and set its level and arm. If only the name changed, level and arm follow the name."""
+    name = ' '.join((name or '').split())
+    level = ' '.join((level or '').split())
+    arm = ' '.join((arm or '').split())
+    if not name:
+        raise RosterError('Type the name of the class.')
+    if len(name) > NAME_MAX:
+        raise RosterError(f'That name is too long: use at most {NAME_MAX} characters.')
+    if Class.objects.filter(tenant=cls.tenant, name__iexact=name).exclude(pk=cls.pk).exists():
+        raise RosterError(f'A class called "{name}" already exists.')
+    if name != cls.name and (level, arm) == (cls.level, cls.arm):
+        level, arm = split_class_name(name)
+        if len(level) > LEVEL_MAX or len(arm) > ARM_MAX:
+            level, arm = name[:LEVEL_MAX], ''
+    check_level_and_arm(level, arm)
+    old = cls.name
+    cls.name, cls.level, cls.arm = name, level, arm
+    cls.save(update_fields=['name', 'level', 'arm'])
+    return old
+
+
 def delete_class(cls):
     """Delete an empty class. A class with students or records (attendance, results…) is kept,
     because deleting it would delete those records too."""

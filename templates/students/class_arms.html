@@ -33,9 +33,20 @@
   .ft-row:has(input:checked){color:var(--white);font-weight:600}
   .add-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem;margin-bottom:1.2rem}
   .add-two .panel{margin:0}
-  .arm form.del{display:block;margin-top:.35rem}
-  .del-btn{background:none;border:0;padding:.25rem 0;color:#ff8a8a;font:inherit;font-size:.76rem;cursor:pointer;opacity:.8}
-  .del-btn:hover{opacity:1;text-decoration:underline}
+  .arm-actions{display:flex;align-items:center;gap:1.1rem;margin-top:.45rem}
+  .arm form.del{display:block;margin:0}
+  .del-btn,.edit-btn{background:none;border:0;padding:.25rem 0;font:inherit;font-size:.76rem;cursor:pointer;opacity:.85}
+  .del-btn{color:#ff8a8a}
+  .edit-btn{color:var(--champagne-lt)}
+  .del-btn:hover,.edit-btn:hover{opacity:1;text-decoration:underline}
+  .arm form.edit{display:grid;grid-template-columns:1fr 1fr;gap:.45rem;margin-top:.7rem;padding:.75rem;border-radius:10px;
+    background:rgba(244,210,31,.05);border:1px solid rgba(244,210,31,.25)}
+  .arm form.edit[hidden]{display:none}
+  .arm form.edit label{display:grid;gap:.25rem;font-size:.7rem;color:var(--slate2);font-weight:600}
+  .arm form.edit label:first-of-type{grid-column:1/-1}
+  .arm form.edit .edit-actions{grid-column:1/-1;display:flex;gap:.4rem}
+  .arm form.edit .edit-actions button{grid-column:auto}
+  .arm form.edit .hint{grid-column:1/-1;margin:0;font-size:.7rem}
 </style>
 <div class="fin-head">
   <div>
@@ -88,8 +99,6 @@
       {% with names=c.form_teacher_names %}<div class="hint">{% if names %}Form teacher{{ c.form_teachers.all|length|pluralize }}: {{ names }}{% else %}No form teacher{% endif %}</div>{% endwith %}
       <form method="post">{% csrf_token %}
         <input type="hidden" name="action" value="update"><input type="hidden" name="class_id" value="{{ c.id }}">
-        <input name="level" value="{{ c.level }}" placeholder="Level" maxlength="40">
-        <input name="arm" value="{{ c.arm }}" placeholder="Arm" maxlength="30">
         <details class="ft">
           <summary><i class="bi bi-people"></i><span class="ft-sum{% if not c.form_teacher_names %} none{% endif %}">{{ c.form_teacher_names|default:"Choose form teachers" }}</span><i class="bi bi-chevron-down"></i></summary>
           <div class="ft-box">
@@ -101,10 +110,24 @@
         </details>
         <button class="fin-btn fin-btn-sm" type="submit">Save</button>
       </form>
-      <form method="post" class="del" onsubmit="return confirm('Delete {{ c.name|escapejs }}? Only an empty class can be deleted.')">{% csrf_token %}
-        <input type="hidden" name="action" value="delete"><input type="hidden" name="class_id" value="{{ c.id }}">
-        <button class="del-btn" type="submit"><i class="bi bi-trash3"></i> Delete class</button>
+      <form method="post" class="edit" id="edit-{{ c.id }}" hidden>{% csrf_token %}
+        <input type="hidden" name="action" value="edit"><input type="hidden" name="class_id" value="{{ c.id }}">
+        <label>Class name<input name="name" value="{{ c.name }}" required maxlength="50"></label>
+        <label>Level<input name="level" value="{{ c.level }}" placeholder="JSS 1" maxlength="40"></label>
+        <label>Arm<input name="arm" value="{{ c.arm }}" placeholder="A" maxlength="30"></label>
+        <div class="edit-actions">
+          <button class="fin-btn fin-btn-sm fin-btn-gold" type="submit"><i class="bi bi-check2"></i> Save changes</button>
+          <button class="fin-btn fin-btn-sm" type="button" data-cancel="{{ c.id }}">Cancel</button>
+        </div>
+        <p class="hint">Change just the name and the level and arm follow it, e.g. “JSS 1B” → level JSS 1, arm B.</p>
       </form>
+      <div class="arm-actions">
+        <button class="edit-btn" type="button" data-edit="{{ c.id }}" aria-controls="edit-{{ c.id }}" aria-expanded="false"><i class="bi bi-pencil-square"></i> Edit</button>
+        <form method="post" class="del" onsubmit="return confirm('Delete {{ c.name|escapejs }}? Only an empty class can be deleted.')">{% csrf_token %}
+          <input type="hidden" name="action" value="delete"><input type="hidden" name="class_id" value="{{ c.id }}">
+          <button class="del-btn" type="submit"><i class="bi bi-trash3"></i> Delete class</button>
+        </form>
+      </div>
     </div>
     {% endfor %}
   </div>
@@ -113,6 +136,18 @@
 <div class="panel"><div class="empty"><i class="bi bi-building"></i><p>No classes yet. Add a class, or a level and its arms, above.</p></div></div>
 {% endfor %}
 <script>
+  // Edit: open the class's edit form on its card
+  document.querySelectorAll('[data-edit]').forEach(function (btn) {
+    var form = document.getElementById('edit-' + btn.getAttribute('data-edit'));
+    btn.addEventListener('click', function () {
+      form.hidden = !form.hidden;
+      btn.setAttribute('aria-expanded', form.hidden ? 'false' : 'true');
+      if (!form.hidden) form.querySelector('[name=name]').focus();
+    });
+    form.querySelector('[data-cancel]').addEventListener('click', function () {
+      form.reset(); form.hidden = true; btn.setAttribute('aria-expanded', 'false');
+    });
+  });
   // Form teacher picker: show the ticked names on the closed list, and filter by name
   document.querySelectorAll('.ft').forEach(function (box) {
     var sum = box.querySelector('.ft-sum'), find = box.querySelector('.ft-find');
