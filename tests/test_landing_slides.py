@@ -1,6 +1,7 @@
 """
-Home page photo slides: uploaded from General Settings (many at once, made web-sized), captioned,
-reordered, hidden or deleted, and played as a slideshow on the public home page.
+Home page photo carousel: photos uploaded from General Settings (many at once, in batches, made
+web-sized with a small card copy), captioned, reordered, hidden or deleted one by one or many at once,
+and shown on the public home page as a row of picture cards that open full size.
 """
 import io
 import shutil
@@ -48,41 +49,73 @@ class LandingSlideTests(TenantTestCase):
 
     def test_many_photos_at_once_are_made_web_sized(self):
         page = self.post({'action': 'add_slides', 'slides': [photo('a.jpg'), photo('b.png', fmt='PNG')]})
-        self.assertContains(page, '2 photos added to the slideshow.')
+        self.assertContains(page, '2 photos added to the carousel.')
         slides = list(LandingSlide.objects.filter(tenant=self.school))
         self.assertEqual([s.order for s in slides], [1, 2])
         with Image.open(slides[0].image.path) as img:
-            self.assertEqual(img.width, 1920)
-            self.assertEqual(img.format, 'JPEG')
+            self.assertEqual((img.width, img.format), (1920, 'JPEG'))
+        with Image.open(slides[0].thumb.path) as img:
+            self.assertEqual(img.width, 720)                                      # the card copy
+        self.assertEqual(slides[0].card_url, slides[0].thumb.url)
+
+    def test_the_uploader_sends_batches_and_gets_a_short_answer(self):
+        self.client.force_login(self.admin)
+        r = self.client.post('/settings/', {'action': 'add_slides', 'slides': [photo('a.jpg'), photo('b.jpg')]},
+                             HTTP_HOST=self.host(self.school), HTTP_X_REQUESTED_WITH='XMLHttpRequest')
+        self.assertEqual(r.json(), {'ok': True, 'added': 2, 'skipped': []})
 
     def test_the_home_page_plays_the_shown_slides(self):
-        self.assertNotContains(self.home(), 'id="show"')                  # no photos: no slideshow
+        self.assertNotContains(self.home(), 'id="crTrack"')               # no photos: no carousel
         self.post({'action': 'add_slides', 'slides': [photo('a.jpg'), photo('b.jpg'), photo('c.jpg')]})
         a, b, c = LandingSlide.objects.filter(tenant=self.school)
         self.post({'action': 'save_slides', f'title_{a.pk}': 'Sports day', f'caption_{a.pk}': 'Blue house wins',
                    f'active_{a.pk}': '1', f'title_{b.pk}': '', f'caption_{b.pk}': '', f'active_{b.pk}': '1',
                    f'title_{c.pk}': 'Hidden', f'caption_{c.pk}': ''})
         page = self.home()
-        self.assertContains(page, 'id="show"')
+        self.assertContains(page, 'id="crTrack"')
         self.assertContains(page, 'Sports day')
         self.assertContains(page, 'Blue house wins')
         self.assertNotContains(page, 'Hidden')
-        self.assertContains(page, '1</span> / 2')
+        self.assertContains(page, '2 photos')
+        self.assertContains(page, f'data-full="{a.image.url}"')                 # a card opens the full photo
+        self.assertContains(page, f'src="{a.card_url}"')
 
     def test_reorder_and_delete(self):
         self.post({'action': 'add_slides', 'slides': [photo('a.jpg'), photo('b.jpg')]})
         a, b = LandingSlide.objects.filter(tenant=self.school)
-        self.post({'action': 'move_slide', 'slide': b.pk, 'dir': 'up'})
+        self.post({'action': 'save_slides', f'title_{a.pk}': '', f'order_{a.pk}': '2', f'active_{a.pk}': '1',
+                   f'title_{b.pk}': '', f'order_{b.pk}': '1', f'active_{b.pk}': '1'})        # dragged into a new order
         self.assertEqual(list(LandingSlide.objects.filter(tenant=self.school)), [b, a])
         self.assertContains(self.post({'action': 'delete_slide', 'slide': a.pk}), 'Photo removed')
         self.assertEqual(list(LandingSlide.objects.filter(tenant=self.school)), [b])
 
-    def test_bad_files_are_refused(self):
-        fake = SimpleUploadedFile('x.jpg', b'not a picture', content_type='image/jpeg')
+    def test_a_bad_file_is_skipped_and_named(self):
+        fake = SimpleUploadedFile('broken.jpg', b'not a picture', content_type='image/jpeg')
         page = self.post({'action': 'add_slides', 'slides': [photo('a.jpg'), fake]})
-        self.assertContains(page, 'not a picture we can read')
-        self.assertFalse(LandingSlide.objects.exists())                   # nothing saved when one is bad
+        self.assertContains(page, '1 photo added to the carousel.')
+        self.assertContains(page, 'broken.jpg')
+        self.assertEqual(LandingSlide.objects.count(), 1)
         self.assertContains(self.post({'action': 'add_slides'}), 'Choose one or more photos')
+
+    def test_many_at_once_hide_show_delete(self):
+        self.post({'action': 'add_slides', 'slides': [photo('a.jpg'), photo('b.jpg'), photo('c.jpg')]})
+        a, b, c = LandingSlide.objects.filter(tenant=self.school)
+        self.assertContains(self.post({'action': 'bulk_slides', 'op': 'hide', 'pick': [a.pk, b.pk]}), '2 photos hidden.')
+        self.assertEqual(list(LandingSlide.objects.filter(active=True)), [c])
+        self.post({'action': 'bulk_slides', 'op': 'show', 'pick': [a.pk]})
+        self.assertContains(self.post({'action': 'bulk_slides', 'op': 'delete', 'pick': [b.pk, c.pk]}), '2 photos deleted.')
+        self.assertEqual(list(LandingSlide.objects.all()), [a])
+        self.assertContains(self.post({'action': 'bulk_slides', 'op': 'delete'}), 'Tick the photos first.')
+
+    def test_the_limit(self):
+        from saas_admin import services
+        services.SLIDE_LIMIT, old = 2, services.SLIDE_LIMIT
+        try:
+            page = self.post({'action': 'add_slides', 'slides': [photo('a.jpg'), photo('b.jpg'), photo('c.jpg')]})
+        finally:
+            services.SLIDE_LIMIT = old
+        self.assertContains(page, '2 photos added')
+        self.assertContains(page, 'c.jpg: over the limit')
 
     def test_only_administrators_and_their_own_school(self):
         self.post({'action': 'add_slides', 'slides': [photo()]}, user=make_teacher(self.school))
@@ -96,5 +129,5 @@ class LandingSlideTests(TenantTestCase):
     def test_the_settings_card(self):
         self.client.force_login(self.admin)
         page = self.client.get('/settings/', HTTP_HOST=self.host(self.school))
-        self.assertContains(page, 'Home Page Photo Slides')
+        self.assertContains(page, 'Home Page Photo Carousel')
         self.assertContains(page, 'name="slides"')

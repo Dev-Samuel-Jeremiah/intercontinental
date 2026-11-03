@@ -54,12 +54,24 @@ def school_settings(request):
             return redirect('school_settings:home')
 
         # ── Home page photo slides ──────────────────────────────────────
-        elif action in ('add_slides', 'save_slides', 'move_slide', 'delete_slide'):
+        elif action in ('add_slides', 'save_slides', 'move_slide', 'delete_slide', 'bulk_slides'):
+            from django.http import JsonResponse
             from saas_admin import services as site
+            batch = request.headers.get('x-requested-with') == 'XMLHttpRequest'     # the uploader sends photos in batches
             try:
                 if action == 'add_slides':
-                    added = site.add_slides(tenant, request.FILES.getlist('slides'))
-                    messages.success(request, f'{len(added)} photo{"s" if len(added) != 1 else ""} added to the slideshow.')
+                    added, skipped = site.add_slides(tenant, request.FILES.getlist('slides'))
+                    if batch:
+                        return JsonResponse({'ok': True, 'added': len(added), 'skipped': skipped})
+                    if added:
+                        messages.success(request, f'{len(added)} photo{"s" if len(added) != 1 else ""} added to the carousel.')
+                    if skipped:
+                        messages.error(request, 'Not added: ' + '; '.join(skipped[:8]) + (' …' if len(skipped) > 8 else ''))
+                elif action == 'bulk_slides':
+                    op = request.POST.get('op')
+                    n = site.bulk_slides(tenant, request.POST.getlist('pick'), op)
+                    messages.success(request, f'{n} photo{"s" if n != 1 else ""} ' +
+                                     {'delete': 'deleted', 'hide': 'hidden', 'show': 'shown'}[op] + '.')
                 elif action == 'save_slides':
                     site.save_slides(tenant, request.POST)
                     messages.success(request, 'Slideshow saved.')
@@ -69,6 +81,8 @@ def school_settings(request):
                     site.delete_slide(tenant, int(request.POST.get('slide') or 0))
                     messages.success(request, 'Photo removed from the slideshow.')
             except site.PlatformError as problem:
+                if batch:
+                    return JsonResponse({'ok': False, 'message': str(problem)})
                 messages.error(request, str(problem))
             return redirect(_SLIDES)
 

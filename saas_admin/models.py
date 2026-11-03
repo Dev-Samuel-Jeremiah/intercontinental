@@ -513,6 +513,8 @@ class LandingSlide(models.Model):
     """One photo of the slideshow on the public home page, uploaded from General Settings."""
     tenant = models.ForeignKey(TENANT, on_delete=models.CASCADE, related_name='landing_slides')
     image = models.ImageField(upload_to='landing/slides/')
+    thumb = models.ImageField(upload_to='landing/slides/cards/', blank=True,
+                              help_text='A small copy for the cards, so hundreds of photos load quickly')
     title = models.CharField(max_length=80, blank=True)
     caption = models.CharField(max_length=160, blank=True)
     order = models.PositiveSmallIntegerField(default=0)
@@ -524,3 +526,7 @@ class LandingSlide(models.Model):
 
     def __str__(self):
         return self.title or f'Slide {self.pk}'
+
+    @property
+    def card_url(self):
+        return self.thumb.url if self.thumb else self.image.url

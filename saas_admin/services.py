@@ -160,12 +160,13 @@ def save_landing(tenant, data, files):
     return page
 
 
-SLIDE_LIMIT = 30
-SLIDE_WIDTH = 1920
+SLIDE_LIMIT = 400
+SLIDE_WIDTH = 1920          # the full photo, shown when a card is opened
+CARD_WIDTH = 720            # the card on the home page
 
 
-def _slide_file(upload):
-    """The photo made ready for the web: no wider than 1920 px, turned the right way up, saved as JPEG."""
+def _slide_files(upload):
+    """(full photo, card copy): turned the right way up, no wider than 1920 / 720 px, saved as JPEG."""
     import io
     import os
     from django.core.files.base import ContentFile
@@ -174,30 +175,64 @@ def _slide_file(upload):
     img = ImageOps.exif_transpose(Image.open(upload))
     if img.mode not in ('RGB', 'L'):
         img = img.convert('RGB')
-    if img.width > SLIDE_WIDTH:
-        img = img.resize((SLIDE_WIDTH, round(img.height * SLIDE_WIDTH / img.width)), Image.LANCZOS)
-    out = io.BytesIO()
-    img.save(out, 'JPEG', quality=84, optimize=True, progressive=True)
-    name = os.path.splitext(os.path.basename(upload.name))[0][:60] or 'slide'
-    return ContentFile(out.getvalue(), name=f'{name}.jpg')
+    name = os.path.splitext(os.path.basename(upload.name))[0][:60] or 'photo'
+    out = []
+    for width, quality in ((SLIDE_WIDTH, 84), (CARD_WIDTH, 80)):
+        copy = img if img.width <= width else img.resize((width, round(img.height * width / img.width)), Image.LANCZOS)
+        buf = io.BytesIO()
+        copy.save(buf, 'JPEG', quality=quality, optimize=True, progressive=True)
+        out.append(ContentFile(buf.getvalue(), name=f'{name}.jpg'))
+    return out
 
 
 def add_slides(tenant, uploads):
-    """Add photos to the home-page slideshow. Every photo is checked before any is saved."""
+    """Add photos to the home-page carousel. A file that is not a usable picture is skipped and named.
+    Returns (added, skipped) where skipped is a list of plain reasons."""
+    from django.db.models import Max
     from .models import LandingSlide
     uploads = [u for u in uploads if u]
     if not uploads:
         raise PlatformError('Choose one or more photos to add.')
     have = LandingSlide.objects.filter(tenant=tenant).count()
-    if have + len(uploads) > SLIDE_LIMIT:
-        raise PlatformError(f'The slideshow holds up to {SLIDE_LIMIT} photos; you have {have}. '
-                            f'Delete some first, or add fewer.')
-    for n, upload in enumerate(uploads, start=1):
-        _check_image(upload, f'Photo {n} ({upload.name})' if len(uploads) > 1 else 'Photo')
-    from django.db.models import Max
-    start = (LandingSlide.objects.filter(tenant=tenant).aggregate(m=Max('order'))['m'] or 0) + 1
-    return [LandingSlide.objects.create(tenant=tenant, image=_slide_file(u), order=start + i)
-            for i, u in enumerate(uploads)]
+    if have >= SLIDE_LIMIT:
+        raise PlatformError(f'The carousel already holds {SLIDE_LIMIT} photos, the most it can. Delete some first.')
+    room = SLIDE_LIMIT - have
+    skipped = [f'{u.name}: over the limit of {SLIDE_LIMIT} photos' for u in uploads[room:]]
+    order = (LandingSlide.objects.filter(tenant=tenant).aggregate(m=Max('order'))['m'] or 0) + 1
+    added = []
+    for upload in uploads[:room]:
+        try:
+            _check_image(upload, upload.name)
+            full, card = _slide_files(upload)
+        except PlatformError as problem:
+            skipped.append(str(problem))
+            continue
+        except Exception:
+            skipped.append(f'{upload.name}: that file is not a picture we can read.')
+            continue
+        added.append(LandingSlide.objects.create(tenant=tenant, image=full, thumb=card, order=order))
+        order += 1
+    return added, skipped
+
+
+def bulk_slides(tenant, ids, op):
+    """Hide, show or delete many photos at once."""
+    from .models import LandingSlide
+    slides = LandingSlide.objects.filter(tenant=tenant, pk__in=[i for i in ids if str(i).isdigit()])
+    n = slides.count()
+    if not n:
+        raise PlatformError('Tick the photos first.')
+    if op == 'delete':
+        for s in slides:
+            s.image.delete(save=False)
+            if s.thumb:
+                s.thumb.delete(save=False)
+        slides.delete()
+    elif op in ('hide', 'show'):
+        slides.update(active=op == 'show')
+    else:
+        raise PlatformError('Choose what to do with the ticked photos.')
+    return n
 
 
 def save_slides(tenant, data):
@@ -236,6 +271,8 @@ def delete_slide(tenant, pk):
     if slide is None:
         raise PlatformError('That photo has already been removed.')
     slide.image.delete(save=False)
+    if slide.thumb:
+        slide.thumb.delete(save=False)
     slide.delete()
 
 
