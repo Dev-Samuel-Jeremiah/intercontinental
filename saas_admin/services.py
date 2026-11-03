@@ -292,8 +292,13 @@ def landing_content(tenant):
     from urllib.parse import quote
     where = (page.map_location if page and page.map_location else '') or DEFAULT_MAP_LOCATION
     q = quote(where)
+    from types import SimpleNamespace
     from .models import LandingSlide
     slides = list(LandingSlide.objects.filter(tenant=tenant, active=True)) if tenant else []
+    if not slides:          # until the school adds its own, the carousel shows the home page's own pictures
+        slides = [SimpleNamespace(image=SimpleNamespace(url=url), card_url=url, title=title, caption=caption)
+                  for url, title, caption in [(hero_image, 'Our campus', 'A calm place to learn, set apart from the city')] +
+                  [(p['url'], p['title'], p['label']) for p in photos]]
     return {'hero_image': hero_image, 'hero_video': video, 'photos': photos, 'page': page, 'slides': slides,
             'map_location': where,
             'map_embed': f'https://www.google.com/maps?q={q}&z=17&output=embed',

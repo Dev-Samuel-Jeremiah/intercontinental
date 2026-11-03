@@ -65,7 +65,9 @@ class LandingSlideTests(TenantTestCase):
         self.assertEqual(r.json(), {'ok': True, 'added': 2, 'skipped': []})
 
     def test_the_home_page_plays_the_shown_slides(self):
-        self.assertNotContains(self.home(), 'id="crTrack"')               # no photos: no carousel
+        before = self.home()                                              # none uploaded: the built-in pictures
+        self.assertContains(before, 'id="crTrack"')
+        self.assertContains(before, 'Our campus')
         self.post({'action': 'add_slides', 'slides': [photo('a.jpg'), photo('b.jpg'), photo('c.jpg')]})
         a, b, c = LandingSlide.objects.filter(tenant=self.school)
         self.post({'action': 'save_slides', f'title_{a.pk}': 'Sports day', f'caption_{a.pk}': 'Blue house wins',
