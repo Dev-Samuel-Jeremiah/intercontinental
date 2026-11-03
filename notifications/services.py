@@ -72,6 +72,7 @@ def notify(tenant, kind, title, audience, *, recipient=None, student=None, schoo
         n = build(tenant, kind, title, audience, recipient=recipient, student=student, school_class=school_class,
                   body=body, url=url, icon=icon, level=level, actor=actor, admin_feed=admin_feed, dedupe=dedupe)
         n.save()
+        _push(tenant, [n])
         return n
     except (IntegrityError, ValueError):
         import logging
@@ -101,7 +102,18 @@ def notify_many(tenant, items):
         batch_keys.add(n.dedupe_key)
         fresh.append(n)
     N.objects.bulk_create(fresh, batch_size=500)
+    _push(tenant, fresh)
     return len(fresh)
+
+
+def _push(tenant, items):
+    """Also send the notices to the phones of people who have the school's app (mobileapp/push.py)."""
+    try:
+        from mobileapp.push import push_notifications
+        push_notifications(tenant, items)
+    except Exception:
+        import logging
+        logging.getLogger(__name__).exception('Could not queue push notifications')
 
 
 def to_user(user, kind, title, **kw):

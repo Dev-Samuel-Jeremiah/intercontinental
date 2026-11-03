@@ -100,6 +100,7 @@ INSTALLED_APPS = [
     'moments.apps.MomentsConfig',
     'labs.apps.LabsConfig',
     'schoolai.apps.SchoolaiConfig',
+    'mobileapp.apps.MobileappConfig',
 ]
 
 MIDDLEWARE = [
@@ -113,6 +114,8 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'tenants.middleware.TenantMiddleware',
     'lms_project.middleware.OneSessionPerBrowserMiddleware',
+    # Android / iPhone app: keeps app users signed in and adds the phone features to every page
+    'mobileapp.middleware.MobileAppMiddleware',
     'security.middleware.LoginThrottleMiddleware',
     'security.middleware.SecurityGateMiddleware',
     'security.middleware.SecurityHeadersMiddleware',
@@ -341,6 +344,21 @@ CSP_EXTRA = {}            # e.g. {'script-src': ['https://example.com']}
 SECURITY_CONTACT_EMAIL = config('SECURITY_CONTACT_EMAIL', default='')
 # Extra addresses (comma-separated) for technical and security alerts, besides ADMIN_EMAIL.
 IT_ALERT_EMAILS = config('IT_ALERT_EMAILS', default='')
+
+# ── Android / iPhone app (mobileapp, mobile/) ──────────────────────────────
+# The apps show this website, so anything released here appears in them at once.
+# Must match appendUserAgent in mobile/capacitor.config.json.
+APP_USER_AGENT = config('APP_USER_AGENT', default='IntercontinentalSchoolApp')
+# How long the app keeps someone signed in without being used (0 = sign out when the app closes).
+APP_SESSION_DAYS = config('APP_SESSION_DAYS', default=14, cast=int)
+# Phones with an older app than APP_MIN_VERSION are asked to update from the store.
+# Only needed after a change to the native shell itself (rare) — never for website changes.
+APP_MIN_VERSION = config('APP_MIN_VERSION', default='1.0.0')
+APP_LATEST_VERSION = config('APP_LATEST_VERSION', default='1.0.0')
+APP_ANDROID_URL = config('APP_ANDROID_URL', default='')
+APP_IOS_URL = config('APP_IOS_URL', default='')
+# Firebase service-account JSON for push notifications; leave blank to turn pushes off.
+FCM_SERVICE_ACCOUNT_FILE = config('FCM_SERVICE_ACCOUNT_FILE', default='') if not TESTING else ''
 
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'Africa/Lagos'

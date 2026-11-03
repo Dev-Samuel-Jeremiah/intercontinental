@@ -68,6 +68,13 @@ Backups**. Both keep 14 days. Copy a recent one off the server regularly.
 Other apps provide their own management commands (reminders, retention and so
 on). Run `python manage.py help` to see them.
 
+## Android and iPhone app
+
+`mobile/` is the school's app for Google Play and the App Store. It opens this
+website, so every change released here appears in the app at once, with no
+store update. Push notifications come from the bell (`mobileapp/`).
+Step-by-step guide: **[mobile/PUBLISHING.md](mobile/PUBLISHING.md)**.
+
 ## Production notes
 
 **Full step-by-step guide: [deploy/DEPLOY.md](deploy/DEPLOY.md)** — Ubuntu VPS,
