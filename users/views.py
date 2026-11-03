@@ -62,7 +62,7 @@ from .forms import (
     StaffForm,
     StudentForm,
     ClassForm,
-
+    GRADE_CHOICES,
 )
 from .models import Student as LocalStudent, Attendance as LocalAttendance
 
@@ -1278,15 +1278,17 @@ def manage_classes(request):
     classes = Class.objects.all()
     form = ClassForm(request.POST or None)
     if request.method == "POST" and form.is_valid():
-        grade_name = form.cleaned_data['name']
-        if Class.objects.filter(name=grade_name).exists():
-            messages.warning(request, f"{grade_name} already exists.")
-        else:
-            form.save()
-            messages.success(request, f"{grade_name} created successfully!")
+        from .roster import split_class_name
+        cls = form.save(commit=False)
+        cls.level, cls.arm = split_class_name(cls.name)
+        cls.save()
+        messages.success(request, f"{cls.name} created successfully!")
         return redirect('users:manage_classes')
 
-    return render(request, 'admin/manage_classes.html', {'classes': classes, 'form': form})
+    return render(request, 'admin/manage_classes.html', {
+        'classes': classes, 'form': form,
+        'suggestions': [n for n, _ in GRADE_CHOICES if n.lower() not in {c.name.lower() for c in classes}],
+    })
 
 
 @login_required

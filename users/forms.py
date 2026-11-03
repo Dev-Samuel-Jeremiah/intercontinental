@@ -113,14 +113,26 @@ GRADE_CHOICES = [
 ]
 
 class ClassForm(forms.ModelForm):
-    name = forms.ChoiceField(
-        choices=GRADE_CHOICES,
-        widget=forms.Select(attrs={'class': 'form-control'})
+    """Any class name the school uses; the usual ones are offered as suggestions while typing."""
+    name = forms.CharField(
+        label='Class name', max_length=Class._meta.get_field('name').max_length,
+        error_messages={'required': 'Type the name of the class.',
+                        'max_length': 'That name is too long: use at most %(limit_value)d characters.'},
+        widget=forms.TextInput(attrs={'class': 'form-control', 'list': 'classSuggestions', 'autocomplete': 'off',
+                                      'placeholder': 'e.g. JSS 1, Nursery 2, Year 7, Bright Sparks'}),
     )
 
     class Meta:
         model  = Class
         fields = ['name']
+
+    def clean_name(self):
+        name = ' '.join(self.cleaned_data['name'].split())
+        if not name:
+            raise forms.ValidationError('Type the name of the class.')
+        if Class.objects.filter(name__iexact=name).exists():
+            raise forms.ValidationError(f'A class called "{name}" already exists.')
+        return name
 
 
 # ─── Subject Assignment Forms ─────────────────────────────────────────────────
