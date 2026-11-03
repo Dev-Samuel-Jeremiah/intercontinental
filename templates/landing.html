@@ -329,7 +329,9 @@
   .lb button:hover{background:var(--champagne);color:#0a1f44}
   .lb .x{top:16px;right:16px}.lb .pv{left:18px;top:50%;margin-top:-26px}.lb .nx{right:18px;top:50%;margin-top:-26px}
   @media (max-width:960px){ .ph{flex-basis:calc((100vw - 32px - 22px)/2.15)} }
-  @media (max-width:560px){ .ph{flex-basis:78vw;border-radius:20px} .cr-track{gap:14px} .cr-ctrl .cr-btn{display:none} .photos{padding:44px 0 24px}
+  @media (max-width:560px){ .ph{flex-basis:78vw;border-radius:20px;scroll-snap-align:center}
+    .cr-track{gap:14px;padding-left:11vw;padding-right:11vw;scroll-padding:0 11vw}   /* each photo stops in the middle */
+    .cr-ctrl .cr-btn{display:none} .photos{padding:44px 0 24px}
     .lb .pv,.lb .nx{display:none} }
   @media (prefers-reduced-motion:reduce){ .cr-track{scroll-behavior:auto} .ph,.ph img{transition:none} }
 </style>
@@ -690,7 +692,8 @@
     if (!track) return;
     var cards = Array.prototype.slice.call(track.querySelectorAll('.ph')), bar = document.getElementById('crBar');
     var still = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches, held = false, timer = null;
-    function step() { var c = cards[0]; return c ? c.getBoundingClientRect().width + 22 : 300; }
+    function gap() { return parseFloat(getComputedStyle(track).columnGap) || 22; }
+    function step() { var c = cards[0]; return c ? c.getBoundingClientRect().width + gap() : 300; }
     function atEnd() { return track.scrollLeft + track.clientWidth >= track.scrollWidth - 8; }
     function move(dir) {
       if (dir > 0 && atEnd()) track.scrollTo({left: 0, behavior: 'smooth'});
