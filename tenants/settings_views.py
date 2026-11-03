@@ -43,13 +43,29 @@ def school_settings(request):
                 messages.error(request, "School name is too long (max 255 characters).")
                 return redirect('school_settings:home')
 
+            from django.core.exceptions import ValidationError
+            from django.core.validators import validate_email
+            from tenants.models import Tenant
+            email = request.POST.get('email', '').strip().lower()
+            fields = ['name', 'motto', 'address', 'phone', 'logo', 'updated_at']
+            if 'email' in request.POST:
+                try:
+                    validate_email(email)
+                except ValidationError:
+                    messages.error(request, "Enter the school's email address, e.g. info@yourschool.com.")
+                    return redirect('school_settings:home')
+                if Tenant.objects.filter(email__iexact=email).exclude(pk=tenant.pk).exists():
+                    messages.error(request, 'That email address is already used by another school on the platform.')
+                    return redirect('school_settings:home')
+                tenant.email = email
+                fields.append('email')
             tenant.name    = school_name
             tenant.motto   = request.POST.get('motto', '').strip()
             tenant.address = request.POST.get('address', '').strip()
             tenant.phone   = request.POST.get('phone', '').strip()
             if request.FILES.get('logo'):
                 tenant.logo = request.FILES['logo']
-            tenant.save(update_fields=['name', 'motto', 'address', 'phone', 'logo', 'updated_at'])
+            tenant.save(update_fields=fields)
             messages.success(request, "Branding updated.")
             return redirect('school_settings:home')
 

@@ -83,23 +83,7 @@
     box-shadow:inset -14px -18px 30px rgba(0,0,0,.35),0 30px 50px -14px rgba(0,0,0,.6);opacity:.85;animation:float 8s ease-in-out infinite}
   .hero .orb.s{width:46px;height:46px;right:calc(8% + 290px);top:20%;animation-duration:6s;animation-direction:reverse}
   @keyframes float{50%{translate:0 -14px}}
-  .hero-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:40px;align-items:center}
-  .map-orb{position:relative;display:flex;flex-direction:column;align-items:center;gap:16px;text-decoration:none;animation:float 9s ease-in-out infinite}
-  /* The map as a small Earth: slightly wider than tall, lit from the top-left, with a soft atmosphere */
-  .map-orb .globe{position:relative;width:232px;height:204px;border-radius:50%;overflow:hidden;display:block;
-    background:radial-gradient(circle at 35% 30%,#1d4f8f,#0b1e42 75%);
-    box-shadow:0 0 0 3px rgba(255,229,128,.85),0 0 0 5px rgba(138,115,0,.6),
-               0 0 38px 10px rgba(96,165,250,.38),0 0 90px 24px rgba(96,165,250,.16),
-               0 30px 50px -18px rgba(0,0,0,.8)}
-  .map-orb iframe{position:absolute;left:50%;top:50%;width:380px;height:350px;transform:translate(-50%,-50%);border:0;
-    pointer-events:none;opacity:.72;filter:saturate(1.1) contrast(1.05)}
-  .map-orb .globe::after{content:"";position:absolute;inset:0;border-radius:50%;pointer-events:none;
-    background:radial-gradient(ellipse 55% 45% at 32% 26%,rgba(255,255,255,.42) 0,rgba(255,255,255,0) 60%),
-               radial-gradient(ellipse at 50% 50%,transparent 52%,rgba(8,26,58,.35) 74%,rgba(8,26,58,.88) 100%);
-    box-shadow:inset 0 0 26px 6px rgba(147,197,253,.35)}
-  .map-orb .tag{display:inline-flex;align-items:center;gap:.45rem;padding:.5rem .9rem;border-radius:99px;font-weight:600;font-size:.82rem;color:#0a1f44;
-    background:var(--jelly);box-shadow:inset 0 2px 1px rgba(255,255,255,.55),0 3px 0 var(--deep),0 10px 16px -8px rgba(0,0,0,.6)}
-  .map-orb:hover iframe{opacity:.9}
+  .hero-grid{display:block}
   .hero h1{font-size:clamp(2.8rem,7vw,5.4rem);font-weight:600;margin:.6rem 0 1.1rem;text-shadow:0 3px 0 rgba(0,0,0,.35),0 16px 40px rgba(0,0,0,.4)}
   .hero .lead{font-size:1.15rem}
   .hero .ctas{display:flex;gap:.8rem;flex-wrap:wrap;margin-top:2rem}
@@ -189,13 +173,11 @@
     .portals .grid,.events,.gallery,.about,.admit,.foot{grid-template-columns:1fr}
     .hero .orb{display:none}
     .hero-grid{grid-template-columns:1fr}
-    .map-orb{animation:none;margin-top:8px}
-    .map-orb .globe{width:196px;height:172px}
     .shot{min-height:260px}
     section{padding:64px 0}
   }
   @media (max-width:560px){ .features{grid-template-columns:1fr} .hero{min-height:auto;padding:110px 0 110px} }
-  @media (prefers-reduced-motion:reduce){ .hero .orb,.map-orb{animation:none} html{scroll-behavior:auto} }
+  @media (prefers-reduced-motion:reduce){ .hero .orb{animation:none} html{scroll-behavior:auto} }
 
   /* ═══ Fuller page: info strip, hero photos, ribbon, numbers, collage, why, wings, closing band, footer ═══ */
   html{scroll-padding-top:110px}
@@ -279,6 +261,19 @@
     .stat-grid{grid-template-columns:1fr 1fr;gap:12px} .stat{padding:1.1rem .8rem} .stat b{font-size:2.3rem} .stat small{font-size:.74rem}
     .ribbon img{height:110px;width:160px} .collage{min-height:290px} }
   @media (prefers-reduced-motion:reduce){ .ribbon-track,.hero .fader span.on,.c-badge,.pulse{animation:none} }
+
+  /* Visit us: a wide map beside the school's address */
+  .visit{padding:40px 0 80px}
+  .visit-grid{display:grid;grid-template-columns:1.7fr 1fr;gap:22px;align-items:stretch}
+  .visit-map{position:relative;overflow:hidden;min-height:380px;padding:0}
+  .visit-map:hover,.visit-info:hover{transform:none}
+  .visit-map iframe{position:absolute;inset:0;width:100%;height:100%;border:0;filter:saturate(1.05)}
+  .visit-info{padding:1.8rem;display:flex;flex-direction:column;gap:.9rem}
+  .visit-info h3{font-size:1.5rem;margin-top:.3rem}
+  .visit-info .reach-list{margin:0}
+  .visit-info .reach-list span{display:inline-flex;gap:.55rem;align-items:flex-start;color:var(--slate2);font-size:.9rem}
+  .visit-info .ctas{display:flex;gap:.7rem;flex-wrap:wrap;margin-top:auto;padding-top:.6rem}
+  @media (max-width:960px){ .visit-grid{grid-template-columns:1fr} .visit-map{min-height:300px} }
 
   /* Photo carousel: a row of raised picture cards that glides along; a card opens the photo full size */
   .photos{padding:64px 0 34px;overflow:hidden}
@@ -383,11 +378,6 @@
         <a class="btn" href="#photos"><i class="bi bi-images"></i> Explore life at school</a>
       </div>
       </div>
-      <!-- Where the school is: a round map pinned on the campus (set under Branding → Website home page) -->
-      <a class="map-orb" href="{{ home.map_link }}" target="_blank" rel="noopener" aria-label="Get directions to the school on Google Maps">
-        <span class="globe"><iframe src="{{ home.map_embed }}" title="Map showing where the school is" referrerpolicy="no-referrer-when-downgrade" tabindex="-1"></iframe></span>
-        <span class="tag"><i class="bi bi-geo-alt-fill"></i> Find us · Get directions</span>
-      </a>
     </div>
   </section>
 
@@ -591,6 +581,31 @@
       </div>
     </div>
   </section>
+  <!-- Visit us: the map at the foot of the page (location set under Branding → Website home page) -->
+  <section class="visit" id="visit">
+    <div class="wrap">
+      <div class="head"><div><div class="eyebrow">Visit us</div><h2>Find <em>the school</em></h2>
+        <p class="lead">Come and see the campus for yourself. We are always happy to show families around.</p></div></div>
+      <div class="visit-grid">
+        <div class="visit-map card">
+          <iframe src="{{ home.map_embed }}" title="Map showing where the school is" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>
+        </div>
+        <div class="visit-info card">
+          <span class="jelly"><i class="bi bi-geo-alt-fill"></i></span>
+          <h3>{{ tenant.name|default:"Intercontinental Schools Kano" }}</h3>
+          <ul class="reach-list">
+            {% if tenant.address %}<li><span><i class="bi bi-geo-alt"></i>{{ tenant.address }}</span></li>{% endif %}
+            {% if tenant.phone %}<li><a href="tel:{{ tenant.phone }}"><i class="bi bi-telephone"></i>{{ tenant.phone }}</a></li>{% endif %}
+            {% if tenant.email %}<li><a href="mailto:{{ tenant.email }}"><i class="bi bi-envelope"></i>{{ tenant.email }}</a></li>{% endif %}
+          </ul>
+          <div class="ctas">
+            <a class="btn pri" href="{{ home.map_link }}" target="_blank" rel="noopener"><i class="bi bi-sign-turn-right"></i> Get directions</a>
+            {% if whatsapp %}<a class="btn" href="https://wa.me/{{ whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> WhatsApp us</a>{% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
 </main>
 
 <footer id="contact">
@@ -616,7 +631,7 @@
           <li><a href="#wings">Our wings</a></li>
           <li><a href="#photos">Life at school</a></li>
           {% if events %}<li><a href="#news">What's on</a></li>{% endif %}
-          <li><a href="{{ home.map_link }}" target="_blank" rel="noopener">Get directions</a></li>
+          <li><a href="#visit">Find the school</a></li>
         </ul>
       </div>
       <div>

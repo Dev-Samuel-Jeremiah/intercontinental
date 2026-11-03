@@ -151,7 +151,7 @@ class FullerHomePageTests(TenantTestCase):
         make_student(self.school, 'A1', 'Ada Obi', school_class=make_class(self.school, 'JSS 1'))
         make_teacher(self.school)
         page = self.home()
-        for part in ('id="about"', 'The Intercontinental <em>difference</em>', 'id="wings"', 'id="photos"',
+        for part in ('id="about"', 'The Intercontinental <em>difference</em>', 'id="wings"', 'id="photos"', 'id="visit"',
                      'Begin your child', 'id="contact"'):
             self.assertContains(page, part)
         stats = dict((label, n) for n, label, _ in page.context['stats'])
@@ -168,3 +168,47 @@ class FullerHomePageTests(TenantTestCase):
         self.school.phone = '0803 123 4567'
         self.school.save()
         self.assertContains(self.home(), 'https://wa.me/2348031234567')
+
+
+class SchoolEmailTests(TenantTestCase):
+    """The school's email is set in General Settings and shown on the home page."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+
+    def save(self, email, **extra):
+        self.client.force_login(self.admin)
+        data = {'action': 'save_branding', 'school_name': self.school.name, 'email': email, **extra}
+        return self.client.post('/settings/', data, HTTP_HOST=self.host(self.school), follow=True)
+
+    def test_change_the_email_and_see_it_on_the_home_page(self):
+        self.assertContains(self.save('Info@AlphaSchool.ng'), 'Branding updated.')
+        self.school.refresh_from_db()
+        self.assertEqual(self.school.email, 'info@alphaschool.ng')
+        self.client.logout()
+        self.assertContains(self.client.get('/', HTTP_HOST=self.host(self.school)), 'mailto:info@alphaschool.ng')
+
+    def test_bad_or_taken_emails_are_refused(self):
+        before = self.school.email
+        self.assertContains(self.save('not-an-email'), 'Enter the school')
+        other = make_school('beta')
+        self.assertContains(self.save(other.email.upper()), 'already used by another school')
+        self.school.refresh_from_db()
+        self.assertEqual(self.school.email, before)
+
+
+class LiveNumbersTests(TenantTestCase):
+    """Numbers that speak are counted from the records each time the page opens."""
+
+    def test_a_new_student_shows_at_once(self):
+        from .factories import make_class, make_student
+        school = make_school('alpha')
+        set_current_tenant(school)
+        jss = make_class(school, 'JSS 1')
+        make_student(school, 'A1', 'Ada Obi', school_class=jss)
+        count = lambda: dict((l, n) for n, l, _ in self.client.get('/', HTTP_HOST=self.host(school)).context['stats'])['Students']
+        self.assertEqual(count(), 1)
+        make_student(school, 'A2', 'Bola Ade', school_class=jss)
+        self.assertEqual(count(), 2)
