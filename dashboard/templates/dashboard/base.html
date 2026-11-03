@@ -623,6 +623,67 @@
     .cmdk-foot { display: flex; gap: 1rem; padding: .7rem 1.1rem; border-top: 1px solid var(--rim); font-size: .72rem; color: var(--slate); }
     .cmdk-foot span { display: inline-flex; align-items: center; gap: .35rem; }
 
+    /* ── Modules (Edves-style): module → section → links ── */
+    #grp-main > .nav-section-hdr { display: none; }                 /* Home: plain links on top */
+    .nav-label { display: flex; align-items: center; justify-content: space-between;
+      padding: .9rem 1.25rem .35rem; font-size: .6rem; font-weight: 700; letter-spacing: 1.6px;
+      text-transform: uppercase; color: var(--slate); }
+    .nav-label button { background: none; border: 0; padding: 0; font: inherit; letter-spacing: .4px;
+      text-transform: none; font-size: .7rem; font-weight: 500; color: var(--slate); cursor: pointer; }
+    .nav-label button:hover { color: var(--champagne-lt); }
+    .nav-module { margin: 2px 0; }
+    .nav-module:not(:has(.nav-group)) { display: none; }
+    .mod-hdr { display: flex; align-items: center; gap: .75rem; width: calc(100% - 1.4rem); margin: 0 .7rem;
+      padding: .45rem .6rem .45rem .45rem; border: 0; border-radius: 12px; background: none; cursor: pointer;
+      color: var(--slate2); font: inherit; font-size: .86rem; font-weight: 600; text-align: left;
+      transition: background .18s, color .18s; }
+    .mod-hdr:hover { background: rgba(255,255,255,.05); color: var(--white); }
+    .mod-ic { width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; display: grid; place-items: center;
+      font-size: .95rem; color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c) 28%, transparent); }
+    .mod-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .mod-chev { font-size: .68rem; color: var(--slate); transition: transform .3s var(--ease); }
+    .nav-module.open > .mod-hdr { color: var(--white); }
+    .nav-module.open > .mod-hdr .mod-label { color: var(--c); }
+    .nav-module.open > .mod-hdr .mod-chev { transform: rotate(90deg); }
+    .mod-body { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .35s var(--ease); }
+    .nav-module.open > .mod-body, .nav-scroll.searching .mod-body { grid-template-rows: 1fr; }
+    .mod-inner { min-height: 0; overflow: hidden; }
+    .nav-module.hidden-by-search { display: none; }
+
+    /* Sections inside a module: a sub-heading that folds */
+    .nav-module .nav-group { margin: 0; }
+    .nav-module .nav-section-hdr { padding: .48rem 1.4rem .48rem 3.55rem; font-size: .8rem; font-weight: 600;
+      letter-spacing: 0; text-transform: none; text-shadow: none; color: var(--slate2); }
+    .nav-module .nav-section-hdr:hover { color: var(--white); }
+    .nav-module .nav-group:not(.closed) > .nav-section-hdr { color: var(--c); }
+    .nav-module .nav-group.closed .sec-icon { transform: rotate(-90deg); }
+    .nav-module.single .nav-section-hdr { display: none; }
+    .nav-module.single .nav-group.closed .group-items,
+    .nav-scroll.searching .nav-group.closed .group-items { grid-template-rows: 1fr; }
+    .nav-scroll.searching .nav-module .nav-group.closed .sec-icon { transform: none; }
+    .nav-scroll.searching .mod-chev { transform: rotate(90deg); }
+
+    /* Links inside a module: plain text on an indented line */
+    .nav-module .group-inner { margin: 0 .9rem .2rem 3.7rem; padding: 0 !important; border-left: 1px solid var(--rim2); }
+    .nav-module.single .group-inner { margin-left: 2.35rem; }
+    .nav-module .nav-item { margin: 1px 0 1px .45rem; padding: .36rem .7rem; border-radius: 8px; font-size: .8rem;
+      font-weight: 500; background: none; box-shadow: none; transform: none; }
+    .nav-module .nav-item i { display: none; }
+    .nav-module .nav-item:hover { background: rgba(255,255,255,.05); box-shadow: none; transform: none; }
+    .nav-module .nav-item.active { color: var(--champagne-lt); font-weight: 600; background: rgba(244,210,31,.1);
+      box-shadow: none; }
+    .nav-module .nav-item.active::before { left: calc(-.45rem - 1px); top: 12%; bottom: 12%; width: 2px; border-radius: 2px;
+      box-shadow: 0 0 8px rgba(255,229,128,.6); background: var(--champagne-lt); }
+
+    /* Folded rail: module icons only; clicking one opens the sidebar on that module */
+    @media (min-width: 992px) {
+      body.sb-collapsed .nav-label, body.sb-collapsed .mod-label, body.sb-collapsed .mod-chev,
+      body.sb-collapsed .mod-body { display: none; }
+      body.sb-collapsed .mod-hdr { justify-content: center; width: auto; margin: 4px .65rem; padding: .35rem 0; }
+      body.sb-collapsed .nav-module.has-active .mod-ic { box-shadow: inset 0 0 0 2px var(--c), 0 0 14px -2px var(--c); }
+    }
+
     /* ═══════════════════════════════════════════════════════
        RESPONSIVE
     ═══════════════════════════════════════════════════════ */
@@ -752,6 +813,12 @@
     </div>
     {% endif %}
 
+  <div class="nav-label"><span>Modules</span><button type="button" onclick="collapseModules()">Collapse</button></div>
+
+  <!-- ══ My Work ══ -->
+  <div class="nav-module single" id="mod-mywork" style="--c:#38bdf8">
+    <button type="button" class="mod-hdr" onclick="toggleModule('mod-mywork')" data-tooltip="My Work" aria-expanded="false"><span class="mod-ic"><i class="bi bi-person-workspace"></i></span><span class="mod-label">My Work</span><i class="bi bi-chevron-right mod-chev"></i></button>
+    <div class="mod-body"><div class="mod-inner">
     <!-- ── My Work ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if 'grp-mywork' not in menu_hidden %}
@@ -788,15 +855,27 @@
         {% if 'teaching:handovers' not in menu_hidden %}<a href="{% url 'teaching:handovers' %}" class="nav-item" data-tooltip="Handover Notes">
           <i class="bi bi-arrow-left-right"></i><span class="ni-label">Handover Notes</span>
         </a>{% endif %}
+        {% endif %}
+        {% if user.staff %}
+        {% if user.staff %}
         {% if 'timetable:my_meetings' not in menu_hidden %}<a href="{% url 'timetable:my_meetings' %}" class="nav-item" data-tooltip="My Parent Meetings">
           <i class="bi bi-people"></i><span class="ni-label">My Parent Meetings</span>
         </a>{% endif %}
+        {% endif %}
+        {% endif %}
+        {% if user.staff %}
         {% if 'family:staff_appointments' not in menu_hidden %}<a href="{% url 'family:staff_appointments' %}" class="nav-item" data-tooltip="My Parent Appointments">
           <i class="bi bi-calendar-check-fill"></i><span class="ni-label">My Parent Appointments</span>
         </a>{% endif %}
+        {% endif %}
+        {% if user.staff %}
+        {% if user.staff %}
         {% if 'safety:phone_clock' not in menu_hidden %}<a href="{% url 'safety:phone_clock' %}" class="nav-item" data-tooltip="Clock In by Phone">
           <i class="bi bi-fingerprint"></i><span class="ni-label">Clock In by Phone</span>
         </a>{% endif %}
+        {% endif %}
+        {% endif %}
+        {% if user.staff %}
         {% if 'hr:my_hr' not in menu_hidden %}<a href="{% url 'hr:my_hr' %}" class="nav-item" data-tooltip="My HR Record">
           <i class="bi bi-person-badge-fill"></i><span class="ni-label">My HR Record</span>
         </a>{% endif %}
@@ -825,7 +904,13 @@
     </div>
     {% endif %}
     {% endif %}
+    </div></div>
+  </div>
 
+  <!-- ══ Academics ══ -->
+  <div class="nav-module" id="mod-academics" style="--c:#34d399">
+    <button type="button" class="mod-hdr" onclick="toggleModule('mod-academics')" data-tooltip="Academics" aria-expanded="false"><span class="mod-ic"><i class="bi bi-mortarboard-fill"></i></span><span class="mod-label">Academics</span><i class="bi bi-chevron-right mod-chev"></i></button>
+    <div class="mod-body"><div class="mod-inner">
     <!-- ── Teaching & Learning ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if 'grp-curriculum' not in menu_hidden %}
@@ -846,9 +931,11 @@
         {% endif %}
         {% if user.is_superuser or user.staff.role == 'ADMIN' %}
         {% if user.staff %}
+        {% if user.staff %}
         {% if 'curriculum:notes' not in menu_hidden %}<a href="{% url 'curriculum:notes' %}" class="nav-item" data-tooltip="Lesson Notes">
           <i class="bi bi-journal-richtext"></i><span class="ni-label">Lesson Notes</span>
         </a>{% endif %}
+        {% endif %}
         {% endif %}
         {% endif %}
         {% if user.is_superuser or user.staff.role == 'ADMIN' %}
@@ -890,7 +977,6 @@
     </div>
     {% endif %}
     {% endif %}
-
     <!-- ── Exams ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if 'grp-cbt' not in menu_hidden %}
@@ -933,7 +1019,6 @@
     </div>
     {% endif %}
     {% endif %}
-
     <!-- ── Results ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if 'grp-results' not in menu_hidden %}
@@ -992,7 +1077,6 @@
     </div>
     {% endif %}
     {% endif %}
-
     <!-- ── Student Attendance ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if 'grp-attendance' not in menu_hidden %}
@@ -1033,7 +1117,6 @@
     </div>
     {% endif %}
     {% endif %}
-
     <!-- ── Timetable & Calendar ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if 'grp-timetable' not in menu_hidden %}
@@ -1079,7 +1162,55 @@
     </div>
     {% endif %}
     {% endif %}
+    <!-- ── Classes & Subjects ── -->
+    {% if user.is_superuser or user.is_staff_user %}
+    {% if 'grp-classes' not in menu_hidden %}
+    <div class="nav-group" id="grp-classes">
+      <div class="nav-section-hdr" onclick="toggleGroup('grp-classes')">
+        <span class="sec-label">Classes &amp; Subjects</span>
+        <i class="bi bi-chevron-down sec-icon"></i>
+      </div>
+      <div class="group-items">
+        {% if user.is_superuser %}
+        {% if 'users:class_arms' not in menu_hidden %}<a href="{% url 'users:class_arms' %}" class="nav-item" data-tooltip="Classes &amp; Arms">
+          <i class="bi bi-building"></i><span class="ni-label">Classes &amp; Arms</span>
+        </a>{% endif %}
+        {% endif %}
+        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
+        {% if 'curriculum:departments' not in menu_hidden %}<a href="{% url 'curriculum:departments' %}" class="nav-item" data-tooltip="Departments &amp; Heads">
+          <i class="bi bi-diagram-3-fill"></i><span class="ni-label">Departments &amp; Heads</span>
+        </a>{% endif %}
+        {% if 'curriculum:allocation' not in menu_hidden %}<a href="{% url 'curriculum:allocation' %}" class="nav-item" data-tooltip="Who Teaches What">
+          <i class="bi bi-grid-3x3"></i><span class="ni-label">Who Teaches What</span>
+        </a>{% endif %}
+        {% endif %}
+        {% if user.is_superuser %}
+        {% if 'users:assign_subjects' not in menu_hidden %}<a href="{% url 'users:assign_subjects' %}" class="nav-item" data-tooltip="Assign Subjects to Classes">
+          <i class="bi bi-book-fill"></i><span class="ni-label">Assign Subjects to Classes</span>
+        </a>{% endif %}
+        {% if 'users:advanced_subject_assignment' not in menu_hidden %}<a href="{% url 'users:advanced_subject_assignment' %}" class="nav-item" data-tooltip="Subject Assignment Manager">
+          <i class="bi bi-diagram-3-fill"></i><span class="ni-label">Subject Assignment Manager</span>
+        </a>{% endif %}
+        {% if 'users:student_subject_manager' not in menu_hidden %}<a href="{% url 'users:student_subject_manager' %}" class="nav-item" data-tooltip="Student Subject Choices">
+          <i class="bi bi-person-check-fill"></i><span class="ni-label">Student Subject Choices</span>
+        </a>{% endif %}
+        {% endif %}
+        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
+        {% if 'curriculum:streams' not in menu_hidden %}<a href="{% url 'curriculum:streams' %}" class="nav-item" data-tooltip="Streams">
+          <i class="bi bi-signpost-split-fill"></i><span class="ni-label">Subject Streams</span>
+        </a>{% endif %}
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    </div></div>
+  </div>
 
+  <!-- ══ Administration ══ -->
+  <div class="nav-module" id="mod-admin" style="--c:#a78bfa">
+    <button type="button" class="mod-hdr" onclick="toggleModule('mod-admin')" data-tooltip="Administration" aria-expanded="false"><span class="mod-ic"><i class="bi bi-bank2"></i></span><span class="mod-label">Administration</span><i class="bi bi-chevron-right mod-chev"></i></button>
+    <div class="mod-body"><div class="mod-inner">
     <!-- ── Students ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if 'grp-people' not in menu_hidden %}
@@ -1157,50 +1288,6 @@
     </div>
     {% endif %}
     {% endif %}
-
-    <!-- ── Classes & Subjects ── -->
-    {% if user.is_superuser or user.is_staff_user %}
-    {% if 'grp-classes' not in menu_hidden %}
-    <div class="nav-group" id="grp-classes">
-      <div class="nav-section-hdr" onclick="toggleGroup('grp-classes')">
-        <span class="sec-label">Classes &amp; Subjects</span>
-        <i class="bi bi-chevron-down sec-icon"></i>
-      </div>
-      <div class="group-items">
-        {% if user.is_superuser %}
-        {% if 'users:class_arms' not in menu_hidden %}<a href="{% url 'users:class_arms' %}" class="nav-item" data-tooltip="Classes &amp; Arms">
-          <i class="bi bi-building"></i><span class="ni-label">Classes &amp; Arms</span>
-        </a>{% endif %}
-        {% endif %}
-        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
-        {% if 'curriculum:departments' not in menu_hidden %}<a href="{% url 'curriculum:departments' %}" class="nav-item" data-tooltip="Departments &amp; Heads">
-          <i class="bi bi-diagram-3-fill"></i><span class="ni-label">Departments &amp; Heads</span>
-        </a>{% endif %}
-        {% if 'curriculum:allocation' not in menu_hidden %}<a href="{% url 'curriculum:allocation' %}" class="nav-item" data-tooltip="Who Teaches What">
-          <i class="bi bi-grid-3x3"></i><span class="ni-label">Who Teaches What</span>
-        </a>{% endif %}
-        {% endif %}
-        {% if user.is_superuser %}
-        {% if 'users:assign_subjects' not in menu_hidden %}<a href="{% url 'users:assign_subjects' %}" class="nav-item" data-tooltip="Assign Subjects to Classes">
-          <i class="bi bi-book-fill"></i><span class="ni-label">Assign Subjects to Classes</span>
-        </a>{% endif %}
-        {% if 'users:advanced_subject_assignment' not in menu_hidden %}<a href="{% url 'users:advanced_subject_assignment' %}" class="nav-item" data-tooltip="Subject Assignment Manager">
-          <i class="bi bi-diagram-3-fill"></i><span class="ni-label">Subject Assignment Manager</span>
-        </a>{% endif %}
-        {% if 'users:student_subject_manager' not in menu_hidden %}<a href="{% url 'users:student_subject_manager' %}" class="nav-item" data-tooltip="Student Subject Choices">
-          <i class="bi bi-person-check-fill"></i><span class="ni-label">Student Subject Choices</span>
-        </a>{% endif %}
-        {% endif %}
-        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
-        {% if 'curriculum:streams' not in menu_hidden %}<a href="{% url 'curriculum:streams' %}" class="nav-item" data-tooltip="Streams">
-          <i class="bi bi-signpost-split-fill"></i><span class="ni-label">Subject Streams</span>
-        </a>{% endif %}
-        {% endif %}
-      </div>
-    </div>
-    {% endif %}
-    {% endif %}
-
     <!-- ── Admissions ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if 'grp-admissions' not in menu_hidden %}
@@ -1232,133 +1319,6 @@
     </div>
     {% endif %}
     {% endif %}
-
-    <!-- ── Parents & Community ── -->
-    {% if user.is_superuser or user.is_staff_user %}
-    {% if 'grp-family' not in menu_hidden %}
-    <div class="nav-group" id="grp-family">
-      <div class="nav-section-hdr" onclick="toggleGroup('grp-family')">
-        <span class="sec-label">Parents &amp; Community</span>
-        <i class="bi bi-chevron-down sec-icon"></i>
-      </div>
-      <div class="group-items">
-        {% if user.is_superuser %}
-        {% if user.staff %}
-        {% if 'communications:chat' not in menu_hidden %}<a href="{% url 'communications:chat' %}" class="nav-item" data-tooltip="Parent Chat">
-          <i class="bi bi-chat-left-text-fill"></i><span class="ni-label">Parent Chat</span>
-        </a>{% endif %}
-        {% endif %}
-        {% endif %}
-        {% if user.is_superuser %}
-        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
-        {% if 'communications:chat_moderate' not in menu_hidden %}<a href="{% url 'communications:chat_moderate' %}" class="nav-item" data-tooltip="Parent Chat Moderation">
-          <i class="bi bi-shield-check"></i><span class="ni-label">Parent Chat Moderation</span>
-        </a>{% endif %}
-        {% endif %}
-        {% endif %}
-        {% if user.staff or user.is_superuser %}
-        {% if 'family:tickets' not in menu_hidden %}<a href="{% url 'family:tickets' %}" class="nav-item" data-tooltip="Feedback &amp; Complaints">
-          <i class="bi bi-chat-square-text-fill"></i><span class="ni-label">Feedback &amp; Complaints</span>
-        </a>{% endif %}
-        {% endif %}
-        {% if user.is_superuser %}
-        {% if 'users:change_requests' not in menu_hidden %}<a href="{% url 'users:change_requests' %}" class="nav-item" data-tooltip="Corrections from Parents">
-          <i class="bi bi-pencil-square"></i><span class="ni-label">Corrections from Parents</span>
-        </a>{% endif %}
-        {% endif %}
-        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
-        {% if 'timetable:meetings' not in menu_hidden %}<a href="{% url 'timetable:meetings' %}" class="nav-item" data-tooltip="Parent Meetings">
-          <i class="bi bi-people-fill"></i><span class="ni-label">Parent–Teacher Meetings</span>
-        </a>{% endif %}
-        {% endif %}
-        {% if user.staff or user.is_superuser %}
-        {% if 'family:volunteer_manage' not in menu_hidden %}<a href="{% url 'family:volunteer_manage' %}" class="nav-item" data-tooltip="Volunteers & PTA">
-          <i class="bi bi-hand-thumbs-up-fill"></i><span class="ni-label">Volunteers &amp; PTA</span>
-        </a>{% endif %}
-        {% endif %}
-        {% if user.is_superuser %}
-        {% if 'communications:consent_manage' not in menu_hidden %}<a href="{% url 'communications:consent_manage' %}" class="nav-item" data-tooltip="Consent Forms">
-          <i class="bi bi-pen-fill"></i><span class="ni-label">Consent Forms</span>
-        </a>{% endif %}
-        {% if 'communications:surveys' not in menu_hidden %}<a href="{% url 'communications:surveys' %}" class="nav-item" data-tooltip="Surveys & Polls">
-          <i class="bi bi-ui-checks"></i><span class="ni-label">Surveys &amp; Polls</span>
-        </a>{% endif %}
-        {% if 'communications:contact_audit' not in menu_hidden %}<a href="{% url 'communications:contact_audit' %}" class="nav-item" data-tooltip="Parent Contact Check">
-          <i class="bi bi-person-check-fill"></i><span class="ni-label">Parent Contact Check</span>
-        </a>{% endif %}
-        {% endif %}
-      </div>
-    </div>
-    {% endif %}
-    {% endif %}
-
-    <!-- ── Communication ── -->
-    {% if user.is_superuser or user.is_staff_user %}
-    {% if user.is_superuser %}
-    {% if 'grp-comms' not in menu_hidden %}
-    <div class="nav-group" id="grp-comms">
-      <div class="nav-section-hdr" onclick="toggleGroup('grp-comms')">
-        <span class="sec-label">Communication</span>
-        <i class="bi bi-chevron-down sec-icon"></i>
-      </div>
-      <div class="group-items">
-        {% if 'communications:dashboard' not in menu_hidden %}<a href="{% url 'communications:dashboard' %}" class="nav-item" data-tooltip="Communication Centre">
-          <i class="bi bi-broadcast"></i><span class="ni-label">Communication Centre</span>
-        </a>{% endif %}
-        {% if 'announcements:announcement_list' not in menu_hidden %}<a href="{% url 'announcements:announcement_list' %}" class="nav-item" data-tooltip="Announcements">
-          <i class="bi bi-bullseye"></i><span class="ni-label">Announcements</span>
-        </a>{% endif %}
-        {% if 'communications:quick_message' not in menu_hidden %}<a href="{% url 'communications:quick_message' %}" class="nav-item" data-tooltip="Quick Message">
-          <i class="bi bi-chat-dots-fill"></i><span class="ni-label">Quick Message</span>
-        </a>{% endif %}
-        {% if 'communications:campaign_create' not in menu_hidden %}<a href="{% url 'communications:campaign_create' %}" class="nav-item" data-tooltip="New Message Campaign">
-          <i class="bi bi-megaphone-fill"></i><span class="ni-label">New Message Campaign</span>
-        </a>{% endif %}
-        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
-        {% if 'communications:emergency' not in menu_hidden %}<a href="{% url 'communications:emergency' %}" class="nav-item" data-tooltip="Emergency Broadcast">
-          <i class="bi bi-exclamation-triangle-fill"></i><span class="ni-label">Emergency Broadcast</span>
-        </a>{% endif %}
-        {% endif %}
-        {% if 'communications:fee_reminders' not in menu_hidden %}<a href="{% url 'communications:fee_reminders' %}" class="nav-item" data-tooltip="Fee Reminders">
-          <i class="bi bi-cash-coin"></i><span class="ni-label">Fee Reminders</span>
-        </a>{% endif %}
-        {% if 'communications:hostel_reminders' not in menu_hidden %}<a href="{% url 'communications:hostel_reminders' %}" class="nav-item" data-tooltip="Hostel Fee Reminders">
-          <i class="bi bi-house-fill"></i><span class="ni-label">Hostel Fee Reminders</span>
-        </a>{% endif %}
-        {% if 'communications:result_notifications' not in menu_hidden %}<a href="{% url 'communications:result_notifications' %}" class="nav-item" data-tooltip="Results Notify">
-          <i class="bi bi-trophy-fill"></i><span class="ni-label">Result Notifications</span>
-        </a>{% endif %}
-        {% if 'communications:login_notifications' not in menu_hidden %}<a href="{% url 'communications:login_notifications' %}" class="nav-item" data-tooltip="Send Login Details">
-          <i class="bi bi-key-fill"></i><span class="ni-label">Send Login Details</span>
-        </a>{% endif %}
-        {% if 'communications:inbox' not in menu_hidden %}<a href="{% url 'communications:inbox' %}" class="nav-item" data-tooltip="Replies Inbox">
-          <i class="bi bi-inbox-fill"></i><span class="ni-label">Replies Inbox</span>
-        </a>{% endif %}
-        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
-        {% if 'communications:approvals' not in menu_hidden %}<a href="{% url 'communications:approvals' %}" class="nav-item" data-tooltip="Approvals">
-          <i class="bi bi-check2-circle"></i><span class="ni-label">Message Approvals</span>
-        </a>{% endif %}
-        {% endif %}
-        {% if 'communications:calendar' not in menu_hidden %}<a href="{% url 'communications:calendar' %}" class="nav-item" data-tooltip="Messages Calendar">
-          <i class="bi bi-calendar3"></i><span class="ni-label">Messages Calendar</span>
-        </a>{% endif %}
-        {% if 'communications:template_list' not in menu_hidden %}<a href="{% url 'communications:template_list' %}" class="nav-item" data-tooltip="Templates">
-          <i class="bi bi-file-text-fill"></i><span class="ni-label">Message Templates</span>
-        </a>{% endif %}
-        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
-        {% if 'communications:settings' not in menu_hidden %}<a href="{% url 'communications:settings' %}" class="nav-item" data-tooltip="Birthdays & Notice Board">
-          <i class="bi bi-sliders"></i><span class="ni-label">Birthdays &amp; Notice Board</span>
-        </a>{% endif %}
-        {% endif %}
-        {% if 'communications:test_email' not in menu_hidden %}<a href="{% url 'communications:test_email' %}" class="nav-item" data-tooltip="Email &amp; SMS Setup">
-          <i class="bi bi-gear-fill"></i><span class="ni-label">Email &amp; SMS Setup</span>
-        </a>{% endif %}
-      </div>
-    </div>
-    {% endif %}
-    {% endif %}
-    {% endif %}
-
     <!-- ── Staff & HR ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if 'grp-hr' not in menu_hidden %}
@@ -1427,193 +1387,6 @@
     </div>
     {% endif %}
     {% endif %}
-
-    <!-- ── Finance & Payroll ── -->
-    {% if user.is_superuser or user.is_staff_user %}
-    {% if user.is_superuser %}
-    {% if 'grp-finance' not in menu_hidden %}
-    <div class="nav-group" id="grp-finance">
-      <div class="nav-section-hdr" onclick="toggleGroup('grp-finance')">
-        <span class="sec-label">Finance &amp; Payroll</span>
-        <i class="bi bi-chevron-down sec-icon"></i>
-      </div>
-      <div class="group-items">
-        {% if 'finance:admin_dashboard' not in menu_hidden %}<a href="{% url 'finance:admin_dashboard' %}" class="nav-item" data-tooltip="Finance Dashboard">
-          <i class="bi bi-cash-coin"></i><span class="ni-label">Finance Dashboard</span>
-        </a>{% endif %}
-        {% if 'finance:manage_fees' not in menu_hidden %}<a href="{% url 'finance:manage_fees' %}" class="nav-item" data-tooltip="Fee Structures">
-          <i class="bi bi-file-earmark-text-fill"></i><span class="ni-label">Fee Structures</span>
-        </a>{% endif %}
-        {% if 'finance:admin_invoices' not in menu_hidden %}<a href="{% url 'finance:admin_invoices' %}" class="nav-item" data-tooltip="Student Invoices">
-          <i class="bi bi-receipt"></i><span class="ni-label">Student Invoices</span>
-        </a>{% endif %}
-        {% if 'finance:admin_pay_on_behalf' not in menu_hidden %}<a href="{% url 'finance:admin_pay_on_behalf' %}" class="nav-item" data-tooltip="Issue Invoice &amp; Pay">
-          <i class="bi bi-wallet2"></i><span class="ni-label">Issue Invoice &amp; Pay</span>
-        </a>{% endif %}
-        {% if 'finance:admin_billing' not in menu_hidden %}<a href="{% url 'finance:admin_billing' %}" class="nav-item" data-tooltip="Billing Report">
-          <i class="bi bi-table"></i><span class="ni-label">Billing Report</span>
-        </a>{% endif %}
-        {% if 'finance:debtors' not in menu_hidden %}<a href="{% url 'finance:debtors' %}" class="nav-item" data-tooltip="Debtors">
-          <i class="bi bi-telephone-fill"></i><span class="ni-label">Debtors &amp; Follow-up</span>
-        </a>{% endif %}
-        {% if 'finance:payment_plans' not in menu_hidden %}<a href="{% url 'finance:payment_plans' %}" class="nav-item" data-tooltip="Payment Plans">
-          <i class="bi bi-calendar2-check-fill"></i><span class="ni-label">Payment Plans</span>
-        </a>{% endif %}
-        {% if 'finance:discounts' not in menu_hidden %}<a href="{% url 'finance:discounts' %}" class="nav-item" data-tooltip="Discounts">
-          <i class="bi bi-tags-fill"></i><span class="ni-label">Discounts &amp; Scholarships</span>
-        </a>{% endif %}
-        {% if 'finance:late_fees' not in menu_hidden %}<a href="{% url 'finance:late_fees' %}" class="nav-item" data-tooltip="Late Payment Charges">
-          <i class="bi bi-alarm-fill"></i><span class="ni-label">Late Payment Charges</span>
-        </a>{% endif %}
-        {% if 'finance:refunds' not in menu_hidden %}<a href="{% url 'finance:refunds' %}" class="nav-item" data-tooltip="Refunds">
-          <i class="bi bi-arrow-counterclockwise"></i><span class="ni-label">Refunds</span>
-        </a>{% endif %}
-        {% if 'finance:expenses' not in menu_hidden %}<a href="{% url 'finance:expenses' %}" class="nav-item" data-tooltip="Expenses">
-          <i class="bi bi-receipt-cutoff"></i><span class="ni-label">Expenses</span>
-        </a>{% endif %}
-        {% if 'finance:vendors' not in menu_hidden %}<a href="{% url 'finance:vendors' %}" class="nav-item" data-tooltip="Suppliers">
-          <i class="bi bi-shop"></i><span class="ni-label">Suppliers</span>
-        </a>{% endif %}
-        {% if 'finance:petty_cash' not in menu_hidden %}<a href="{% url 'finance:petty_cash' %}" class="nav-item" data-tooltip="Petty Cash">
-          <i class="bi bi-wallet2"></i><span class="ni-label">Petty Cash</span>
-        </a>{% endif %}
-        {% if 'finance:budgets' not in menu_hidden %}<a href="{% url 'finance:budgets' %}" class="nav-item" data-tooltip="Budgets">
-          <i class="bi bi-sliders"></i><span class="ni-label">Budgets</span>
-        </a>{% endif %}
-        {% if 'finance:bank_reconciliation' not in menu_hidden %}<a href="{% url 'finance:bank_reconciliation' %}" class="nav-item" data-tooltip="Bank Reconciliation">
-          <i class="bi bi-bank2"></i><span class="ni-label">Bank Reconciliation</span>
-        </a>{% endif %}
-        {% if 'finance:income_statement' not in menu_hidden %}<a href="{% url 'finance:income_statement' %}" class="nav-item" data-tooltip="Income & Expenditure">
-          <i class="bi bi-graph-up-arrow"></i><span class="ni-label">Income &amp; Expenditure</span>
-        </a>{% endif %}
-        {% if 'finance:tax' not in menu_hidden %}<a href="{% url 'finance:tax' %}" class="nav-item" data-tooltip="Withholding Tax & VAT">
-          <i class="bi bi-percent"></i><span class="ni-label">Withholding Tax &amp; VAT</span>
-        </a>{% endif %}
-        {% if 'finance:accounting_export' not in menu_hidden %}<a href="{% url 'finance:accounting_export' %}" class="nav-item" data-tooltip="Export for Accountant">
-          <i class="bi bi-journal-arrow-down"></i><span class="ni-label">Export for Accountant</span>
-        </a>{% endif %}
-        {% if 'payroll:dashboard' not in menu_hidden %}<a href="{% url 'payroll:dashboard' %}" class="nav-item" data-tooltip="Payroll Overview">
-          <i class="bi bi-briefcase-fill"></i><span class="ni-label">Payroll Overview</span>
-        </a>{% endif %}
-        {% if 'payroll:runs' not in menu_hidden %}<a href="{% url 'payroll:runs' %}" class="nav-item" data-tooltip="Payroll Runs">
-          <i class="bi bi-calculator-fill"></i><span class="ni-label">Payroll Runs</span>
-        </a>{% endif %}
-        {% if 'finance:till' not in menu_hidden %}<a href="{% url 'finance:till' %}" class="nav-item" data-tooltip="Shop &amp; Canteen Till">
-          <i class="bi bi-calculator-fill"></i><span class="ni-label">Shop &amp; Canteen Till</span>
-        </a>{% endif %}
-        {% if 'finance:sales' not in menu_hidden %}<a href="{% url 'finance:sales' %}" class="nav-item" data-tooltip="Sales Report">
-          <i class="bi bi-bar-chart-line-fill"></i><span class="ni-label">Shop Sales</span>
-        </a>{% endif %}
-        {% if 'finance:manage_items' not in menu_hidden %}<a href="{% url 'finance:manage_items' %}" class="nav-item" data-tooltip="Shop Items">
-          <i class="bi bi-box-seam-fill"></i><span class="ni-label">Shop Items &amp; Stock</span>
-        </a>{% endif %}
-      </div>
-    </div>
-    {% endif %}
-    {% endif %}
-    {% endif %}
-
-    <!-- ── Health, Welfare & Discipline ── -->
-    {% if user.is_superuser or user.is_staff_user %}
-    {% if user.staff or user.is_superuser %}
-    {% if 'grp-welfare' not in menu_hidden %}
-    <div class="nav-group" id="grp-welfare">
-      <div class="nav-section-hdr" onclick="toggleGroup('grp-welfare')">
-        <span class="sec-label">Health, Welfare &amp; Discipline</span>
-        <i class="bi bi-chevron-down sec-icon"></i>
-      </div>
-      <div class="group-items">
-        {% if 'welfare:home' not in menu_hidden %}<a href="{% url 'welfare:home' %}" class="nav-item" data-tooltip="Welfare Overview">
-          <i class="bi bi-heart-pulse-fill"></i><span class="ni-label">Welfare Overview</span>
-        </a>{% endif %}
-        {% if 'studentlife:wellbeing' not in menu_hidden %}<a href="{% url 'studentlife:wellbeing' %}" class="nav-item" data-tooltip="Student Wellbeing">
-          <i class="bi bi-heart-pulse-fill"></i><span class="ni-label">Student Wellbeing</span>
-        </a>{% endif %}
-        {% if 'welfare:sick_bay' not in menu_hidden %}<a href="{% url 'welfare:sick_bay' %}" class="nav-item" data-tooltip="Sick Bay">
-          <i class="bi bi-hospital-fill"></i><span class="ni-label">Sick Bay</span>
-        </a>{% endif %}
-        {% if 'welfare:accidents' not in menu_hidden %}<a href="{% url 'welfare:accidents' %}" class="nav-item" data-tooltip="Accident Reports">
-          <i class="bi bi-bandaid-fill"></i><span class="ni-label">Accident Reports</span>
-        </a>{% endif %}
-        {% if 'welfare:emergency' not in menu_hidden %}<a href="{% url 'welfare:emergency' %}" class="nav-item" data-tooltip="Emergency Contacts">
-          <i class="bi bi-telephone-fill"></i><span class="ni-label">Emergency Contacts</span>
-        </a>{% endif %}
-        {% if 'welfare:support' not in menu_hidden %}<a href="{% url 'welfare:support' %}" class="nav-item" data-tooltip="Support Plans">
-          <i class="bi bi-person-heart"></i><span class="ni-label">Support Plans</span>
-        </a>{% endif %}
-        {% if 'welfare:safeguarding' not in menu_hidden %}<a href="{% url 'welfare:safeguarding' %}" class="nav-item" data-tooltip="Safeguarding">
-          <i class="bi bi-shield-fill-exclamation"></i><span class="ni-label">Safeguarding</span>
-        </a>{% endif %}
-        {% if 'welfare:incidents' not in menu_hidden %}<a href="{% url 'welfare:incidents' %}" class="nav-item" data-tooltip="Discipline Incidents">
-          <i class="bi bi-flag-fill"></i><span class="ni-label">Discipline Incidents</span>
-        </a>{% endif %}
-        {% if 'welfare:detentions' not in menu_hidden %}<a href="{% url 'welfare:detentions' %}" class="nav-item" data-tooltip="Detentions">
-          <i class="bi bi-hourglass-split"></i><span class="ni-label">Detentions</span>
-        </a>{% endif %}
-        {% if 'welfare:sports' not in menu_hidden %}<a href="{% url 'welfare:sports' %}" class="nav-item" data-tooltip="Sports &amp; Fitness">
-          <i class="bi bi-trophy-fill"></i><span class="ni-label">Sports &amp; Fitness</span>
-        </a>{% endif %}
-      </div>
-    </div>
-    {% endif %}
-    {% endif %}
-    {% endif %}
-
-    <!-- ── Gate & Pickup ── -->
-    {% if user.is_superuser or user.is_staff_user %}
-    {% if 'grp-gate' not in menu_hidden %}
-    <div class="nav-group" id="grp-gate">
-      <div class="nav-section-hdr" onclick="toggleGroup('grp-gate')">
-        <span class="sec-label">Gate &amp; Pickup</span>
-        <i class="bi bi-chevron-down sec-icon"></i>
-      </div>
-      <div class="group-items">
-        {% if 'idcards:gate_scan_log' not in menu_hidden %}<a href="{% url 'idcards:gate_scan_log' %}" class="nav-item" data-tooltip="Gate Log">
-          <i class="bi bi-door-open-fill"></i><span class="ni-label">Gate Scan Log</span>
-        </a>{% endif %}
-        {% if 'safety:pickup_desk' not in menu_hidden %}<a href="{% url 'safety:pickup_desk' %}" class="nav-item" data-tooltip="Student Pickup Desk">
-          <i class="bi bi-door-open-fill"></i><span class="ni-label">Student Pickup Desk</span>
-        </a>{% endif %}
-        {% if 'safety:pickup_log' not in menu_hidden %}<a href="{% url 'safety:pickup_log' %}" class="nav-item" data-tooltip="Student Pickup Log">
-          <i class="bi bi-journal-check"></i><span class="ni-label">Student Pickup Log</span>
-        </a>{% endif %}
-      </div>
-    </div>
-    {% endif %}
-    {% endif %}
-
-    <!-- ── Visitors & ID Cards ── -->
-    {% if user.is_superuser or user.is_staff_user %}
-    {% if 'grp-idcards-safety' not in menu_hidden %}
-    <div class="nav-group" id="grp-idcards-safety">
-      <div class="nav-section-hdr" onclick="toggleGroup('grp-idcards-safety')">
-        <span class="sec-label">Visitors &amp; ID Cards</span>
-        <i class="bi bi-chevron-down sec-icon"></i>
-      </div>
-      <div class="group-items">
-        {% if 'safety:visitor_desk' not in menu_hidden %}<a href="{% url 'safety:visitor_desk' %}" class="nav-item" data-tooltip="Visitors">
-          <i class="bi bi-person-vcard-fill"></i><span class="ni-label">Visitor Desk</span>
-        </a>{% endif %}
-        {% if 'safety:roll_calls' not in menu_hidden %}<a href="{% url 'safety:roll_calls' %}" class="nav-item" data-tooltip="Emergency Roll Call">
-          <i class="bi bi-megaphone-fill"></i><span class="ni-label">Emergency Roll Call</span>
-        </a>{% endif %}
-        {% if 'idcards:id_card_directory' not in menu_hidden %}<a href="{% url 'idcards:id_card_directory' %}" class="nav-item" data-tooltip="ID Cards">
-          <i class="bi bi-person-lines-fill"></i><span class="ni-label">ID Card Directory</span>
-        </a>{% endif %}
-        {% if 'idcards:bulk_print_cards' not in menu_hidden %}<a href="{% url 'idcards:bulk_print_cards' %}" class="nav-item" data-tooltip="ID Cards">
-          <i class="bi bi-person-vcard-fill"></i><span class="ni-label">Print ID Cards</span>
-        </a>{% endif %}
-        {% if 'safety:lost_cards' not in menu_hidden %}<a href="{% url 'safety:lost_cards' %}" class="nav-item" data-tooltip="Lost ID Cards">
-          <i class="bi bi-person-x-fill"></i><span class="ni-label">Lost ID Cards</span>
-        </a>{% endif %}
-        {% if 'safety:settings' not in menu_hidden %}<a href="{% url 'safety:settings' %}" class="nav-item" data-tooltip="Gate Settings">
-          <i class="bi bi-shield-lock-fill"></i><span class="ni-label">Gate &amp; Safety Settings</span>
-        </a>{% endif %}
-      </div>
-    </div>
-    {% endif %}
-    {% endif %}
-
     <!-- ── Boarding ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if user.is_superuser %}
@@ -1677,7 +1450,6 @@
     {% endif %}
     {% endif %}
     {% endif %}
-
     <!-- ── Transport ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if user.staff or user.is_superuser %}
@@ -1720,7 +1492,6 @@
     {% endif %}
     {% endif %}
     {% endif %}
-
     <!-- ── Library ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if user.staff or user.is_superuser %}
@@ -1760,7 +1531,6 @@
     {% endif %}
     {% endif %}
     {% endif %}
-
     <!-- ── Facilities & Stores ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if 'grp-facilities' not in menu_hidden %}
@@ -1838,7 +1608,387 @@
     </div>
     {% endif %}
     {% endif %}
+    </div></div>
+  </div>
 
+  <!-- ══ Finance ══ -->
+  <div class="nav-module" id="mod-finance" style="--c:#fb923c">
+    <button type="button" class="mod-hdr" onclick="toggleModule('mod-finance')" data-tooltip="Finance" aria-expanded="false"><span class="mod-ic"><i class="bi bi-wallet2"></i></span><span class="mod-label">Finance</span><i class="bi bi-chevron-right mod-chev"></i></button>
+    <div class="mod-body"><div class="mod-inner">
+    <!-- ── Fees & Billing ── -->
+    {% if user.is_superuser or user.is_staff_user %}
+    {% if user.is_superuser %}
+    {% if 'grp-finance' not in menu_hidden %}
+    <div class="nav-group" id="grp-finance">
+      <div class="nav-section-hdr" onclick="toggleGroup('grp-finance')">
+        <span class="sec-label">Fees &amp; Billing</span>
+        <i class="bi bi-chevron-down sec-icon"></i>
+      </div>
+      <div class="group-items">
+        {% if 'finance:admin_dashboard' not in menu_hidden %}<a href="{% url 'finance:admin_dashboard' %}" class="nav-item" data-tooltip="Finance Dashboard">
+          <i class="bi bi-cash-coin"></i><span class="ni-label">Finance Dashboard</span>
+        </a>{% endif %}
+        {% if 'finance:manage_fees' not in menu_hidden %}<a href="{% url 'finance:manage_fees' %}" class="nav-item" data-tooltip="Fee Structures">
+          <i class="bi bi-file-earmark-text-fill"></i><span class="ni-label">Fee Structures</span>
+        </a>{% endif %}
+        {% if 'finance:admin_invoices' not in menu_hidden %}<a href="{% url 'finance:admin_invoices' %}" class="nav-item" data-tooltip="Student Invoices">
+          <i class="bi bi-receipt"></i><span class="ni-label">Student Invoices</span>
+        </a>{% endif %}
+        {% if 'finance:admin_pay_on_behalf' not in menu_hidden %}<a href="{% url 'finance:admin_pay_on_behalf' %}" class="nav-item" data-tooltip="Issue Invoice &amp; Pay">
+          <i class="bi bi-wallet2"></i><span class="ni-label">Issue Invoice &amp; Pay</span>
+        </a>{% endif %}
+        {% if 'finance:admin_billing' not in menu_hidden %}<a href="{% url 'finance:admin_billing' %}" class="nav-item" data-tooltip="Billing Report">
+          <i class="bi bi-table"></i><span class="ni-label">Billing Report</span>
+        </a>{% endif %}
+        {% if 'finance:debtors' not in menu_hidden %}<a href="{% url 'finance:debtors' %}" class="nav-item" data-tooltip="Debtors">
+          <i class="bi bi-telephone-fill"></i><span class="ni-label">Debtors &amp; Follow-up</span>
+        </a>{% endif %}
+        {% if 'finance:payment_plans' not in menu_hidden %}<a href="{% url 'finance:payment_plans' %}" class="nav-item" data-tooltip="Payment Plans">
+          <i class="bi bi-calendar2-check-fill"></i><span class="ni-label">Payment Plans</span>
+        </a>{% endif %}
+        {% if 'finance:discounts' not in menu_hidden %}<a href="{% url 'finance:discounts' %}" class="nav-item" data-tooltip="Discounts">
+          <i class="bi bi-tags-fill"></i><span class="ni-label">Discounts &amp; Scholarships</span>
+        </a>{% endif %}
+        {% if 'finance:late_fees' not in menu_hidden %}<a href="{% url 'finance:late_fees' %}" class="nav-item" data-tooltip="Late Payment Charges">
+          <i class="bi bi-alarm-fill"></i><span class="ni-label">Late Payment Charges</span>
+        </a>{% endif %}
+        {% if 'finance:refunds' not in menu_hidden %}<a href="{% url 'finance:refunds' %}" class="nav-item" data-tooltip="Refunds">
+          <i class="bi bi-arrow-counterclockwise"></i><span class="ni-label">Refunds</span>
+        </a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% endif %}
+    <!-- ── Expenses & Accounts ── -->
+    {% if user.is_superuser or user.is_staff_user %}
+    {% if user.is_superuser %}
+    {% if 'grp-accounts' not in menu_hidden %}
+    <div class="nav-group" id="grp-accounts">
+      <div class="nav-section-hdr" onclick="toggleGroup('grp-accounts')">
+        <span class="sec-label">Expenses &amp; Accounts</span>
+        <i class="bi bi-chevron-down sec-icon"></i>
+      </div>
+      <div class="group-items">
+        {% if 'finance:expenses' not in menu_hidden %}<a href="{% url 'finance:expenses' %}" class="nav-item" data-tooltip="Expenses">
+          <i class="bi bi-receipt-cutoff"></i><span class="ni-label">Expenses</span>
+        </a>{% endif %}
+        {% if 'finance:vendors' not in menu_hidden %}<a href="{% url 'finance:vendors' %}" class="nav-item" data-tooltip="Suppliers">
+          <i class="bi bi-shop"></i><span class="ni-label">Suppliers</span>
+        </a>{% endif %}
+        {% if 'finance:petty_cash' not in menu_hidden %}<a href="{% url 'finance:petty_cash' %}" class="nav-item" data-tooltip="Petty Cash">
+          <i class="bi bi-wallet2"></i><span class="ni-label">Petty Cash</span>
+        </a>{% endif %}
+        {% if 'finance:budgets' not in menu_hidden %}<a href="{% url 'finance:budgets' %}" class="nav-item" data-tooltip="Budgets">
+          <i class="bi bi-sliders"></i><span class="ni-label">Budgets</span>
+        </a>{% endif %}
+        {% if 'finance:bank_reconciliation' not in menu_hidden %}<a href="{% url 'finance:bank_reconciliation' %}" class="nav-item" data-tooltip="Bank Reconciliation">
+          <i class="bi bi-bank2"></i><span class="ni-label">Bank Reconciliation</span>
+        </a>{% endif %}
+        {% if 'finance:income_statement' not in menu_hidden %}<a href="{% url 'finance:income_statement' %}" class="nav-item" data-tooltip="Income & Expenditure">
+          <i class="bi bi-graph-up-arrow"></i><span class="ni-label">Income &amp; Expenditure</span>
+        </a>{% endif %}
+        {% if 'finance:tax' not in menu_hidden %}<a href="{% url 'finance:tax' %}" class="nav-item" data-tooltip="Withholding Tax & VAT">
+          <i class="bi bi-percent"></i><span class="ni-label">Withholding Tax &amp; VAT</span>
+        </a>{% endif %}
+        {% if 'finance:accounting_export' not in menu_hidden %}<a href="{% url 'finance:accounting_export' %}" class="nav-item" data-tooltip="Export for Accountant">
+          <i class="bi bi-journal-arrow-down"></i><span class="ni-label">Export for Accountant</span>
+        </a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% endif %}
+    <!-- ── Payroll ── -->
+    {% if user.is_superuser or user.is_staff_user %}
+    {% if user.is_superuser %}
+    {% if 'grp-payroll' not in menu_hidden %}
+    <div class="nav-group" id="grp-payroll">
+      <div class="nav-section-hdr" onclick="toggleGroup('grp-payroll')">
+        <span class="sec-label">Payroll</span>
+        <i class="bi bi-chevron-down sec-icon"></i>
+      </div>
+      <div class="group-items">
+        {% if 'payroll:dashboard' not in menu_hidden %}<a href="{% url 'payroll:dashboard' %}" class="nav-item" data-tooltip="Payroll Overview">
+          <i class="bi bi-briefcase-fill"></i><span class="ni-label">Payroll Overview</span>
+        </a>{% endif %}
+        {% if 'payroll:runs' not in menu_hidden %}<a href="{% url 'payroll:runs' %}" class="nav-item" data-tooltip="Payroll Runs">
+          <i class="bi bi-calculator-fill"></i><span class="ni-label">Payroll Runs</span>
+        </a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% endif %}
+    <!-- ── School Shop ── -->
+    {% if user.is_superuser or user.is_staff_user %}
+    {% if user.is_superuser %}
+    {% if 'grp-shop' not in menu_hidden %}
+    <div class="nav-group" id="grp-shop">
+      <div class="nav-section-hdr" onclick="toggleGroup('grp-shop')">
+        <span class="sec-label">School Shop</span>
+        <i class="bi bi-chevron-down sec-icon"></i>
+      </div>
+      <div class="group-items">
+        {% if 'finance:till' not in menu_hidden %}<a href="{% url 'finance:till' %}" class="nav-item" data-tooltip="Shop &amp; Canteen Till">
+          <i class="bi bi-calculator-fill"></i><span class="ni-label">Shop &amp; Canteen Till</span>
+        </a>{% endif %}
+        {% if 'finance:sales' not in menu_hidden %}<a href="{% url 'finance:sales' %}" class="nav-item" data-tooltip="Sales Report">
+          <i class="bi bi-bar-chart-line-fill"></i><span class="ni-label">Shop Sales</span>
+        </a>{% endif %}
+        {% if 'finance:manage_items' not in menu_hidden %}<a href="{% url 'finance:manage_items' %}" class="nav-item" data-tooltip="Shop Items">
+          <i class="bi bi-box-seam-fill"></i><span class="ni-label">Shop Items &amp; Stock</span>
+        </a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% endif %}
+    </div></div>
+  </div>
+
+  <!-- ══ Health & Safety ══ -->
+  <div class="nav-module" id="mod-welfare" style="--c:#fb7185">
+    <button type="button" class="mod-hdr" onclick="toggleModule('mod-welfare')" data-tooltip="Health &amp; Safety" aria-expanded="false"><span class="mod-ic"><i class="bi bi-heart-pulse-fill"></i></span><span class="mod-label">Health &amp; Safety</span><i class="bi bi-chevron-right mod-chev"></i></button>
+    <div class="mod-body"><div class="mod-inner">
+    <!-- ── Health, Welfare & Discipline ── -->
+    {% if user.is_superuser or user.is_staff_user %}
+    {% if user.staff or user.is_superuser %}
+    {% if 'grp-welfare' not in menu_hidden %}
+    <div class="nav-group" id="grp-welfare">
+      <div class="nav-section-hdr" onclick="toggleGroup('grp-welfare')">
+        <span class="sec-label">Health, Welfare &amp; Discipline</span>
+        <i class="bi bi-chevron-down sec-icon"></i>
+      </div>
+      <div class="group-items">
+        {% if 'welfare:home' not in menu_hidden %}<a href="{% url 'welfare:home' %}" class="nav-item" data-tooltip="Welfare Overview">
+          <i class="bi bi-heart-pulse-fill"></i><span class="ni-label">Welfare Overview</span>
+        </a>{% endif %}
+        {% if 'studentlife:wellbeing' not in menu_hidden %}<a href="{% url 'studentlife:wellbeing' %}" class="nav-item" data-tooltip="Student Wellbeing">
+          <i class="bi bi-heart-pulse-fill"></i><span class="ni-label">Student Wellbeing</span>
+        </a>{% endif %}
+        {% if 'welfare:sick_bay' not in menu_hidden %}<a href="{% url 'welfare:sick_bay' %}" class="nav-item" data-tooltip="Sick Bay">
+          <i class="bi bi-hospital-fill"></i><span class="ni-label">Sick Bay</span>
+        </a>{% endif %}
+        {% if 'welfare:accidents' not in menu_hidden %}<a href="{% url 'welfare:accidents' %}" class="nav-item" data-tooltip="Accident Reports">
+          <i class="bi bi-bandaid-fill"></i><span class="ni-label">Accident Reports</span>
+        </a>{% endif %}
+        {% if 'welfare:emergency' not in menu_hidden %}<a href="{% url 'welfare:emergency' %}" class="nav-item" data-tooltip="Emergency Contacts">
+          <i class="bi bi-telephone-fill"></i><span class="ni-label">Emergency Contacts</span>
+        </a>{% endif %}
+        {% if 'welfare:support' not in menu_hidden %}<a href="{% url 'welfare:support' %}" class="nav-item" data-tooltip="Support Plans">
+          <i class="bi bi-person-heart"></i><span class="ni-label">Support Plans</span>
+        </a>{% endif %}
+        {% if 'welfare:safeguarding' not in menu_hidden %}<a href="{% url 'welfare:safeguarding' %}" class="nav-item" data-tooltip="Safeguarding">
+          <i class="bi bi-shield-fill-exclamation"></i><span class="ni-label">Safeguarding</span>
+        </a>{% endif %}
+        {% if 'welfare:incidents' not in menu_hidden %}<a href="{% url 'welfare:incidents' %}" class="nav-item" data-tooltip="Discipline Incidents">
+          <i class="bi bi-flag-fill"></i><span class="ni-label">Discipline Incidents</span>
+        </a>{% endif %}
+        {% if 'welfare:detentions' not in menu_hidden %}<a href="{% url 'welfare:detentions' %}" class="nav-item" data-tooltip="Detentions">
+          <i class="bi bi-hourglass-split"></i><span class="ni-label">Detentions</span>
+        </a>{% endif %}
+        {% if 'welfare:sports' not in menu_hidden %}<a href="{% url 'welfare:sports' %}" class="nav-item" data-tooltip="Sports &amp; Fitness">
+          <i class="bi bi-trophy-fill"></i><span class="ni-label">Sports &amp; Fitness</span>
+        </a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% endif %}
+    <!-- ── Gate & Pickup ── -->
+    {% if user.is_superuser or user.is_staff_user %}
+    {% if 'grp-gate' not in menu_hidden %}
+    <div class="nav-group" id="grp-gate">
+      <div class="nav-section-hdr" onclick="toggleGroup('grp-gate')">
+        <span class="sec-label">Gate &amp; Pickup</span>
+        <i class="bi bi-chevron-down sec-icon"></i>
+      </div>
+      <div class="group-items">
+        {% if 'idcards:gate_scan_log' not in menu_hidden %}<a href="{% url 'idcards:gate_scan_log' %}" class="nav-item" data-tooltip="Gate Log">
+          <i class="bi bi-door-open-fill"></i><span class="ni-label">Gate Scan Log</span>
+        </a>{% endif %}
+        {% if 'safety:pickup_desk' not in menu_hidden %}<a href="{% url 'safety:pickup_desk' %}" class="nav-item" data-tooltip="Student Pickup Desk">
+          <i class="bi bi-door-open-fill"></i><span class="ni-label">Student Pickup Desk</span>
+        </a>{% endif %}
+        {% if 'safety:pickup_log' not in menu_hidden %}<a href="{% url 'safety:pickup_log' %}" class="nav-item" data-tooltip="Student Pickup Log">
+          <i class="bi bi-journal-check"></i><span class="ni-label">Student Pickup Log</span>
+        </a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    <!-- ── Visitors & ID Cards ── -->
+    {% if user.is_superuser or user.is_staff_user %}
+    {% if 'grp-idcards-safety' not in menu_hidden %}
+    <div class="nav-group" id="grp-idcards-safety">
+      <div class="nav-section-hdr" onclick="toggleGroup('grp-idcards-safety')">
+        <span class="sec-label">Visitors &amp; ID Cards</span>
+        <i class="bi bi-chevron-down sec-icon"></i>
+      </div>
+      <div class="group-items">
+        {% if 'safety:visitor_desk' not in menu_hidden %}<a href="{% url 'safety:visitor_desk' %}" class="nav-item" data-tooltip="Visitors">
+          <i class="bi bi-person-vcard-fill"></i><span class="ni-label">Visitor Desk</span>
+        </a>{% endif %}
+        {% if 'safety:roll_calls' not in menu_hidden %}<a href="{% url 'safety:roll_calls' %}" class="nav-item" data-tooltip="Emergency Roll Call">
+          <i class="bi bi-megaphone-fill"></i><span class="ni-label">Emergency Roll Call</span>
+        </a>{% endif %}
+        {% if 'idcards:id_card_directory' not in menu_hidden %}<a href="{% url 'idcards:id_card_directory' %}" class="nav-item" data-tooltip="ID Cards">
+          <i class="bi bi-person-lines-fill"></i><span class="ni-label">ID Card Directory</span>
+        </a>{% endif %}
+        {% if 'idcards:bulk_print_cards' not in menu_hidden %}<a href="{% url 'idcards:bulk_print_cards' %}" class="nav-item" data-tooltip="ID Cards">
+          <i class="bi bi-person-vcard-fill"></i><span class="ni-label">Print ID Cards</span>
+        </a>{% endif %}
+        {% if 'safety:lost_cards' not in menu_hidden %}<a href="{% url 'safety:lost_cards' %}" class="nav-item" data-tooltip="Lost ID Cards">
+          <i class="bi bi-person-x-fill"></i><span class="ni-label">Lost ID Cards</span>
+        </a>{% endif %}
+        {% if 'safety:settings' not in menu_hidden %}<a href="{% url 'safety:settings' %}" class="nav-item" data-tooltip="Gate Settings">
+          <i class="bi bi-shield-lock-fill"></i><span class="ni-label">Gate &amp; Safety Settings</span>
+        </a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    </div></div>
+  </div>
+
+  <!-- ══ Messages ══ -->
+  <div class="nav-module" id="mod-messages" style="--c:#60a5fa">
+    <button type="button" class="mod-hdr" onclick="toggleModule('mod-messages')" data-tooltip="Messages" aria-expanded="false"><span class="mod-ic"><i class="bi bi-envelope-paper-fill"></i></span><span class="mod-label">Messages</span><i class="bi bi-chevron-right mod-chev"></i></button>
+    <div class="mod-body"><div class="mod-inner">
+    <!-- ── Communication ── -->
+    {% if user.is_superuser or user.is_staff_user %}
+    {% if user.is_superuser %}
+    {% if 'grp-comms' not in menu_hidden %}
+    <div class="nav-group" id="grp-comms">
+      <div class="nav-section-hdr" onclick="toggleGroup('grp-comms')">
+        <span class="sec-label">Communication</span>
+        <i class="bi bi-chevron-down sec-icon"></i>
+      </div>
+      <div class="group-items">
+        {% if 'communications:dashboard' not in menu_hidden %}<a href="{% url 'communications:dashboard' %}" class="nav-item" data-tooltip="Communication Centre">
+          <i class="bi bi-broadcast"></i><span class="ni-label">Communication Centre</span>
+        </a>{% endif %}
+        {% if 'announcements:announcement_list' not in menu_hidden %}<a href="{% url 'announcements:announcement_list' %}" class="nav-item" data-tooltip="Announcements">
+          <i class="bi bi-bullseye"></i><span class="ni-label">Announcements</span>
+        </a>{% endif %}
+        {% if 'communications:quick_message' not in menu_hidden %}<a href="{% url 'communications:quick_message' %}" class="nav-item" data-tooltip="Quick Message">
+          <i class="bi bi-chat-dots-fill"></i><span class="ni-label">Quick Message</span>
+        </a>{% endif %}
+        {% if 'communications:campaign_create' not in menu_hidden %}<a href="{% url 'communications:campaign_create' %}" class="nav-item" data-tooltip="New Message Campaign">
+          <i class="bi bi-megaphone-fill"></i><span class="ni-label">New Message Campaign</span>
+        </a>{% endif %}
+        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
+        {% if 'communications:emergency' not in menu_hidden %}<a href="{% url 'communications:emergency' %}" class="nav-item" data-tooltip="Emergency Broadcast">
+          <i class="bi bi-exclamation-triangle-fill"></i><span class="ni-label">Emergency Broadcast</span>
+        </a>{% endif %}
+        {% endif %}
+        {% if 'communications:fee_reminders' not in menu_hidden %}<a href="{% url 'communications:fee_reminders' %}" class="nav-item" data-tooltip="Fee Reminders">
+          <i class="bi bi-cash-coin"></i><span class="ni-label">Fee Reminders</span>
+        </a>{% endif %}
+        {% if 'communications:hostel_reminders' not in menu_hidden %}<a href="{% url 'communications:hostel_reminders' %}" class="nav-item" data-tooltip="Hostel Fee Reminders">
+          <i class="bi bi-house-fill"></i><span class="ni-label">Hostel Fee Reminders</span>
+        </a>{% endif %}
+        {% if 'communications:result_notifications' not in menu_hidden %}<a href="{% url 'communications:result_notifications' %}" class="nav-item" data-tooltip="Results Notify">
+          <i class="bi bi-trophy-fill"></i><span class="ni-label">Result Notifications</span>
+        </a>{% endif %}
+        {% if 'communications:login_notifications' not in menu_hidden %}<a href="{% url 'communications:login_notifications' %}" class="nav-item" data-tooltip="Send Login Details">
+          <i class="bi bi-key-fill"></i><span class="ni-label">Send Login Details</span>
+        </a>{% endif %}
+        {% if 'communications:inbox' not in menu_hidden %}<a href="{% url 'communications:inbox' %}" class="nav-item" data-tooltip="Replies Inbox">
+          <i class="bi bi-inbox-fill"></i><span class="ni-label">Replies Inbox</span>
+        </a>{% endif %}
+        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
+        {% if 'communications:approvals' not in menu_hidden %}<a href="{% url 'communications:approvals' %}" class="nav-item" data-tooltip="Approvals">
+          <i class="bi bi-check2-circle"></i><span class="ni-label">Message Approvals</span>
+        </a>{% endif %}
+        {% endif %}
+        {% if 'communications:calendar' not in menu_hidden %}<a href="{% url 'communications:calendar' %}" class="nav-item" data-tooltip="Messages Calendar">
+          <i class="bi bi-calendar3"></i><span class="ni-label">Messages Calendar</span>
+        </a>{% endif %}
+        {% if 'communications:template_list' not in menu_hidden %}<a href="{% url 'communications:template_list' %}" class="nav-item" data-tooltip="Templates">
+          <i class="bi bi-file-text-fill"></i><span class="ni-label">Message Templates</span>
+        </a>{% endif %}
+        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
+        {% if 'communications:settings' not in menu_hidden %}<a href="{% url 'communications:settings' %}" class="nav-item" data-tooltip="Birthdays & Notice Board">
+          <i class="bi bi-sliders"></i><span class="ni-label">Birthdays &amp; Notice Board</span>
+        </a>{% endif %}
+        {% endif %}
+        {% if 'communications:test_email' not in menu_hidden %}<a href="{% url 'communications:test_email' %}" class="nav-item" data-tooltip="Email &amp; SMS Setup">
+          <i class="bi bi-gear-fill"></i><span class="ni-label">Email &amp; SMS Setup</span>
+        </a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    {% endif %}
+    <!-- ── Parents & Community ── -->
+    {% if user.is_superuser or user.is_staff_user %}
+    {% if 'grp-family' not in menu_hidden %}
+    <div class="nav-group" id="grp-family">
+      <div class="nav-section-hdr" onclick="toggleGroup('grp-family')">
+        <span class="sec-label">Parents &amp; Community</span>
+        <i class="bi bi-chevron-down sec-icon"></i>
+      </div>
+      <div class="group-items">
+        {% if user.is_superuser %}
+        {% if user.staff %}
+        {% if user.staff %}
+        {% if 'communications:chat' not in menu_hidden %}<a href="{% url 'communications:chat' %}" class="nav-item" data-tooltip="Parent Chat">
+          <i class="bi bi-chat-left-text-fill"></i><span class="ni-label">Parent Chat</span>
+        </a>{% endif %}
+        {% endif %}
+        {% endif %}
+        {% endif %}
+        {% if user.is_superuser %}
+        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
+        {% if 'communications:chat_moderate' not in menu_hidden %}<a href="{% url 'communications:chat_moderate' %}" class="nav-item" data-tooltip="Parent Chat Moderation">
+          <i class="bi bi-shield-check"></i><span class="ni-label">Parent Chat Moderation</span>
+        </a>{% endif %}
+        {% endif %}
+        {% endif %}
+        {% if user.staff or user.is_superuser %}
+        {% if 'family:tickets' not in menu_hidden %}<a href="{% url 'family:tickets' %}" class="nav-item" data-tooltip="Feedback &amp; Complaints">
+          <i class="bi bi-chat-square-text-fill"></i><span class="ni-label">Feedback &amp; Complaints</span>
+        </a>{% endif %}
+        {% endif %}
+        {% if user.is_superuser %}
+        {% if 'users:change_requests' not in menu_hidden %}<a href="{% url 'users:change_requests' %}" class="nav-item" data-tooltip="Corrections from Parents">
+          <i class="bi bi-pencil-square"></i><span class="ni-label">Corrections from Parents</span>
+        </a>{% endif %}
+        {% endif %}
+        {% if user.is_superuser or user.staff.role == 'ADMIN' %}
+        {% if 'timetable:meetings' not in menu_hidden %}<a href="{% url 'timetable:meetings' %}" class="nav-item" data-tooltip="Parent Meetings">
+          <i class="bi bi-people-fill"></i><span class="ni-label">Parent–Teacher Meetings</span>
+        </a>{% endif %}
+        {% endif %}
+        {% if user.staff or user.is_superuser %}
+        {% if 'family:volunteer_manage' not in menu_hidden %}<a href="{% url 'family:volunteer_manage' %}" class="nav-item" data-tooltip="Volunteers & PTA">
+          <i class="bi bi-hand-thumbs-up-fill"></i><span class="ni-label">Volunteers &amp; PTA</span>
+        </a>{% endif %}
+        {% endif %}
+        {% if user.is_superuser %}
+        {% if 'communications:consent_manage' not in menu_hidden %}<a href="{% url 'communications:consent_manage' %}" class="nav-item" data-tooltip="Consent Forms">
+          <i class="bi bi-pen-fill"></i><span class="ni-label">Consent Forms</span>
+        </a>{% endif %}
+        {% if 'communications:surveys' not in menu_hidden %}<a href="{% url 'communications:surveys' %}" class="nav-item" data-tooltip="Surveys & Polls">
+          <i class="bi bi-ui-checks"></i><span class="ni-label">Surveys &amp; Polls</span>
+        </a>{% endif %}
+        {% if 'communications:contact_audit' not in menu_hidden %}<a href="{% url 'communications:contact_audit' %}" class="nav-item" data-tooltip="Parent Contact Check">
+          <i class="bi bi-person-check-fill"></i><span class="ni-label">Parent Contact Check</span>
+        </a>{% endif %}
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+    {% endif %}
+    </div></div>
+  </div>
+
+  <!-- ══ Reports & Tools ══ -->
+  <div class="nav-module" id="mod-tools" style="--c:#e879f9">
+    <button type="button" class="mod-hdr" onclick="toggleModule('mod-tools')" data-tooltip="Reports &amp; Tools" aria-expanded="false"><span class="mod-ic"><i class="bi bi-magic"></i></span><span class="mod-label">Reports &amp; Tools</span><i class="bi bi-chevron-right mod-chev"></i></button>
+    <div class="mod-body"><div class="mod-inner">
     <!-- ── Reports & Analytics ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if user.is_superuser or user.staff.role == 'ADMIN' or user.staff.role == 'ACCOUNT' %}
@@ -1879,7 +2029,6 @@
     {% endif %}
     {% endif %}
     {% endif %}
-
     <!-- ── AI Tools ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if 'grp-ai' not in menu_hidden %}
@@ -1926,7 +2075,13 @@
     </div>
     {% endif %}
     {% endif %}
+    </div></div>
+  </div>
 
+  <!-- ══ Settings ══ -->
+  <div class="nav-module" id="mod-settings" style="--c:#cbd5e1">
+    <button type="button" class="mod-hdr" onclick="toggleModule('mod-settings')" data-tooltip="Settings" aria-expanded="false"><span class="mod-ic"><i class="bi bi-gear-fill"></i></span><span class="mod-label">Settings</span><i class="bi bi-chevron-right mod-chev"></i></button>
+    <div class="mod-body"><div class="mod-inner">
     <!-- ── School Settings ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if 'grp-academics' not in menu_hidden %}
@@ -1968,7 +2123,6 @@
     </div>
     {% endif %}
     {% endif %}
-
     <!-- ── Security & Privacy ── -->
     {% if user.is_superuser or user.is_staff_user %}
     {% if user.staff or user.is_superuser %}
@@ -2019,9 +2173,14 @@
     {% endif %}
     {% endif %}
     {% endif %}
+    </div></div>
+  </div>
 
-    <!-- ── Student and parent menus ── -->
-    {% if user.is_student %}
+  {% if user.is_student %}
+  <!-- ══ My Learning ══ -->
+  <div class="nav-module single" id="mod-student" style="--c:#34d399" data-open="1">
+    <button type="button" class="mod-hdr" onclick="toggleModule('mod-student')" data-tooltip="My Learning" aria-expanded="false"><span class="mod-ic"><i class="bi bi-backpack2-fill"></i></span><span class="mod-label">My Learning</span><i class="bi bi-chevron-right mod-chev"></i></button>
+    <div class="mod-body"><div class="mod-inner">
     {% if 'grp-student' not in menu_hidden %}
     <div class="nav-group" id="grp-student">
       <div class="nav-section-hdr" onclick="toggleGroup('grp-student')">
@@ -2080,8 +2239,15 @@
       </div>
     </div>
     {% endif %}
-    {% endif %}
-    {% if user.is_parent %}
+    </div></div>
+  </div>
+  {% endif %}
+
+  {% if user.is_parent %}
+  <!-- ══ My Child ══ -->
+  <div class="nav-module single" id="mod-parent" style="--c:#38bdf8" data-open="1">
+    <button type="button" class="mod-hdr" onclick="toggleModule('mod-parent')" data-tooltip="My Child" aria-expanded="false"><span class="mod-ic"><i class="bi bi-people-fill"></i></span><span class="mod-label">My Child</span><i class="bi bi-chevron-right mod-chev"></i></button>
+    <div class="mod-body"><div class="mod-inner">
     {% if 'grp-parent' not in menu_hidden %}
     <div class="nav-group" id="grp-parent">
       <div class="nav-section-hdr" onclick="toggleGroup('grp-parent')">
@@ -2116,7 +2282,9 @@
       </div>
     </div>
     {% endif %}
-    {% endif %}
+    </div></div>
+  </div>
+  {% endif %}
   </div>{# end nav-scroll #}
   <div class="sb-empty" id="navEmpty">No menu items match.</div>
 
@@ -2276,7 +2444,7 @@
   overlay.addEventListener('click', closeMobile);
   window.addEventListener('resize', function () { if (window.innerWidth >= 992) closeMobile(); });
 
-  /* Section groups */
+  /* Section groups: inside a module they start folded, like the modules themselves */
   window.toggleGroup = function (id) {
     var grp = document.getElementById(id);
     if (!grp) return;
@@ -2284,7 +2452,34 @@
     set('grp_' + id + '_' + T, grp.classList.contains('closed') ? '0' : '1');
   };
   document.querySelectorAll('.nav-group').forEach(function (grp) {
-    if (get('grp_' + grp.id + '_' + T) === '0') grp.classList.add('closed');
+    var saved = get('grp_' + grp.id + '_' + T), folds = grp.closest('.nav-module:not(.single)');
+    if (saved === '0' || (folds && saved !== '1')) grp.classList.add('closed');
+  });
+
+  /* Modules (My Work, Academics, Administration…) */
+  function openModule(mod, open, remember) {
+    mod.classList.toggle('open', open);
+    mod.querySelector('.mod-hdr').setAttribute('aria-expanded', open ? 'true' : 'false');
+    if (remember) set('mod_' + mod.id + '_' + T, open ? '1' : '0');
+  }
+  window.toggleModule = function (id) {
+    var mod = document.getElementById(id);
+    if (!mod) return;
+    if (body.classList.contains('sb-collapsed') && window.innerWidth >= 992) {   /* from the rail: open the sidebar on it */
+      body.classList.remove('sb-collapsed');
+      set(SKEY, '1');
+      openModule(mod, true, true);
+      return;
+    }
+    openModule(mod, !mod.classList.contains('open'), true);
+  };
+  window.collapseModules = function () {
+    document.querySelectorAll('.nav-module').forEach(function (m) { openModule(m, false, true); });
+  };
+  document.querySelectorAll('.nav-module').forEach(function (mod) {
+    if (!mod.querySelector('.nav-group')) { mod.remove(); return; }
+    var saved = get('mod_' + mod.id + '_' + T);
+    if (saved === '1' || (saved === null && mod.getAttribute('data-open') === '1')) openModule(mod, true, false);
   });
 
   /* Active item: longest matching href wins */
@@ -2300,6 +2495,8 @@
     best.classList.add('active');
     var g = best.closest('.nav-group');
     if (g) g.classList.remove('closed');
+    var m = best.closest('.nav-module');
+    if (m) { m.classList.add('has-active'); openModule(m, true, false); }
   }
   /* Breadcrumb: if the page didn't set one, show "Section / Page" from the menu */
   var crumbPage = document.getElementById('crumbPage'), crumbGroup = document.getElementById('crumbGroup');
@@ -2320,7 +2517,7 @@
 
   /* Tooltips for the collapsed sidebar */
   var tip = document.getElementById('sbTip');
-  document.querySelectorAll('.nav-item').forEach(function (a) {
+  document.querySelectorAll('.nav-item, .mod-hdr').forEach(function (a) {
     a.addEventListener('mouseenter', function () {
       if (!body.classList.contains('sb-collapsed') || window.innerWidth < 992) return;
       var r = a.getBoundingClientRect();
@@ -2335,6 +2532,7 @@
   var navSearch = document.getElementById('navSearch'), navEmpty = document.getElementById('navEmpty');
   if (navSearch) navSearch.addEventListener('input', function () {
     var q = navSearch.value.trim().toLowerCase(), any = false;
+    navScroll.classList.toggle('searching', !!q);
     document.querySelectorAll('.nav-group').forEach(function (grp) {
       var hits = 0;
       grp.querySelectorAll('.nav-item').forEach(function (a) {
@@ -2343,8 +2541,10 @@
         if (match) hits++;
       });
       grp.classList.toggle('hidden-by-search', hits === 0);
-      if (q && hits) grp.classList.remove('closed');
       if (hits) any = true;
+    });
+    document.querySelectorAll('.nav-module').forEach(function (mod) {
+      mod.classList.toggle('hidden-by-search', !mod.querySelector('.nav-group:not(.hidden-by-search)'));
     });
     navEmpty.style.display = any ? 'none' : 'block';
   });

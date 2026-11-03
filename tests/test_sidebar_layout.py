@@ -35,6 +35,17 @@ class SidebarLayoutTests(TenantTestCase):
         self.assertEqual(where['idcards:gate_scan_log'], 'grp-gate')
         self.assertEqual(where['results:broadsheet'], 'grp-results')
 
+    def test_sections_sit_inside_modules_like_edves(self):
+        html = open('dashboard/templates/dashboard/base.html').read()
+        modules = html.split('<div class="nav-module')[1:]
+        self.assertIn('Academics', modules[1])
+        inside = {gid for m in modules for gid in __import__('re').findall(r'id="(grp-[\w-]+)"', m)}
+        every = {g['id'] for g in menu.sidebar()} | menu.PORTAL_GROUPS
+        self.assertEqual(every - inside, {'grp-main'})                  # Home stays as plain links on top
+        finance = next(m for m in modules if 'id="mod-finance"' in m)
+        for gid in ('grp-finance', 'grp-accounts', 'grp-payroll', 'grp-shop'):
+            self.assertIn(f'id="{gid}"', finance)
+
     def test_the_main_administrator_sees_every_module(self):
         school = make_school('alpha')
         page = self.client
