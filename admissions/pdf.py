@@ -44,11 +44,14 @@ def build_offer_letter(application):
         try:
             # Size from the real image so the flowable reserves the right height
             # (otherwise the heading overlaps the address line).
+            import io
             from PIL import Image as PILImage
-            with PILImage.open(logo.path) as img:
+            with logo.open('rb') as fh:
+                data = fh.read()
+            with PILImage.open(io.BytesIO(data)) as img:
                 ratio = (img.height / img.width) if img.width else 1
             height = min(2.2 * cm, max(1.1 * cm, 2.6 * cm * ratio))
-            story.append(Image(logo.path, width=height / ratio if ratio else 2.2 * cm,
+            story.append(Image(io.BytesIO(data), width=height / ratio if ratio else 2.2 * cm,
                                height=height, hAlign='CENTER'))
             story.append(Spacer(1, 10))
         except Exception:

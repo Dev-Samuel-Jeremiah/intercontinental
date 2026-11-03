@@ -529,8 +529,15 @@ class PrivateStorage(_FileSystemStorage):
     """
     Files with no public URL. The folder is read from settings each time it
     is needed rather than fixed when the app starts, so a deployment can move
-    it and tests can point it at a temporary folder.
+    it and tests can point it at a temporary folder. With Cloudflare R2 set up
+    (lms_project/cloud_storage.py) the files live in the private bucket instead.
     """
+
+    def __new__(cls, *args, **kwargs):
+        from lms_project import cloud_storage
+        if cls is PrivateStorage and cloud_storage.private_on():
+            return cloud_storage.R2PrivateStorage()
+        return super().__new__(cls)
 
     @property
     def base_location(self):

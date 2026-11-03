@@ -271,6 +271,11 @@ def file(request, media_id, which='file'):
     f = m.thumb if which == 'thumb' else m.file
     if not f:
         raise Http404
+    if hasattr(f.storage, 'link'):                  # on Cloudflare R2: it streams the video itself
+        from django.shortcuts import redirect
+        resp = redirect(f.storage.link(f.name, content_type=mimetypes.guess_type(f.name)[0]))
+        resp['Cache-Control'] = 'private, max-age=600'
+        return resp
     try:
         path = f.path
         size = os.path.getsize(path)

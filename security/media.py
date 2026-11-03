@@ -75,7 +75,14 @@ def signed_url(name):
 
 
 class SignedMediaStorage(FileSystemStorage):
-    """Files outside the public media folder whose URLs are signed, expiring links."""
+    """Files outside the public media folder whose URLs are signed, expiring links.
+    With Cloudflare R2 set up they live in the private bucket (lms_project/cloud_storage.py)."""
+
+    def __new__(cls, *args, **kwargs):
+        from lms_project import cloud_storage
+        if cls is SignedMediaStorage and cloud_storage.private_on():
+            return cloud_storage.R2SignedStorage()
+        return super().__new__(cls)
 
     @property
     def base_location(self):
@@ -135,6 +142,15 @@ def serve(request, token, name=''):
     if rel.startswith('..'):
         raise Http404
     storage = SignedMediaStorage()
+    if hasattr(storage, 'link'):                    # on Cloudflare R2: hand over a short-lived link
+        if not storage.exists(rel):
+            raise Http404
+        ctype = mimetypes.guess_type(rel)[0] or 'application/octet-stream'
+        inline = ctype.startswith(('image/', 'video/', 'audio/')) or ctype == 'application/pdf'
+        from django.shortcuts import redirect
+        resp = redirect(storage.link(rel, download_as=None if inline else os.path.basename(rel), content_type=ctype))
+        resp['Cache-Control'] = 'private, max-age=600'
+        return resp
     path = storage.path(rel)
     roots = [os.path.abspath(signed_root()), os.path.abspath(str(settings.MEDIA_ROOT))]
     if not any(os.path.abspath(path).startswith(r + os.sep) for r in roots) or not os.path.isfile(path):

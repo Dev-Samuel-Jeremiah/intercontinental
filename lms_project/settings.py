@@ -366,6 +366,18 @@ SCHOOL_AI_AUTO = config('SCHOOL_AI_AUTO', default=True, cast=bool) and not TESTI
 # Files that must never be reachable by URL — student documents such as birth
 # certificates and medical reports. Served only through permission-checked views.
 PRIVATE_MEDIA_ROOT = Path(config('PRIVATE_MEDIA_ROOT', default=str(BASE_DIR / 'private_media')))
+# ── Uploaded files on Cloudflare R2 (lms_project/cloud_storage.py) ─────────────
+# Leave blank to keep files on the server. R2_PUBLIC_DOMAIN is the public bucket's own
+# web address (e.g. media.yourschool.com). Copy existing files with: manage.py media_to_r2
+R2_ACCOUNT_ID = config('R2_ACCOUNT_ID', default='')
+R2_ACCESS_KEY_ID = config('R2_ACCESS_KEY_ID', default='')
+R2_SECRET_ACCESS_KEY = config('R2_SECRET_ACCESS_KEY', default='')
+R2_PUBLIC_BUCKET = config('R2_PUBLIC_BUCKET', default='')
+R2_PRIVATE_BUCKET = config('R2_PRIVATE_BUCKET', default='')
+R2_PUBLIC_DOMAIN = config('R2_PUBLIC_DOMAIN', default='')
+if R2_ACCOUNT_ID and R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY and R2_PUBLIC_BUCKET and not TESTING:
+    STORAGES = {'default': {'BACKEND': 'lms_project.cloud_storage.R2PublicStorage'},
+                'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}}
 MAX_UPLOAD_SIZE = 5242880
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
