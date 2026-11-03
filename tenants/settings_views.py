@@ -19,6 +19,7 @@ from users.models import Subject
 
 
 _CLOCK_QR = '/settings/#clock-qr'
+_SLIDES = '/settings/#slides'
 
 
 @_require_admin
@@ -51,6 +52,25 @@ def school_settings(request):
             tenant.save(update_fields=['name', 'motto', 'address', 'phone', 'logo', 'updated_at'])
             messages.success(request, "Branding updated.")
             return redirect('school_settings:home')
+
+        # ── Home page photo slides ──────────────────────────────────────
+        elif action in ('add_slides', 'save_slides', 'move_slide', 'delete_slide'):
+            from saas_admin import services as site
+            try:
+                if action == 'add_slides':
+                    added = site.add_slides(tenant, request.FILES.getlist('slides'))
+                    messages.success(request, f'{len(added)} photo{"s" if len(added) != 1 else ""} added to the slideshow.')
+                elif action == 'save_slides':
+                    site.save_slides(tenant, request.POST)
+                    messages.success(request, 'Slideshow saved.')
+                elif action == 'move_slide':
+                    site.move_slide(tenant, int(request.POST.get('slide') or 0), -1 if request.POST.get('dir') == 'up' else 1)
+                else:
+                    site.delete_slide(tenant, int(request.POST.get('slide') or 0))
+                    messages.success(request, 'Photo removed from the slideshow.')
+            except site.PlatformError as problem:
+                messages.error(request, str(problem))
+            return redirect(_SLIDES)
 
         # ── Staff clock-in QR: on school grounds only, or a new code ────
         elif action == 'save_clock_qr':
@@ -194,6 +214,8 @@ def school_settings(request):
     result_settings, _ = ResultSheetSettings.objects.get_or_create(tenant=tenant)
     from idcards.models import ReceptionStation
     from safety.services import settings_for
+    from saas_admin.models import LandingSlide
+    from saas_admin.services import SLIDE_LIMIT
 
     return render(request, 'tenants/school/settings.html', {
         'tenant':          tenant,
@@ -205,5 +227,7 @@ def school_settings(request):
         'result_settings': result_settings,
         'theme_choices':   ResultSheetSettings.THEME_CHOICES,
         'station':         ReceptionStation.get_or_create_default(tenant),
+        'slides':          LandingSlide.objects.filter(tenant=tenant),
+        'slide_limit':     SLIDE_LIMIT,
         'safety':          settings_for(tenant),
     })

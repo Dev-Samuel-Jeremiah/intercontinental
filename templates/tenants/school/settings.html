@@ -94,6 +94,45 @@
       .logo-row, .sig-row{flex-direction:column;align-items:flex-start;}
     }
 
+    /* Home page photo slides */
+    .slide-add{display:flex;gap:1rem;align-items:stretch;flex-wrap:wrap;margin-bottom:1.4rem;}
+    .drop{flex:1;min-width:240px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.25rem;text-align:center;
+          padding:1.3rem 1rem;border:1.5px dashed var(--border);border-radius:14px;cursor:pointer;color:var(--muted);font-size:.88rem;transition:border-color .2s,background .2s;}
+    .drop:hover,.drop.over{border-color:var(--gold);background:rgba(244,210,31,.05);}
+    .drop i{font-size:1.6rem;color:var(--gold);}
+    .drop b{color:var(--text);}
+    .drop small{font-size:.74rem;}
+    .drop input{position:absolute;opacity:0;width:1px;height:1px;}
+    .slide-add .btn{align-self:center;}
+    .btn:disabled{opacity:.5;cursor:not-allowed;transform:none;box-shadow:none;}
+    .slides{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:1rem;margin-bottom:1.2rem;}
+    .slide{border:1px solid var(--border);border-radius:14px;overflow:hidden;background:rgba(255,255,255,.02);transition:opacity .2s;}
+    .slide.off{opacity:.55;}
+    .slide-img{position:relative;aspect-ratio:16/9;background:#0b1e42;}
+    .slide-img img{width:100%;height:100%;object-fit:cover;display:block;}
+    .slide-no{position:absolute;left:8px;top:8px;min-width:24px;height:24px;padding:0 .4rem;border-radius:99px;display:grid;place-items:center;
+              font-size:.72rem;font-weight:700;color:#0a1f44;background:var(--gold);}
+    .slide-body{padding:.7rem;display:grid;gap:.45rem;}
+    .slide-body input[type=text]{width:100%;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:8px;padding:.45rem .6rem;
+                                 font-size:.8rem;color:var(--text);font-family:inherit;outline:none;}
+    .slide-body input[type=text]:focus{border-color:var(--gold);}
+    .slide-tools{display:flex;align-items:center;gap:.3rem;}
+    .slide-tools .grow{flex:1;}
+    .icon-btn{width:30px;height:30px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;display:grid;place-items:center;font-size:.82rem;}
+    .icon-btn:hover:not(:disabled){color:var(--gold);border-color:var(--gold);}
+    .icon-btn.danger:hover{color:#e87070;border-color:#e87070;}
+    .icon-btn:disabled{opacity:.3;cursor:default;}
+    .mini-switch{display:inline-flex;align-items:center;gap:.4rem;font-size:.78rem;color:var(--muted);cursor:pointer;}
+    .mini-switch input{position:absolute;opacity:0;width:1px;height:1px;}
+    .mini-switch span{width:30px;height:17px;border-radius:99px;background:rgba(255,255,255,.14);position:relative;transition:background .2s;}
+    .mini-switch span::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:transform .2s;}
+    .mini-switch input:checked + span{background:var(--gold);}
+    .mini-switch input:checked + span::after{transform:translateX(13px);}
+    .slide-foot{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;}
+    .slide-foot .hint{margin:0 0 0 auto;}
+    html[data-theme="light"] .slide-img{background:#e3e8f2;}
+    html[data-theme="light"] .mini-switch span{background:rgba(15,35,75,.18);}
+
     /* Staff clock-in QR */
     .btn-ghost{background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--text);}
     .btn-ghost:hover{border-color:var(--gold);color:var(--gold-light);}
@@ -210,6 +249,62 @@
 
       <button type="submit" class="btn btn-gold"><i class="bi bi-check-lg"></i> Save Branding</button>
     </form>
+  </div>
+
+  <!-- ═══════════════ HOME PAGE PHOTO SLIDES ═══════════════ -->
+  <div class="card" id="slides">
+    <div class="section-title"><i class="bi bi-images"></i> Home Page Photo Slides</div>
+    <div class="section-sub">Your best pictures play as a slideshow on the school's home page, right under the sign-in buttons. Add as many as {{ slide_limit }}; wide (landscape) photos look best.</div>
+
+    <form method="POST" enctype="multipart/form-data" class="slide-add" id="slideAdd">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="add_slides">
+      <label class="drop" id="slideDrop">
+        <input type="file" name="slides" id="slideFiles" accept="image/jpeg,image/png,image/webp" multiple>
+        <i class="bi bi-cloud-arrow-up"></i>
+        <b>Choose photos</b> or drop them here
+        <small id="slidePicked">JPG, PNG or WebP · you can pick many at once · large phone photos are made smaller automatically</small>
+      </label>
+      <button type="submit" class="btn btn-gold" id="slideUpload" disabled><i class="bi bi-plus-lg"></i> Add to slideshow</button>
+    </form>
+
+    {% if slides %}
+    <form method="POST" id="slideList">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_slides">
+      <div class="slides">
+        {% for s in slides %}
+        <div class="slide{% if not s.active %} off{% endif %}">
+          <div class="slide-img"><img src="{{ s.image.url }}" alt="{{ s.title|default:'Slide photo' }}" loading="lazy"><span class="slide-no">{{ forloop.counter }}</span></div>
+          <div class="slide-body">
+            <input type="hidden" name="order_{{ s.pk }}" value="{{ forloop.counter }}">
+            <input type="text" name="title_{{ s.pk }}" value="{{ s.title }}" maxlength="80" placeholder="Title (optional), e.g. Inter-house sports">
+            <input type="text" name="caption_{{ s.pk }}" value="{{ s.caption }}" maxlength="160" placeholder="Caption (optional)">
+            <div class="slide-tools">
+              <label class="mini-switch"><input type="checkbox" name="active_{{ s.pk }}" value="1"{% if s.active %} checked{% endif %}><span></span> Show</label>
+              <span class="grow"></span>
+              <button type="submit" form="mv{{ s.pk }}u" class="icon-btn" title="Move earlier" aria-label="Move earlier"{% if forloop.first %} disabled{% endif %}><i class="bi bi-arrow-left"></i></button>
+              <button type="submit" form="mv{{ s.pk }}d" class="icon-btn" title="Move later" aria-label="Move later"{% if forloop.last %} disabled{% endif %}><i class="bi bi-arrow-right"></i></button>
+              <button type="submit" form="del{{ s.pk }}" class="icon-btn danger" title="Delete" aria-label="Delete this photo"><i class="bi bi-trash3"></i></button>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      <div class="slide-foot">
+        <button type="submit" class="btn btn-gold"><i class="bi bi-check-lg"></i> Save titles &amp; captions</button>
+        <a class="btn btn-ghost" href="/" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> See the home page</a>
+        <span class="hint">{{ slides|length }} of {{ slide_limit }} photos</span>
+      </div>
+    </form>
+    {% for s in slides %}
+      <form method="POST" id="mv{{ s.pk }}u" hidden>{% csrf_token %}<input type="hidden" name="action" value="move_slide"><input type="hidden" name="slide" value="{{ s.pk }}"><input type="hidden" name="dir" value="up"></form>
+      <form method="POST" id="mv{{ s.pk }}d" hidden>{% csrf_token %}<input type="hidden" name="action" value="move_slide"><input type="hidden" name="slide" value="{{ s.pk }}"><input type="hidden" name="dir" value="down"></form>
+      <form method="POST" id="del{{ s.pk }}" hidden onsubmit="return confirm('Delete this photo from the slideshow?')">{% csrf_token %}<input type="hidden" name="action" value="delete_slide"><input type="hidden" name="slide" value="{{ s.pk }}"></form>
+    {% endfor %}
+    {% else %}
+    <div class="empty-note"><i class="bi bi-image"></i> No photos yet. Until you add some, the home page simply skips the slideshow.</div>
+    {% endif %}
   </div>
 
   <!-- ═══════════════ STAFF CLOCK-IN QR ═══════════════ -->
@@ -552,6 +647,44 @@
 
 </div>
 <script>
+  // Slideshow photos: shrink big phone pictures in the browser (max 1920 px) so many fit in one upload
+  (function () {
+    var input = document.getElementById('slideFiles'), drop = document.getElementById('slideDrop'),
+        picked = document.getElementById('slidePicked'), btn = document.getElementById('slideUpload'),
+        form = document.getElementById('slideAdd');
+    if (!input) return;
+    var MAX = 1920, busy = false;
+    function shrink(file) {
+      return new Promise(function (done) {
+        if (!/^image\/(jpeg|png|webp)$/.test(file.type) || file.size < 700 * 1024 || !window.createImageBitmap) return done(file);
+        createImageBitmap(file, {imageOrientation: 'from-image'}).then(function (bmp) {
+          var scale = Math.min(1, MAX / bmp.width), c = document.createElement('canvas');
+          c.width = Math.round(bmp.width * scale); c.height = Math.round(bmp.height * scale);
+          c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+          c.toBlob(function (blob) {
+            done(blob && blob.size < file.size ? new File([blob], file.name.replace(/\.\w+$/, '') + '.jpg', {type: 'image/jpeg'}) : file);
+          }, 'image/jpeg', 0.86);
+        }).catch(function () { done(file); });
+      });
+    }
+    function show() {
+      var n = input.files.length;
+      btn.disabled = !n || busy;
+      picked.textContent = n ? n + ' photo' + (n > 1 ? 's' : '') + ' ready to add' : 'JPG, PNG or WebP · you can pick many at once';
+    }
+    function take(files) {
+      busy = true; btn.disabled = true; picked.textContent = 'Preparing ' + files.length + ' photo' + (files.length > 1 ? 's' : '') + '…';
+      Promise.all(Array.prototype.map.call(files, shrink)).then(function (list) {
+        try { var dt = new DataTransfer(); list.forEach(function (f) { dt.items.add(f); }); input.files = dt.files; } catch (e) {}
+        busy = false; show();
+      });
+    }
+    input.addEventListener('change', function () { if (!busy && input.files.length) take(input.files); });
+    ['dragenter', 'dragover'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('over'); }); });
+    ['dragleave', 'drop'].forEach(function (ev) { drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('over'); }); });
+    drop.addEventListener('drop', function (e) { if (e.dataTransfer.files.length) take(e.dataTransfer.files); });
+    form.addEventListener('submit', function () { btn.disabled = true; btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Uploading…'; });
+  })();
   (function () {
     var b = document.getElementById('useHere'), m = document.getElementById('hereMsg');
     if (!b) return;

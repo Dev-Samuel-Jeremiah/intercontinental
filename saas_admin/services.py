@@ -160,6 +160,85 @@ def save_landing(tenant, data, files):
     return page
 
 
+SLIDE_LIMIT = 30
+SLIDE_WIDTH = 1920
+
+
+def _slide_file(upload):
+    """The photo made ready for the web: no wider than 1920 px, turned the right way up, saved as JPEG."""
+    import io
+    import os
+    from django.core.files.base import ContentFile
+    from PIL import Image, ImageOps
+    upload.seek(0)
+    img = ImageOps.exif_transpose(Image.open(upload))
+    if img.mode not in ('RGB', 'L'):
+        img = img.convert('RGB')
+    if img.width > SLIDE_WIDTH:
+        img = img.resize((SLIDE_WIDTH, round(img.height * SLIDE_WIDTH / img.width)), Image.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, 'JPEG', quality=84, optimize=True, progressive=True)
+    name = os.path.splitext(os.path.basename(upload.name))[0][:60] or 'slide'
+    return ContentFile(out.getvalue(), name=f'{name}.jpg')
+
+
+def add_slides(tenant, uploads):
+    """Add photos to the home-page slideshow. Every photo is checked before any is saved."""
+    from .models import LandingSlide
+    uploads = [u for u in uploads if u]
+    if not uploads:
+        raise PlatformError('Choose one or more photos to add.')
+    have = LandingSlide.objects.filter(tenant=tenant).count()
+    if have + len(uploads) > SLIDE_LIMIT:
+        raise PlatformError(f'The slideshow holds up to {SLIDE_LIMIT} photos; you have {have}. '
+                            f'Delete some first, or add fewer.')
+    for n, upload in enumerate(uploads, start=1):
+        _check_image(upload, f'Photo {n} ({upload.name})' if len(uploads) > 1 else 'Photo')
+    from django.db.models import Max
+    start = (LandingSlide.objects.filter(tenant=tenant).aggregate(m=Max('order'))['m'] or 0) + 1
+    return [LandingSlide.objects.create(tenant=tenant, image=_slide_file(u), order=start + i)
+            for i, u in enumerate(uploads)]
+
+
+def save_slides(tenant, data):
+    """Titles, captions, order and show/hide for every slide, from one form."""
+    from .models import LandingSlide
+    for slide in LandingSlide.objects.filter(tenant=tenant):
+        k = str(slide.pk)
+        if f'title_{k}' not in data:
+            continue
+        slide.title = (data.get(f'title_{k}') or '').strip()[:80]
+        slide.caption = (data.get(f'caption_{k}') or '').strip()[:160]
+        slide.active = bool(data.get(f'active_{k}'))
+        try:
+            slide.order = max(0, min(999, int(data.get(f'order_{k}') or slide.order)))
+        except ValueError:
+            pass
+        slide.save()
+
+
+def move_slide(tenant, pk, step):
+    """Swap a slide with its neighbour (step -1 = earlier, +1 = later), then number them 1, 2, 3…"""
+    from .models import LandingSlide
+    slides = list(LandingSlide.objects.filter(tenant=tenant))
+    i = next((n for n, s in enumerate(slides) if s.pk == pk), None)
+    if i is not None and 0 <= i + step < len(slides):
+        slides[i], slides[i + step] = slides[i + step], slides[i]
+    for n, s in enumerate(slides, start=1):
+        if s.order != n:
+            s.order = n
+            s.save(update_fields=['order'])
+
+
+def delete_slide(tenant, pk):
+    from .models import LandingSlide
+    slide = LandingSlide.objects.filter(tenant=tenant, pk=pk).first()
+    if slide is None:
+        raise PlatformError('That photo has already been removed.')
+    slide.image.delete(save=False)
+    slide.delete()
+
+
 def landing_content(tenant):
     """What the home page shows, with the built-in pictures wherever nothing was uploaded."""
     from django.templatetags.static import static
@@ -176,7 +255,9 @@ def landing_content(tenant):
     from urllib.parse import quote
     where = (page.map_location if page and page.map_location else '') or DEFAULT_MAP_LOCATION
     q = quote(where)
-    return {'hero_image': hero_image, 'hero_video': video, 'photos': photos, 'page': page,
+    from .models import LandingSlide
+    slides = list(LandingSlide.objects.filter(tenant=tenant, active=True)) if tenant else []
+    return {'hero_image': hero_image, 'hero_video': video, 'photos': photos, 'page': page, 'slides': slides,
             'map_location': where,
             'map_embed': f'https://www.google.com/maps?q={q}&z=17&output=embed',
             'map_link': f'https://www.google.com/maps/dir/?api=1&destination={q}'}

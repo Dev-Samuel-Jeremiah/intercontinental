@@ -507,3 +507,20 @@ class LandingPage(models.Model):
 
     def __str__(self):
         return f'Home page of {self.tenant}'
+
+
+class LandingSlide(models.Model):
+    """One photo of the slideshow on the public home page, uploaded from General Settings."""
+    tenant = models.ForeignKey(TENANT, on_delete=models.CASCADE, related_name='landing_slides')
+    image = models.ImageField(upload_to='landing/slides/')
+    title = models.CharField(max_length=80, blank=True)
+    caption = models.CharField(max_length=160, blank=True)
+    order = models.PositiveSmallIntegerField(default=0)
+    active = models.BooleanField(default=True, help_text='Shown on the home page')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['order', 'id']
+
+    def __str__(self):
+        return self.title or f'Slide {self.pk}'
