@@ -61,8 +61,7 @@ from .forms import (
     UserForm,
     StaffForm,
     StudentForm,
-    ClassForm,
-    GRADE_CHOICES,
+
 )
 from .models import Student as LocalStudent, Attendance as LocalAttendance
 
@@ -127,7 +126,6 @@ from .forms import (
     UserForm,
     StaffForm,
     StudentForm,
-    ClassForm,
 
 )
 from .models import Student as LocalStudent, Attendance as LocalAttendance
@@ -1271,36 +1269,14 @@ def promote_students(request):
 # ------------------------
 @login_required
 def manage_classes(request):
-    if not (request.user.is_staff_user or request.user.is_superuser):
-        messages.error(request, "Unauthorized access.")
-        return redirect('dashboard:router')
-
-    classes = Class.objects.all()
-    form = ClassForm(request.POST or None)
-    if request.method == "POST" and form.is_valid():
-        from .roster import split_class_name
-        cls = form.save(commit=False)
-        cls.level, cls.arm = split_class_name(cls.name)
-        cls.save()
-        messages.success(request, f"{cls.name} created successfully!")
-        return redirect('users:manage_classes')
-
-    return render(request, 'admin/manage_classes.html', {
-        'classes': classes, 'form': form,
-        'suggestions': [n for n, _ in GRADE_CHOICES if n.lower() not in {c.name.lower() for c in classes}],
-    })
+    """Classes are created and managed on the Classes & Arms page."""
+    return redirect('users:class_arms')
 
 
 @login_required
 def delete_class(request, class_id):
-    if not (request.user.is_staff_user or request.user.is_superuser):
-        messages.error(request, "Unauthorized access.")
-        return redirect('dashboard:router')
-    cls = get_object_or_404(Class, id=class_id)
-    cls_name = cls.name
-    cls.delete()
-    messages.success(request, f"{cls_name} has been deleted.")
-    return redirect('users:manage_classes')
+    """Old address: deleting now happens on the Classes & Arms page, where it is checked first."""
+    return redirect('users:class_arms')
 
 
 # ------------------------

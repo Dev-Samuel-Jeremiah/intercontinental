@@ -31,23 +31,41 @@
   .ft-row:hover{background:rgba(255,255,255,.05);color:var(--white)}
   .arm .ft-row input{width:auto;margin:0;accent-color:#f4d21f;flex-shrink:0}
   .ft-row:has(input:checked){color:var(--white);font-weight:600}
+  .add-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem;margin-bottom:1.2rem}
+  .add-two .panel{margin:0}
+  .arm form.del{display:block;margin-top:.35rem}
+  .del-btn{background:none;border:0;padding:.25rem 0;color:#ff8a8a;font:inherit;font-size:.76rem;cursor:pointer;opacity:.8}
+  .del-btn:hover{opacity:1;text-decoration:underline}
 </style>
 <div class="fin-head">
   <div>
     <div class="fin-eyebrow">Academics</div>
     <h1 class="fin-title">Classes &amp; <em>arms</em></h1>
-    <p class="fin-sub">Year groups and their arms — JSS 1A, 1B, 1C — each with one or more form teachers.</p>
+    <p class="fin-sub">Every class in the school: add one with any name, or a level with its arms (JSS 1A, 1B, 1C), and give each class its form teachers.</p>
   </div>
   <div style="display:flex;gap:.6rem;flex-wrap:wrap">
     {% if unlevelled %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="fill">
       <button class="fin-btn" type="submit"><i class="bi bi-magic"></i> Work out levels for {{ unlevelled }} class{{ unlevelled|pluralize:"es" }}</button></form>{% endif %}
-    <a class="fin-btn" href="{% url 'users:manage_classes' %}"><i class="bi bi-building"></i> Manage classes</a>
     <a class="fin-btn" href="{% url 'users:class_register' %}"><i class="bi bi-printer"></i> Print registers</a>
   </div>
 </div>
 
-<div class="panel" style="margin-bottom:1.2rem">
-  <div class="panel-h"><h3><i class="bi bi-plus-circle"></i> Add arms to a level</h3></div>
+<div class="add-two">
+<div class="panel">
+  <div class="panel-h"><h3><i class="bi bi-plus-circle"></i> Add a class</h3></div>
+  <div class="panel-b">
+    <form method="post" style="display:flex;gap:.7rem;flex-wrap:wrap;align-items:flex-end" class="fin-form">{% csrf_token %}
+      <input type="hidden" name="action" value="add">
+      <div style="flex:1 1 220px"><label>Class name</label><input name="name" list="classSuggestions" autocomplete="off" required maxlength="50" placeholder="e.g. Nursery 2, Year 7, Bright Sparks"></div>
+      <datalist id="classSuggestions">{% for s in suggestions %}<option value="{{ s }}">{% endfor %}</datalist>
+      <button class="fin-btn fin-btn-gold" type="submit" style="height:42px"><i class="bi bi-check2"></i> Create</button>
+    </form>
+    <p class="hint" style="margin-top:.6rem">Type any name, or pick a suggestion. A class with arms in its name, like “JSS 1A”, is grouped under its level.</p>
+  </div>
+</div>
+
+<div class="panel">
+  <div class="panel-h"><h3><i class="bi bi-diagram-2"></i> Add a level with arms</h3></div>
   <div class="panel-b">
     <form method="post" style="display:flex;gap:.7rem;flex-wrap:wrap;align-items:flex-end" class="fin-form">{% csrf_token %}
       <input type="hidden" name="action" value="arms">
@@ -57,6 +75,7 @@
     </form>
     <p class="hint" style="margin-top:.6rem">“JSS 1” with “A, B, C” creates JSS 1A, JSS 1B and JSS 1C. Separate arms with commas; an arm can have spaces, e.g. “Bright Sparks, Amazon”. Classes that already exist are left as they are.</p>
   </div>
+</div>
 </div>
 
 {% for level, classes in levels %}
@@ -82,12 +101,16 @@
         </details>
         <button class="fin-btn fin-btn-sm" type="submit">Save</button>
       </form>
+      <form method="post" class="del" onsubmit="return confirm('Delete {{ c.name|escapejs }}? Only an empty class can be deleted.')">{% csrf_token %}
+        <input type="hidden" name="action" value="delete"><input type="hidden" name="class_id" value="{{ c.id }}">
+        <button class="del-btn" type="submit"><i class="bi bi-trash3"></i> Delete class</button>
+      </form>
     </div>
     {% endfor %}
   </div>
 </div>
 {% empty %}
-<div class="panel"><div class="empty"><i class="bi bi-building"></i><p>No classes yet. Add a level and its arms above.</p></div></div>
+<div class="panel"><div class="empty"><i class="bi bi-building"></i><p>No classes yet. Add a class, or a level and its arms, above.</p></div></div>
 {% endfor %}
 <script>
   // Form teacher picker: show the ticked names on the closed list, and filter by name

@@ -104,6 +104,43 @@ def _check_lengths(level, arms):
                               f'together under {NAME_MAX} characters.')
 
 
+def add_class(tenant, name):
+    """One class with any name the school uses; level and arm are worked out from the name."""
+    name = ' '.join((name or '').split())
+    if not name:
+        raise RosterError('Type the name of the class.')
+    if len(name) > NAME_MAX:
+        raise RosterError(f'That name is too long: use at most {NAME_MAX} characters.')
+    if Class.objects.filter(tenant=tenant, name__iexact=name).exists():
+        raise RosterError(f'A class called "{name}" already exists.')
+    level, arm = split_class_name(name)
+    if len(level) > LEVEL_MAX or len(arm) > ARM_MAX:
+        level, arm = name[:LEVEL_MAX], ''
+    return Class.objects.create(tenant=tenant, name=name, level=level, arm=arm)
+
+
+def delete_class(cls):
+    """Delete an empty class. A class with students or records (attendance, results…) is kept,
+    because deleting it would delete those records too."""
+    from django.contrib.admin.utils import NestedObjects
+    from users.models import ClassSubject, Student
+    students = Student.objects.filter(class_assigned=cls).count()
+    if students:
+        raise RosterError(f'{cls.name} still has {students} student{"s" if students != 1 else ""}. '
+                          'Move them to another class first, then delete it.')
+    found = NestedObjects(using='default')
+    found.collect([cls])
+    kept = sorted({m._meta.verbose_name_plural for m in found.model_objs
+                   if m not in (Class, ClassSubject) and not m._meta.auto_created} |
+                  {o._meta.verbose_name_plural for o in found.protected})
+    if kept:
+        raise RosterError(f'{cls.name} cannot be deleted: it has {", ".join(kept[:3])} that would be lost. '
+                          'Keep it, or rename it with its level and arm.')
+    name = cls.name
+    cls.delete()
+    return name
+
+
 def check_level_and_arm(level, arm):
     """For changing one class's level and arm by hand."""
     if len(level) > LEVEL_MAX:

@@ -38,7 +38,13 @@ def class_arms(request):
     if request.method == 'POST':
         action = request.POST.get('action')
         try:
-            if action == 'arms':
+            if action == 'add':
+                cls = roster.add_class(request.tenant, request.POST.get('name'))
+                messages.success(request, f'{cls.name} created.')
+            elif action == 'delete':
+                name = roster.delete_class(get_object_or_404(Class, pk=request.POST.get('class_id')))
+                messages.success(request, f'{name} deleted.')
+            elif action == 'arms':
                 created, existing = roster.create_arms(request.tenant, request.POST.get('level'),
                                                        request.POST.get('arms'))
                 bits = []
@@ -64,8 +70,11 @@ def class_arms(request):
         except roster.RosterError as problem:
             messages.error(request, str(problem))
         return redirect('users:class_arms')
+    from .forms import GRADE_CHOICES
+    taken = {n.lower() for n in Class.objects.values_list('name', flat=True)}
     return render(request, 'students/class_arms.html', {
         'levels': roster.classes_by_level(request.tenant),
+        'suggestions': [n for n, _ in GRADE_CHOICES if n.lower() not in taken],
         'staff': Staff.objects.order_by('full_name'),
         'unlevelled': Class.objects.filter(level='').count(),
     })
