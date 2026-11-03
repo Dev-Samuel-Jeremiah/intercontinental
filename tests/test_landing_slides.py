@@ -133,3 +133,38 @@ class LandingSlideTests(TenantTestCase):
         page = self.client.get('/settings/', HTTP_HOST=self.host(self.school))
         self.assertContains(page, 'Home Page Photo Carousel')
         self.assertContains(page, 'name="slides"')
+
+
+class FullerHomePageTests(TenantTestCase):
+    """The restructured home page: real figures, the admissions badge only when admissions are open."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        set_current_tenant(self.school)
+
+    def home(self):
+        return self.client.get('/', HTTP_HOST=self.host(self.school))
+
+    def test_sections_and_real_numbers(self):
+        from .factories import make_class, make_student
+        make_student(self.school, 'A1', 'Ada Obi', school_class=make_class(self.school, 'JSS 1'))
+        make_teacher(self.school)
+        page = self.home()
+        for part in ('id="about"', 'The Intercontinental <em>difference</em>', 'id="wings"', 'id="photos"',
+                     'Begin your child', 'id="contact"'):
+            self.assertContains(page, part)
+        stats = dict((label, n) for n, label, _ in page.context['stats'])
+        self.assertEqual((stats['Students'], stats['Teachers'], stats['Classes']), (1, 1, 1))
+        self.assertNotIn('Sections', stats)                                   # nothing to count, so not shown
+
+    def test_admissions_badge_follows_the_setting(self):
+        from admissions.models import AdmissionSettings
+        self.assertNotContains(self.home(), 'Admissions open')
+        AdmissionSettings.objects.update_or_create(tenant=self.school, defaults={'applications_open': True})
+        self.assertContains(self.home(), 'Admissions open')
+
+    def test_whatsapp_button_uses_the_school_phone(self):
+        self.school.phone = '0803 123 4567'
+        self.school.save()
+        self.assertContains(self.home(), 'https://wa.me/2348031234567')

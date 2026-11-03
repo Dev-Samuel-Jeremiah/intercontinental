@@ -299,7 +299,9 @@ def landing_content(tenant):
         slides = [SimpleNamespace(image=SimpleNamespace(url=url), card_url=url, title=title, caption=caption)
                   for url, title, caption in [(hero_image, 'Our campus', 'A calm place to learn, set apart from the city')] +
                   [(p['url'], p['title'], p['label']) for p in photos]]
+    hero_photos = [hero_image] + [s.image.url for s in slides if s.image.url != hero_image][:5]
     return {'hero_image': hero_image, 'hero_video': video, 'photos': photos, 'page': page, 'slides': slides,
+            'hero_photos': hero_photos,
             'map_location': where,
             'map_embed': f'https://www.google.com/maps?q={q}&z=17&output=embed',
             'map_link': f'https://www.google.com/maps/dir/?api=1&destination={q}'}

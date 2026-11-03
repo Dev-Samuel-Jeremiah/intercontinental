@@ -145,7 +145,30 @@ def home(request):
                   .filter(Q(start_date__gte=today) | Q(end_date__gte=today))
                   .order_by('start_date', 'start_time')[:6]) if request.tenant else []
     return render(request, 'landing.html', {'events': events, 'current_year': today.year,
-                                            'home': landing_content(request.tenant)})
+                                            'home': landing_content(request.tenant),
+                                            **_landing_facts(request.tenant)})
+
+
+def _landing_facts(tenant):
+    """Real figures and the admissions status for the home page — nothing made up."""
+    if tenant is None:
+        return {'stats': [], 'admissions_open': None, 'wings': [], 'whatsapp': ''}
+    from admissions.models import AdmissionSettings
+    from saas_admin.models import Campus
+    from .models import ENROLLED_STATUSES, Class, Staff, Student
+    teachers = Staff.objects.filter(tenant=tenant, role='TEACHER', user__is_active=True).count()
+    wings = list(Campus.objects.filter(tenant=tenant, active=True).values_list('name', flat=True))
+    stats = [(n, label, note) for n, label, note in (
+        (Student.objects.filter(tenant=tenant, status__in=ENROLLED_STATUSES).count(), 'Students', 'learning with us this session'),
+        (teachers, 'Teachers', 'dedicated to every child'),
+        (Class.objects.filter(tenant=tenant).count(), 'Classes', 'kept small on purpose'),
+        (len(wings), 'Sections', 'one standard across them all'),
+    ) if n]
+    adm = AdmissionSettings.objects.filter(tenant=tenant).select_related('session').first()
+    open_for = (adm.session.name if adm.session else 'the coming session') if adm and adm.applications_open else None
+    from communications.connect import wa_number
+    return {'stats': stats, 'admissions_open': open_for, 'wings': wings,
+            'whatsapp': wa_number(tenant.phone) if tenant.phone else ''}
 
 def _sign_in_context(request, **extra):
     """The sign-in pages show the school's own banner picture (set under Branding → Website home page)."""
