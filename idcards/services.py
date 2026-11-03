@@ -131,7 +131,7 @@ def repeat_scan(last_log):
     return last_log is not None and timezone.now() - last_log.scanned_at < DOUBLE_SCAN_WINDOW
 
 
-def record_staff_clock(staff, station=None):
+def record_staff_clock(staff, station=None, position=None):
     """Record a staff clock in/out scan at the reception QR station. A repeat scan
     within DOUBLE_SCAN_WINDOW returns the existing record marked `repeat`."""
     today = timezone.localdate()
@@ -143,4 +143,6 @@ def record_staff_clock(staff, station=None):
     direction = _next_direction(last_log)
     from safety.staff_attendance import check_clock_in
     check_clock_in(staff, direction)            # raises ClockClosed on a day off the school does not take
-    return StaffClockLog.objects.create(staff=staff, station=station, direction=direction)
+    lat, lon, dist = position or (None, None, None)
+    return StaffClockLog.objects.create(staff=staff, station=station, direction=direction,
+                                        latitude=lat, longitude=lon, distance_m=dist)

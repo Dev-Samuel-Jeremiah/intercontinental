@@ -1,0 +1,27 @@
+{% extends "partials/status_base.html" %}
+{% block title %}Clock in or out{% endblock %}
+{% block tone %}tone-gold{% endblock %}
+{% block body %}
+<div class="icon"><i class="bi bi-geo-alt"></i></div>
+<div class="eyebrow">Staff clock in / out</div>
+<h1>Checking you are <em>at school</em></h1>
+<p id="msg">This code works only on school grounds. Your phone will ask to share its location once.</p>
+<form method="post" id="where">{% csrf_token %}
+  <input type="hidden" name="lat"><input type="hidden" name="lng"><input type="hidden" name="accuracy">
+</form>
+<p class="help" id="again" hidden><a href="">Try again</a></p>
+<script>
+  (function () {
+    var form = document.getElementById('where'), msg = document.getElementById('msg'), again = document.getElementById('again');
+    function fail(text) { msg.textContent = text; again.hidden = false; }
+    if (!navigator.geolocation) { fail('This phone cannot share its location, so it cannot clock in here.'); return; }
+    navigator.geolocation.getCurrentPosition(function (p) {
+      form.lat.value = p.coords.latitude; form.lng.value = p.coords.longitude; form.accuracy.value = p.coords.accuracy;
+      msg.textContent = 'Recording…'; form.submit();
+    }, function (e) {
+      fail(e.code === 1 ? 'Location is blocked for this site. Allow location in your browser settings, then try again.'
+                        : 'Your phone could not find its position. Turn on GPS / location, then try again.');
+    }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+  })();
+</script>
+{% endblock %}

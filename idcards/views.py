@@ -78,7 +78,10 @@ def reception_qr_image(request, uid):
     except Exception:
         logger.exception("QR generation failed for reception station %s", uid)
         png = placeholder_png_bytes()
-    return HttpResponse(png, content_type='image/png')
+    response = HttpResponse(png, content_type='image/png')
+    if request.GET.get('download'):
+        response['Content-Disposition'] = 'attachment; filename="staff-clock-in-qr.png"'
+    return response
 
 
 # ────────────────────────────────────────────────────────────────────────────
@@ -307,9 +310,28 @@ def reception_clock(request, uid):
         if as_json:
             return JsonResponse({'ok': False, 'message': message})
         return render(request, 'idcards/scan_error.html', {'message': message})
+    from safety.clock import ClockError, on_school_grounds
+    from safety.services import settings_for
     from safety.staff_attendance import ClockClosed
+    position = None
+    if settings_for(station.tenant).qr_on_premises:          # a photo of the code is no use away from school
+        data = request.POST if request.method == 'POST' else request.GET
+        if not data.get('lat'):
+            if as_json:
+                return JsonResponse({'ok': False, 'need_location': True,
+                                     'message': 'This code works only on school grounds. Allow location and scan again.'})
+            return render(request, 'idcards/reception_locate.html', {'station': station})
+        try:
+            position = on_school_grounds(settings_for(station.tenant), data.get('lat'), data.get('lng'),
+                                         data.get('accuracy'))
+        except ClockError as problem:
+            if as_json:
+                return JsonResponse({'ok': False, 'message': str(problem)})
+            return render(request, 'idcards/scan_error.html', {
+                'message': str(problem), 'eyebrow': 'Not on school grounds', 'icon': 'bi-geo-alt',
+                'help': 'This code works only at school. If you are at school, turn on GPS / location and scan again.'})
     try:
-        log = record_staff_clock(staff, station=station)
+        log = record_staff_clock(staff, station=station, position=position)
     except ClockClosed as closed:
         if request.GET.get('format') == 'json':
             return JsonResponse({'ok': False, 'message': str(closed)})
@@ -347,7 +369,9 @@ def reception_qr_page(request):
         return redirect('dashboard:router')
     tenant = get_current_tenant()
     station = ReceptionStation.get_or_create_default(tenant)
-    return render(request, 'idcards/reception_qr_page.html', {'station': station, 'tenant': tenant})
+    from safety.services import settings_for
+    return render(request, 'idcards/reception_qr_page.html', {'station': station, 'tenant': tenant,
+                                                              'on_premises': settings_for(tenant).qr_on_premises})
 
 
 @login_required

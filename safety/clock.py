@@ -44,10 +44,8 @@ def _coord(raw, lo, hi):
     return v.quantize(Decimal('0.000001'))
 
 
-def clock_by_phone(staff, lat, lon, accuracy):
-    cfg = settings_for(staff.tenant)
-    if not cfg.phone_clock_in:
-        raise ClockError('Phone clock-in is not switched on for this school.')
+def on_school_grounds(cfg, lat, lon, accuracy):
+    """(lat, lon, metres from school) when the phone's position is on school grounds; ClockError if not."""
     if cfg.school_latitude is None or cfg.school_longitude is None:
         raise ClockError("The school's location has not been set yet.")
     lat, lon = _coord(lat, -90, 90), _coord(lon, -180, 180)
@@ -62,6 +60,14 @@ def clock_by_phone(staff, lat, lon, accuracy):
     if dist > cfg.clock_radius_m:
         raise ClockError(f'You are about {dist} m from school — you need to be within '
                          f'{cfg.clock_radius_m} m to clock in.')
+    return lat, lon, dist
+
+
+def clock_by_phone(staff, lat, lon, accuracy):
+    cfg = settings_for(staff.tenant)
+    if not cfg.phone_clock_in:
+        raise ClockError('Phone clock-in is not switched on for this school.')
+    lat, lon, dist = on_school_grounds(cfg, lat, lon, accuracy)
     last = (StaffClockLog.objects.filter(tenant_id=staff.tenant_id, staff=staff,
                                          scanned_at__date=timezone.localdate()).order_by('scanned_at').last())
     from safety.staff_attendance import ClockClosed, check_clock_in

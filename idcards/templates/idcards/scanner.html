@@ -100,6 +100,36 @@
     } catch (e) {}
   }
 
+  function scan(path, where) {
+    fetch(path + '?format=json' + where, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+      .then(function (r) {
+        if ((r.headers.get('content-type') || '').indexOf('json') > -1) return r.json();
+        if (r.redirected && /login|sign-?in/i.test(r.url)) return {ok: false, message: 'You have been signed out. Sign in again, then scan.'};
+        if (r.status === 404) return {ok: false, message: 'This code is not active at this school.'};
+        return {ok: false, message: 'The portal could not record this scan' + (r.status >= 400 ? ' (error ' + r.status + ')' : '') + '. Try again; if it keeps happening, tell the ICT office.'};
+      })
+      .then(function (d) {
+        if (d.need_location && !where) { locate(path); return 'located'; }          // on-premises code: send our position
+        if (!d.ok) { add('bad', 'Not recorded', (d.message || 'The portal could not record this scan.') + (d.reference ? ' Reference ' + d.reference + '.' : '')); signal(false); return; }
+        add(d.repeat ? 'same' : (d.direction === 'IN' ? 'in' : 'out'), d.message, d.kind + (d.repeat ? ' · already recorded' : ''));
+        signal(true);
+      })
+      .catch(function () { add('bad', 'No connection', 'Check the internet connection and scan again.'); signal(false); })
+      .then(function (next) { if (next !== 'located') busy = false; });
+  }
+
+  function locate(path) {
+    if (!navigator.geolocation) { add('bad', 'Not recorded', 'This device cannot share its location, and this code works only on school grounds.'); signal(false); busy = false; return; }
+    add('same', 'Checking you are at school…', 'Allow location if your phone asks.');
+    navigator.geolocation.getCurrentPosition(function (p) {
+      scan(path, '&lat=' + p.coords.latitude + '&lng=' + p.coords.longitude + '&accuracy=' + p.coords.accuracy);
+    }, function (e) {
+      add('bad', 'Not recorded', e.code === 1 ? 'Location is blocked. Allow location for this site, then scan again.'
+                                             : 'Your position could not be found. Turn on GPS / location, then scan again.');
+      signal(false); busy = false;
+    }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+  }
+
   function handle(text) {
     var now = Date.now();
     if (recent[text] && now - recent[text] < 5000) return;          // the same code is read many times a second
@@ -109,20 +139,7 @@
     var path = url ? url.pathname : '';
     if (url && /^https?:$/.test(url.protocol) && SCAN_PATHS.some(function (re) { return re.test(path); })) {
       busy = true;
-      fetch(path + '?format=json', {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
-        .then(function (r) {
-          if ((r.headers.get('content-type') || '').indexOf('json') > -1) return r.json();
-          if (r.redirected && /login|sign-?in/i.test(r.url)) return {ok: false, message: 'You have been signed out. Sign in again, then scan.'};
-          if (r.status === 404) return {ok: false, message: 'This code is not active at this school.'};
-          return {ok: false, message: 'The portal could not record this scan' + (r.status >= 400 ? ' (error ' + r.status + ')' : '') + '. Try again; if it keeps happening, tell the ICT office.'};
-        })
-        .then(function (d) {
-          if (!d.ok) { add('bad', 'Not recorded', (d.message || 'The portal could not record this scan.') + (d.reference ? ' Reference ' + d.reference + '.' : '')); signal(false); return; }
-          add(d.repeat ? 'same' : (d.direction === 'IN' ? 'in' : 'out'), d.message, d.kind + (d.repeat ? ' · already recorded' : ''));
-          signal(true);
-        })
-        .catch(function () { add('bad', 'No connection', 'Check the internet connection and scan again.'); signal(false); })
-        .then(function () { busy = false; });
+      scan(path, '');
       return;
     }
     var site = SITE ? new URL(SITE) : null;

@@ -29,6 +29,9 @@ class SafetySettings(TenantModelMixin, models.Model):
     school_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     clock_radius_m = models.PositiveIntegerField(default=150,
                                                  help_text='How close to the school a phone must be.')
+    qr_on_premises = models.BooleanField(
+        default=False, help_text='The reception clock-in QR works only when the phone is on school grounds, '
+                                 'so a photo or photocopy of it is no use from home.')
     # Staff attendance: working hours and days
     staff_starts_at = models.TimeField(default=datetime.time(8, 0), help_text='When staff are due at work.')
     staff_late_grace_minutes = models.PositiveSmallIntegerField(

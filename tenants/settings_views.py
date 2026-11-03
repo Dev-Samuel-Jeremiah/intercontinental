@@ -18,6 +18,9 @@ from results.models import Grading, HeadTeacherSignature, Skill, ResultSheetSett
 from users.models import Subject
 
 
+_CLOCK_QR = '/settings/#clock-qr'
+
+
 @_require_admin
 def school_settings(request):
     tenant = request.tenant
@@ -48,6 +51,41 @@ def school_settings(request):
             tenant.save(update_fields=['name', 'motto', 'address', 'phone', 'logo', 'updated_at'])
             messages.success(request, "Branding updated.")
             return redirect('school_settings:home')
+
+        # ── Staff clock-in QR: on school grounds only, or a new code ────
+        elif action == 'save_clock_qr':
+            from decimal import Decimal, InvalidOperation
+            from safety.services import settings_for
+            cfg = settings_for(tenant)
+            try:
+                lat, lng = request.POST.get('school_latitude', '').strip(), request.POST.get('school_longitude', '').strip()
+                cfg.school_latitude = Decimal(lat).quantize(Decimal('0.000001')) if lat else None
+                cfg.school_longitude = Decimal(lng).quantize(Decimal('0.000001')) if lng else None
+                if (cfg.school_latitude is not None and not -90 <= cfg.school_latitude <= 90) or \
+                        (cfg.school_longitude is not None and not -180 <= cfg.school_longitude <= 180):
+                    raise ValueError
+                cfg.clock_radius_m = max(30, min(2000, int(request.POST.get('clock_radius_m') or 150)))
+            except (ValueError, InvalidOperation):
+                messages.error(request, "Check the school's location and the allowed distance.")
+                return redirect(_CLOCK_QR)
+            cfg.qr_on_premises = bool(request.POST.get('qr_on_premises'))
+            if cfg.qr_on_premises and (cfg.school_latitude is None or cfg.school_longitude is None):
+                messages.error(request, "Set the school's location first: stand in the school compound and tap "
+                                        "“Use my current position”, then save.")
+                return redirect(_CLOCK_QR)
+            cfg.save()
+            messages.success(request, 'Clock-in QR saved. ' + (
+                f'It now works only within {cfg.clock_radius_m} m of the school.' if cfg.qr_on_premises
+                else 'It works from anywhere.'))
+            return redirect(_CLOCK_QR)
+
+        elif action == 'new_clock_qr':
+            from idcards.models import ReceptionStation
+            ReceptionStation.objects.filter(is_active=True).update(is_active=False)
+            ReceptionStation.get_or_create_default(tenant)
+            messages.success(request, 'A new clock-in QR is ready and the old one no longer works. '
+                                      'Download or print the new one and replace the poster.')
+            return redirect(_CLOCK_QR)
 
         # ── Result customization: head teacher signature ───────────────
         elif action == 'save_signature':
@@ -154,6 +192,8 @@ def school_settings(request):
     skills        = Skill.objects.filter(category='skill').order_by('name')
     behaviours    = Skill.objects.filter(category='behaviour').order_by('name')
     result_settings, _ = ResultSheetSettings.objects.get_or_create(tenant=tenant)
+    from idcards.models import ReceptionStation
+    from safety.services import settings_for
 
     return render(request, 'tenants/school/settings.html', {
         'tenant':          tenant,
@@ -164,4 +204,6 @@ def school_settings(request):
         'behaviours':      behaviours,
         'result_settings': result_settings,
         'theme_choices':   ResultSheetSettings.THEME_CHOICES,
+        'station':         ReceptionStation.get_or_create_default(tenant),
+        'safety':          settings_for(tenant),
     })

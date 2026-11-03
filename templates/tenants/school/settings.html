@@ -36,7 +36,7 @@
     .field{margin-bottom:1.15rem;}
     .field label{display:block;font-size:.72rem;font-weight:600;letter-spacing:.5px;
                  text-transform:uppercase;color:var(--muted);margin-bottom:.5rem;}
-    .field input[type=text], .field input[type=tel], .field textarea{
+    .field input[type=text], .field input[type=tel], .field input[type=number], .field textarea{
       width:100%;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:10px;
       padding:.75rem .9rem;font-size:.88rem;color:var(--text);font-family:inherit;outline:none;
       transition:border-color .2s;
@@ -93,6 +93,30 @@
       .add-grade-row{grid-template-columns:1fr;}
       .logo-row, .sig-row{flex-direction:column;align-items:flex-start;}
     }
+
+    /* Staff clock-in QR */
+    .btn-ghost{background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--text);}
+    .btn-ghost:hover{border-color:var(--gold);color:var(--gold-light);}
+    .qr-row{display:flex;gap:1.6rem;align-items:flex-start;flex-wrap:wrap;margin-bottom:1.6rem;}
+    .qr-box{display:flex;flex-direction:column;align-items:center;gap:.6rem;}
+    .qr-box img{width:180px;height:180px;background:#fff;padding:10px;border-radius:14px;}
+    .qr-state{font-size:.72rem;font-weight:600;padding:.25rem .7rem;border-radius:99px;color:var(--muted);border:1px solid var(--border);}
+    .qr-state.on{color:#5ecb8e;border-color:rgba(94,203,142,.4);background:rgba(94,203,142,.08);}
+    .qr-actions{flex:1;min-width:220px;display:flex;flex-direction:column;align-items:flex-start;gap:.65rem;}
+    .qr-actions .btn{min-width:210px;justify-content:center;}
+    .qr-guard{border-top:1px solid var(--border);padding-top:1.4rem;}
+    .switch-row{display:flex;gap:.85rem;align-items:flex-start;cursor:pointer;margin-bottom:1.2rem;}
+    .switch-row input{position:absolute;opacity:0;width:1px;height:1px;}
+    .switch{flex-shrink:0;width:44px;height:24px;border-radius:99px;background:rgba(255,255,255,.12);position:relative;transition:background .2s;margin-top:2px;}
+    .switch::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s;}
+    .switch-row input:checked + .switch{background:var(--gold);}
+    .switch-row input:checked + .switch::after{transform:translateX(20px);}
+    .switch-row input:focus-visible + .switch{outline:2px solid var(--gold-light);outline-offset:2px;}
+    .switch-row b{display:block;font-size:.92rem;color:var(--text);}
+    .switch-row small{display:block;font-size:.78rem;color:var(--muted);margin-top:.2rem;line-height:1.45;}
+    .geo-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:0 1rem;}
+    .geo-here{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;margin:-.2rem 0 1.3rem;}
+    .geo-here .hint{margin:0;flex:1;min-width:200px;}
 
     /* Theme picker */
     .theme-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:.8rem;margin-top:.4rem;}
@@ -185,6 +209,55 @@
       </div>
 
       <button type="submit" class="btn btn-gold"><i class="bi bi-check-lg"></i> Save Branding</button>
+    </form>
+  </div>
+
+  <!-- ═══════════════ STAFF CLOCK-IN QR ═══════════════ -->
+  <div class="card" id="clock-qr">
+    <div class="section-title"><i class="bi bi-qr-code"></i> Staff Clock-in QR</div>
+    <div class="section-sub">Print this code and post it at reception or the office. Staff scan it with their phone when they arrive and when they leave.</div>
+
+    <div class="qr-row">
+      <div class="qr-box">
+        <img src="{% url 'idcards:reception_qr_image' uid=station.station_uid %}" alt="Staff clock-in QR code" width="180" height="180">
+        <span class="qr-state {% if safety.qr_on_premises %}on{% endif %}">
+          <i class="bi {% if safety.qr_on_premises %}bi-shield-lock-fill{% else %}bi-globe2{% endif %}"></i>
+          {% if safety.qr_on_premises %}School grounds only{% else %}Works anywhere{% endif %}
+        </span>
+      </div>
+      <div class="qr-actions">
+        <a class="btn btn-gold" href="{% url 'idcards:reception_qr_image' uid=station.station_uid %}?download=1" download="staff-clock-in-qr.png"><i class="bi bi-download"></i> Download QR code</a>
+        <a class="btn btn-ghost" href="{% url 'idcards:reception_qr_page' %}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Print poster</a>
+        <form method="POST" onsubmit="return confirm('Make a new code? The poster you have now will stop working at once, so print the new one straight away.')">
+          {% csrf_token %}<input type="hidden" name="action" value="new_clock_qr">
+          <button type="submit" class="btn btn-ghost"><i class="bi bi-arrow-repeat"></i> Replace code</button>
+        </form>
+        <div class="hint">Replace the code if a photo of it has been shared. The old one stops working at once.</div>
+      </div>
+    </div>
+
+    <form method="POST" class="qr-guard">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_clock_qr">
+      <label class="switch-row">
+        <input type="checkbox" name="qr_on_premises" value="1"{% if safety.qr_on_premises %} checked{% endif %}>
+        <span class="switch"></span>
+        <span><b>Only works on school grounds</b>
+          <small>When this is on, the phone must share its location and be inside the school. A photo or photocopy of the code cannot be used from home.</small></span>
+      </label>
+      <div class="geo-grid">
+        <div class="field"><label for="school_latitude">School latitude</label>
+          <input type="text" id="school_latitude" name="school_latitude" inputmode="decimal" value="{{ safety.school_latitude|default_if_none:'' }}" placeholder="12.002179"></div>
+        <div class="field"><label for="school_longitude">School longitude</label>
+          <input type="text" id="school_longitude" name="school_longitude" inputmode="decimal" value="{{ safety.school_longitude|default_if_none:'' }}" placeholder="8.591956"></div>
+        <div class="field"><label for="clock_radius_m">Allowed distance (metres)</label>
+          <input type="number" id="clock_radius_m" name="clock_radius_m" min="30" max="2000" value="{{ safety.clock_radius_m }}"></div>
+      </div>
+      <div class="geo-here">
+        <button type="button" class="btn btn-ghost" id="useHere"><i class="bi bi-geo-alt"></i> Use my current position</button>
+        <span class="hint" id="hereMsg">Stand in the middle of the school compound and tap this. Cover the whole compound with the distance; phone positions can be off by 20–50 m.</span>
+      </div>
+      <button type="submit" class="btn btn-gold"><i class="bi bi-check-lg"></i> Save</button>
     </form>
   </div>
 
@@ -479,6 +552,20 @@
 
 </div>
 <script>
+  (function () {
+    var b = document.getElementById('useHere'), m = document.getElementById('hereMsg');
+    if (!b) return;
+    b.addEventListener('click', function () {
+      if (!navigator.geolocation) { m.textContent = 'This browser cannot share its position.'; return; }
+      m.textContent = 'Finding your position…';
+      navigator.geolocation.getCurrentPosition(function (p) {
+        document.getElementById('school_latitude').value = p.coords.latitude.toFixed(6);
+        document.getElementById('school_longitude').value = p.coords.longitude.toFixed(6);
+        m.textContent = 'Got it, accurate to about ' + Math.round(p.coords.accuracy) + ' m. Press Save to keep it.';
+      }, function (e) { m.textContent = 'Could not get your position: ' + e.message; },
+      {enableHighAccuracy: true, timeout: 15000});
+    });
+  })();
   document.querySelectorAll('.theme-swatch input[name="theme"]').forEach(function (input) {
     input.addEventListener('change', function () {
       document.querySelectorAll('.theme-swatch').forEach(function (sw) {
