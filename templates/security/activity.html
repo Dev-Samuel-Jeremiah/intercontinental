@@ -1,0 +1,130 @@
+{% extends "dashboard/base.html" %}
+{% block title %}User activity{% endblock %}
+{% block content %}
+<style>
+  .ua-bar{display:flex;gap:.6rem;flex-wrap:wrap;align-items:end;padding:1rem;margin-bottom:1.1rem}
+  .ua-bar label{display:block;font-size:.68rem;font-weight:600;letter-spacing:.5px;text-transform:uppercase;color:var(--slate);margin-bottom:.3rem}
+  .ua-bar select,.ua-bar input{padding:.55rem .75rem;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.85rem}
+  .ua-bar .grow{flex:1 1 200px}.ua-bar .grow input{width:100%}
+  .ua-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem;margin-bottom:1.2rem}
+  .ua-kpi{padding:1rem 1.1rem;border-radius:14px;border:1px solid var(--rim);background:linear-gradient(160deg,rgba(255,255,255,.04),rgba(255,255,255,.01))}
+  .ua-kpi .k{font-size:.7rem;font-weight:600;letter-spacing:.6px;text-transform:uppercase;color:var(--slate);display:flex;gap:.4rem;align-items:center}
+  .ua-kpi .v{font-family:var(--serif);font-size:2rem;color:var(--white);line-height:1.1;margin-top:.3rem}
+  .ua-kpi.live .v{color:#5ecb8e}.ua-kpi.warn .v{color:#ff8a8a}
+  .ua-who{display:flex;align-items:center;gap:.7rem;min-width:0}
+  .ua-av{width:36px;height:36px;border-radius:10px;flex-shrink:0;display:grid;place-items:center;overflow:hidden;font-weight:700;font-size:.85rem;
+    color:#0a1f44;background:linear-gradient(135deg,var(--champagne-lt),var(--champagne-dk));position:relative}
+  .ua-av img{width:100%;height:100%;object-fit:cover}
+  .ua-dot{position:absolute;right:-2px;bottom:-2px;width:11px;height:11px;border-radius:50%;background:#5ecb8e;border:2px solid #0e2250}
+  .ua-name{font-weight:600;color:var(--white);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ua-sub{font-size:.74rem;color:var(--slate)}
+  .ua-tag{display:inline-block;font-size:.66rem;font-weight:700;padding:.15rem .5rem;border-radius:99px;letter-spacing:.3px;border:1px solid var(--rim2);color:var(--slate2)}
+  .ua-tag.admin{color:#f4d21f;border-color:rgba(244,210,31,.35)}.ua-tag.staff{color:#60a8e8;border-color:rgba(96,168,232,.35)}
+  .ua-tag.student{color:#5ecb8e;border-color:rgba(94,203,142,.35)}.ua-tag.parent{color:#e879f9;border-color:rgba(232,121,249,.35)}
+  .ua-online{color:#5ecb8e;font-weight:600;font-size:.78rem}
+  .ua-num{font-variant-numeric:tabular-nums;text-align:center}
+  .ua-tbl td{vertical-align:middle}
+  .ua-head{display:flex;gap:1.1rem;align-items:center;flex-wrap:wrap;padding:1.2rem 1.3rem;margin-bottom:1.1rem}
+  .ua-head .ua-av{width:58px;height:58px;border-radius:16px;font-size:1.2rem}
+  .ua-head h2{font-family:var(--serif);font-size:1.6rem;color:var(--white);margin:0}
+  .ua-head .stats{margin-left:auto;display:flex;gap:1.4rem;flex-wrap:wrap}
+  .ua-head .stats div{text-align:center}.ua-head .stats b{display:block;font-family:var(--serif);font-size:1.5rem;color:var(--white)}
+  .ua-head .stats span{font-size:.7rem;color:var(--slate);text-transform:uppercase;letter-spacing:.5px}
+  .ua-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:1.1rem;align-items:start}
+  .ua-day{font-size:.72rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--gold-ink, var(--champagne));margin:1rem 0 .4rem}
+  .ua-day:first-child{margin-top:0}
+  .ua-line{position:relative;border-left:1px solid var(--rim2);margin-left:.55rem;padding-left:1.1rem}
+  .ua-item{position:relative;padding:.45rem 0;display:flex;gap:.8rem;align-items:baseline}
+  .ua-item::before{content:"";position:absolute;left:calc(-1.1rem - 5px);top:.85rem;width:9px;height:9px;border-radius:50%;background:var(--slate);box-shadow:0 0 0 3px #0e2250}
+  .ua-item.in::before{background:#5ecb8e}.ua-item.out::before{background:#94a3b8}
+  .ua-item.action::before{background:#f4d21f}.ua-item.change::before{background:#e879f9}.ua-item.bad::before{background:#ff8a8a}
+  .ua-item time{flex-shrink:0;width:68px;font-size:.76rem;color:var(--slate);font-variant-numeric:tabular-nums}
+  .ua-item .t{color:var(--slate2);font-size:.85rem;min-width:0}
+  .ua-item.in .t,.ua-item.out .t,.ua-item.action .t,.ua-item.change .t{color:var(--white);font-weight:500}
+  .ua-item .p{display:block;font-size:.7rem;color:var(--slate);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .ua-legend{display:flex;gap:1rem;flex-wrap:wrap;font-size:.72rem;color:var(--slate);margin-bottom:.8rem}
+  .ua-legend i{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:.3rem}
+  .ua-sess td{font-size:.8rem}
+  @media(max-width:1000px){.ua-grid{grid-template-columns:1fr}}
+  @media(max-width:700px){.ua-hide{display:none}.ua-head .stats{margin-left:0}}
+</style>
+
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Security &amp; privacy · main administrator only</div>
+  <h1 class="fin-title">User <em>activity</em></h1>
+  <p class="fin-sub">When each person signed in and out, and what they did: pages opened, forms sent and records changed. What people type is never kept.</p>
+</div>
+<a class="fin-btn" href="?period={{ period }}{% if who %}&amp;user={{ who.pk }}{% endif %}&amp;csv=1"><i class="bi bi-download"></i> Download CSV</a></div>
+{% include "security/_nav.html" %}
+
+<form method="get" class="panel ua-bar">
+  {% if who %}<input type="hidden" name="user" value="{{ who.pk }}">{% endif %}
+  <div><label>Period</label><select name="period" onchange="this.form.submit()">{% for v, l in periods %}<option value="{{ v }}"{% if v == period %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  {% if not who %}
+  <div><label>Who</label><select name="kind" onchange="this.form.submit()">{% for v, l in kinds %}<option value="{{ v }}"{% if v == kind %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="grow"><label>Search</label><input name="q" value="{{ q }}" placeholder="Name or username"></div>
+  {% endif %}
+  <button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-funnel"></i> Show</button>
+  {% if who %}<a class="fin-btn" href="?period={{ period }}"><i class="bi bi-arrow-left"></i> Everyone</a>{% endif %}
+  <span class="hint" style="margin-left:auto">{% if start == end %}{{ start|date:"l j F Y" }}{% else %}{{ start|date:"j M" }} – {{ end|date:"j M Y" }}{% endif %}</span>
+</form>
+
+{% if who %}
+<div class="panel ua-head">
+  <span class="ua-av">{% if who.avatar_url %}<img src="{{ who.avatar_url }}" alt="">{% else %}{{ who.display_name|slice:":1"|upper }}{% endif %}</span>
+  <div><h2>{{ who.display_name }}</h2>
+    <div class="ua-sub"><span class="ua-tag {{ who_kind.0 }}">{{ who_kind.1 }}</span> &nbsp;{{ who.username }}{% if who.last_login %} · last signed in {{ who.last_login|date:"j M Y, g:i A" }}{% endif %}</div></div>
+  <div class="stats">
+    <div><b>{{ totals.signins }}</b><span>Sign-ins</span></div>
+    <div><b>{{ totals.pages }}</b><span>Pages</span></div>
+    <div><b>{{ totals.actions }}</b><span>Actions</span></div>
+    <div><b>{{ totals.changes }}</b><span>Changes</span></div>
+  </div>
+</div>
+<div class="ua-grid">
+  <div class="panel">
+    <div class="panel-h"><h3><i class="bi bi-door-open"></i> Sign-in sessions</h3></div>
+    <table class="tbl ua-sess"><thead><tr><th>Signed in</th><th>Until</th><th>Device</th></tr></thead><tbody>
+    {% for s in sessions %}<tr>
+      <td style="white-space:nowrap"><b>{{ s.created_at|date:"j M" }}</b> {{ s.created_at|date:"g:i A" }}</td>
+      <td style="white-space:nowrap">{% if s.live %}<span class="ua-online">● Online now</span>{% elif s.ended_at %}{{ s.ended_at|date:"g:i A" }}<span class="hint"> · {{ s.ended_reason|default:"signed out" }}</span>{% else %}{{ s.last_seen|date:"g:i A" }}<span class="hint"> · last seen</span>{% endif %}
+        <div class="hint">{{ s.duration }}</div></td>
+      <td>{{ s.device }}<div class="hint">{{ s.ip|default:"" }}</div></td>
+    </tr>{% empty %}<tr><td colspan="3" class="empty"><i class="bi bi-door-closed"></i>No sign-ins in this period.</td></tr>{% endfor %}
+    </tbody></table>
+  </div>
+  <div class="panel"><div class="panel-b">
+    <div class="ua-legend"><span><i style="background:#5ecb8e"></i>Signed in</span><span><i style="background:#f4d21f"></i>Action</span><span><i style="background:#e879f9"></i>Record changed</span><span><i style="background:var(--slate)"></i>Page opened</span><span><i style="background:#ff8a8a"></i>Refused / failed</span></div>
+    {% for day, items in days %}
+      <div class="ua-day">{{ day|date:"l j F" }}</div>
+      <div class="ua-line">
+      {% for i in items %}<div class="ua-item {{ i.kind }}{% if i.bad %} bad{% endif %}"><time>{{ i.at|date:"g:i A" }}</time>
+        <span class="t">{{ i.text }}{% if i.device %} <span class="hint">· {{ i.device }}</span>{% endif %}{% if i.path and i.kind != 'page' %}<span class="p">{{ i.path }}</span>{% endif %}</span></div>{% endfor %}
+      </div>
+    {% empty %}<div class="empty"><i class="bi bi-activity"></i>Nothing recorded in this period.</div>{% endfor %}
+  </div></div>
+</div>
+{% else %}
+<div class="ua-kpis">
+  <div class="ua-kpi"><div class="k"><i class="bi bi-people"></i> Signed in</div><div class="v">{{ stats.people }}</div><div class="hint">different people</div></div>
+  <div class="ua-kpi live"><div class="k"><i class="bi bi-broadcast"></i> Online now</div><div class="v">{{ stats.online }}</div><div class="hint">active in the last {{ online_minutes }} min</div></div>
+  <div class="ua-kpi"><div class="k"><i class="bi bi-box-arrow-in-right"></i> Sign-ins</div><div class="v">{{ stats.signins }}</div><div class="hint">in this period</div></div>
+  <div class="ua-kpi"><div class="k"><i class="bi bi-lightning-charge"></i> Actions</div><div class="v">{{ stats.actions }}</div><div class="hint">forms sent · {{ stats.pages }} pages opened</div></div>
+  <div class="ua-kpi{% if stats.failed %} warn{% endif %}"><div class="k"><i class="bi bi-shield-exclamation"></i> Failed sign-ins</div><div class="v">{{ stats.failed }}</div><div class="hint">wrong password or unknown name</div></div>
+</div>
+<div class="panel"><table class="tbl ua-tbl"><thead><tr>
+  <th>Person</th><th class="ua-hide">First sign-in</th><th>Last seen</th><th class="ua-num">Sign-ins</th><th class="ua-num ua-hide">Pages</th><th class="ua-num">Actions</th><th class="ua-hide">Last device</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr>
+  <td><a class="ua-who" href="?period={{ period }}&amp;user={{ r.user.pk }}" style="text-decoration:none">
+    <span class="ua-av">{% if r.user.avatar_url %}<img src="{{ r.user.avatar_url }}" alt="">{% else %}{{ r.user.display_name|slice:":1"|upper }}{% endif %}{% if r.online %}<span class="ua-dot" title="Online now"></span>{% endif %}</span>
+    <span style="min-width:0"><span class="ua-name">{{ r.user.display_name }}</span><span class="ua-sub"><span class="ua-tag {{ r.kind.0 }}">{{ r.kind.1 }}</span> {{ r.user.username }}</span></span></a></td>
+  <td class="ua-hide" style="white-space:nowrap">{% if r.first_in %}{{ r.first_in|date:"j M, g:i A" }}{% else %}<span class="hint">—</span>{% endif %}</td>
+  <td style="white-space:nowrap">{% if r.online %}<span class="ua-online">● Online now</span>{% elif r.last_seen %}{{ r.last_seen|date:"j M, g:i A" }}{% else %}<span class="hint">—</span>{% endif %}</td>
+  <td class="ua-num">{{ r.signins }}</td><td class="ua-num ua-hide">{{ r.pages }}</td><td class="ua-num">{{ r.actions }}</td>
+  <td class="ua-hide">{{ r.device }}<div class="hint">{{ r.ip|default:"" }}</div></td>
+  <td><a class="fin-btn fin-btn-sm" href="?period={{ period }}&amp;user={{ r.user.pk }}">View <i class="bi bi-chevron-right"></i></a></td>
+</tr>{% empty %}<tr><td colspan="8" class="empty"><i class="bi bi-person-x"></i>Nobody signed in or did anything in this period{% if q or kind %} who matches{% endif %}.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endif %}
+<p class="hint" style="margin-top:.8rem">Activity is kept for {{ keep_days }} days. Only the page and the button pressed are recorded, never passwords or what people type.</p>
+{% endblock %}

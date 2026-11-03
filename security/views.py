@@ -992,3 +992,42 @@ def _staff_overview(request, people, roles):
         'counts': {'all': len(people), 'restricted': sum(1 for p in people if p.user.restricted)},
     })
 
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# User activity: the superuser's view of who signed in and what they did
+# ─────────────────────────────────────────────────────────────────────────────
+
+@login_required
+def activity(request):
+    import csv
+    from . import activity as act
+    t = getattr(request, 'tenant', None)
+    if t is None:
+        raise Http404
+    if not request.user.is_superuser:
+        return _deny(request, "Only the school's main administrator can see user activity.")
+    act.prune(t)
+    period = request.GET.get('period') or 'today'
+    if period not in dict(act.PERIODS):
+        period = 'today'
+    start, end = act.period_range(period)
+    who = act.known(t, request.GET.get('user'))
+    if request.GET.get('csv'):
+        svc.log_event('EXPORT', f'User activity downloaded ({start} to {end})', request=request)
+        resp = HttpResponse(content_type='text/csv')
+        resp['Content-Disposition'] = f'attachment; filename="activity-{t.subdomain}-{start}-{end}.csv"'
+        writer = csv.writer(resp)
+        for row in act.csv_rows(t, start, end, who):
+            writer.writerow(row)
+        return resp
+    ctx = {'periods': act.PERIODS, 'kinds': act.KINDS, 'period': period, 'start': start, 'end': end,
+           'kind': request.GET.get('kind', ''), 'q': request.GET.get('q', '').strip()[:60],
+           'online_minutes': act.ONLINE_MINUTES, 'keep_days': act.KEEP_DAYS}
+    if who:
+        sessions, days, totals = act.person(t, who, start, end)
+        ctx.update({'who': who, 'who_kind': act.kind_of(who), 'sessions': sessions, 'days': days, 'totals': totals})
+    else:
+        stats, rows = act.overview(t, start, end, ctx['kind'], ctx['q'], request.get_host().split(':')[0].lower())
+        ctx.update({'stats': stats, 'rows': rows})
+    return render(request, 'security/activity.html', ctx)

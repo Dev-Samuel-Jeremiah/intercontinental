@@ -119,6 +119,8 @@ MIDDLEWARE = [
     'security.middleware.PlatformHeartbeatMiddleware',
     # Pages of sidebar sections the school has hidden from a staff role
     'dashboard.menu.MenuAccessMiddleware',
+    # What each signed-in person opens and sends, for the superuser's User activity page
+    'security.middleware.ActivityMiddleware',
     # Last, so it sees a view's error first: a form that fails on bad input shows a message, not "Server error"
     'lms_project.friendly_errors.FriendlyFormErrorsMiddleware',
 ]

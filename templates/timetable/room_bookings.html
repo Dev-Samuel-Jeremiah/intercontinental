@@ -35,7 +35,7 @@
         <button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2"></i> Book</button>
       </form>
     {% else %}
-      <div class="empty"><i class="bi bi-door-open"></i><p>No rooms set up yet.{% if is_admin %} <a href="{% url 'timetable:rooms' %}" style="color:var(--champagne-lt)">Add rooms</a>.{% endif %}</p></div>
+      <div class="empty"><i class="bi bi-door-open"></i><p>No rooms set up yet.{% if is_admin %} <a href="{% url 'timetable:rooms' %}" style="color:var(--gold-ink-lt, var(--champagne-lt))">Add rooms</a>.{% endif %}</p></div>
     {% endif %}
     </div></div>
     <div class="panel"><div class="panel-h"><h3><i class="bi bi-bookmark-check"></i> My upcoming bookings</h3></div>
@@ -45,7 +45,7 @@
     </div>
   </div>
   <div class="panel"><div class="panel-h"><h3><i class="bi bi-building"></i> Rooms on {{ day|date:"l j M Y" }}</h3><span class="hint"><span class="chip">lesson</span> <span class="chip gold">booking</span></span></div>
-    {% for r in plan %}<div class="rm"><h4><i class="bi bi-door-closed" style="color:var(--champagne-lt)"></i> {{ r.room.name }} <span class="hint">{{ r.room.get_kind_display }}</span></h4>
+    {% for r in plan %}<div class="rm"><h4><i class="bi bi-door-closed" style="color:var(--gold-ink-lt, var(--champagne-lt))"></i> {{ r.room.name }} <span class="hint">{{ r.room.get_kind_display }}</span></h4>
       {% for i in r.items %}<div class="it"><span class="tm">{{ i.start|time:"g:i A" }}–{{ i.end|time:"g:i A" }}</span><span class="chip {% if i.kind == 'booking' %}gold{% endif %}">{{ i.what }}</span>
         {% if i.booking %}<span class="hint">{{ i.booking.booked_by.get_full_name|default:i.booking.booked_by.username }}</span>
           {% if is_admin or i.booking.booked_by_id == request.user.id %}<form method="post">{% csrf_token %}<input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}"><input type="hidden" name="id" value="{{ i.booking.id }}"><button class="fin-btn fin-btn-sm fin-btn-danger" name="action" value="cancel" title="Cancel booking" onclick="return confirm('Cancel this booking?')"><i class="bi bi-x-lg"></i></button></form>{% endif %}{% endif %}</div>

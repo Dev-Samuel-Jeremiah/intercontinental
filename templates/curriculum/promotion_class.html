@@ -10,7 +10,7 @@
 <div class="fin-head"><div>
   <div class="fin-eyebrow">Promotion · {{ session.name }}</div>
   <h1 class="fin-title">{{ school_class.name }} → <em>{% if graduates %}graduation{% elif to_class %}{{ to_class.name }}{% else %}not set{% endif %}</em></h1>
-  <p class="fin-sub">Pass average {{ policy.pass_average|floatformat:'-1' }}, subject pass mark {{ policy.subject_pass_mark|floatformat:'-1' }}{% if policy.min_attendance %}, attendance {{ policy.min_attendance }}%{% endif %}. <a href="{% url 'curriculum:promotion' %}?session={{ session.id }}" style="color:var(--champagne-lt)">Change rules or next class</a></p>
+  <p class="fin-sub">Pass average {{ policy.pass_average|floatformat:'-1' }}, subject pass mark {{ policy.subject_pass_mark|floatformat:'-1' }}{% if policy.min_attendance %}, attendance {{ policy.min_attendance }}%{% endif %}. <a href="{% url 'curriculum:promotion' %}?session={{ session.id }}" style="color:var(--gold-ink-lt, var(--champagne-lt))">Change rules or next class</a></p>
 </div><a class="fin-btn fin-btn-sm" href="{% url 'curriculum:promotion' %}?session={{ session.id }}"><i class="bi bi-arrow-left"></i> All classes</a></div>
 {% include "curriculum/_nav.html" %}
 <div class="fin-stats">
@@ -25,7 +25,7 @@
     <td class="money">{{ d.average|floatformat:1|default:"—" }}</td>
     <td>{{ d.subjects_passed }}/{{ d.subjects_taken }}</td>
     <td>{% if d.attendance_rate is not None %}{{ d.attendance_rate }}%{% else %}—{% endif %}</td>
-    <td class="why">{{ d.reasons }}{% if d.overridden %}<br><span style="color:var(--champagne-lt)">Suggested: {{ d.get_suggested_display }}</span>{% endif %}</td>
+    <td class="why">{{ d.reasons }}{% if d.overridden %}<br><span style="color:var(--gold-ink-lt, var(--champagne-lt))">Suggested: {{ d.get_suggested_display }}</span>{% endif %}</td>
     <td>{% if d.applied_at %}<span class="chip {% if d.outcome == 'REPEAT' %}red{% elif d.outcome == 'CONDITIONAL' %}amber{% else %}green{% endif %}">{{ d.get_outcome_display }}</span><div class="hint">applied {{ d.applied_at|date:"j M" }}</div>
       {% else %}<select name="outcome_{{ d.id }}">{% for k, label in outcomes %}{% if k != 'GRADUATE' or graduates %}{% if k != 'PROMOTE' and k != 'CONDITIONAL' or not graduates %}<option value="{{ k }}" {% if k == d.outcome %}selected{% endif %}>{{ label }}</option>{% endif %}{% endif %}{% endfor %}</select>{% endif %}</td>
     <td>{% if not d.applied_at %}<input name="reason_{{ d.id }}" value="{{ d.override_reason }}" maxlength="255" placeholder="Only if you change it">{% else %}<span class="hint">{{ d.override_reason }}</span>{% endif %}</td>

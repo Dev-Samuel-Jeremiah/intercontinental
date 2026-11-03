@@ -33,7 +33,7 @@
   <div class="fin-stat"><small>Sales</small><b>{{ summary.count|intcomma }}</b>{% if summary.voided %}<span class="hint">{{ summary.voided }} voided</span>{% endif %}</div>
   <div class="fin-stat"><small>Total sold</small><b style="color:var(--green)">₦{{ summary.total|floatformat:"-2"|intcomma }}</b></div>
   <div class="fin-stat"><small>Cash, transfer &amp; card</small><b>₦{{ summary.takings|floatformat:"-2"|intcomma }}</b><span class="hint">new money to bank or cash box</span></div>
-  <div class="fin-stat"><small>Gross profit</small><b style="color:var(--champagne-lt)">₦{{ summary.profit|floatformat:"-2"|intcomma }}</b><span class="hint">sales less cost price</span></div>
+  <div class="fin-stat"><small>Gross profit</small><b style="color:var(--gold-ink-lt, var(--champagne-lt))">₦{{ summary.profit|floatformat:"-2"|intcomma }}</b><span class="hint">sales less cost price</span></div>
 </div>
 
 <div class="fin-grid">
@@ -91,7 +91,7 @@
     <thead><tr><th>Receipt</th><th>Customer</th><th>Items</th><th>Paid by</th><th style="text-align:right">Total</th><th></th></tr></thead>
     <tbody>{% for s in sales %}
       <tr{% if s.status == 'VOIDED' %} style="opacity:.55"{% endif %}>
-        <td style="white-space:nowrap"><a href="{% url 'finance:sale_receipt' s.id %}" style="color:var(--champagne-lt)">{{ s.number }}</a><br><span class="hint">{{ s.created_at|date:"j M, g:i A" }}</span></td>
+        <td style="white-space:nowrap"><a href="{% url 'finance:sale_receipt' s.id %}" style="color:var(--gold-ink-lt, var(--champagne-lt))">{{ s.number }}</a><br><span class="hint">{{ s.created_at|date:"j M, g:i A" }}</span></td>
         <td>{{ s.buyer }}{% if s.student %}<br><span class="hint">{{ s.student.admission_number }}</span>{% endif %}</td>
         <td class="hint" style="max-width:260px">{% for l in s.lines.all %}{{ l.name }} ×{{ l.quantity }}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
         <td>{{ s.get_method_display }}{% if s.status == 'VOIDED' %}<br><span class="chip red">voided</span><br><span class="hint">{{ s.void_reason }}</span>{% endif %}</td>

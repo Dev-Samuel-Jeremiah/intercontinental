@@ -17,6 +17,7 @@ urlpatterns = [
     path('people/', views.people, name='people'),
     path('password-help/', views.password_help, name='password_help'),
     path('audit/', views.audit, name='audit'),
+    path('activity/', views.activity, name='activity'),
     path('platform/', views.platform_page, name='platform'),
     path('platform/backups/<str:name>/', views.backup_download, name='backup_download'),
     path('roles/', views.roles, name='roles'),

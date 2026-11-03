@@ -7,7 +7,7 @@
   .qc-stat{position:relative;overflow:hidden;padding:1rem 1.1rem;border-radius:16px;border:1px solid var(--rim2);background:var(--surface)}
   .qc-stat .v{font-size:1.7rem;font-weight:700;line-height:1.1;color:var(--white);font-variant-numeric:tabular-nums}
   .qc-stat .l{font-size:.74rem;color:var(--slate2);font-weight:600;text-transform:uppercase;letter-spacing:.6px;margin-top:.2rem}
-  .qc-stat i{position:absolute;right:.9rem;top:.85rem;font-size:1.3rem;color:var(--champagne)}
+  .qc-stat i{position:absolute;right:.9rem;top:.85rem;font-size:1.3rem;color:var(--gold-ink, var(--champagne))}
   .qc-stat.hot{border-color:var(--champagne-border);background:linear-gradient(135deg,rgba(244,210,31,.14),var(--surface) 70%)}
   .qc-grid{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:1rem;align-items:start}
   .qc-col{display:flex;flex-direction:column;gap:1rem;min-width:0}
@@ -25,7 +25,7 @@
   .modes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.7rem}
   .mode{display:flex;flex-direction:column;gap:.45rem;padding:1rem;border-radius:16px;border:1px solid var(--rim2);background:var(--surface)}
   .mode h4{margin:0;font-size:.98rem;display:flex;gap:.45rem;align-items:center}
-  .mode h4 i{color:var(--champagne)}
+  .mode h4 i{color:var(--gold-ink, var(--champagne))}
   .mode p{margin:0;font-size:.8rem;color:var(--slate2);flex:1}
   .mode form{margin:0}
   .mode.done{border-color:var(--green-border)}
@@ -36,7 +36,7 @@
   .board li:nth-child(1) .rk{background:#f4d21f;color:#0a1f44}
   .board li:nth-child(2) .rk{background:#cfd8e6;color:#0a1f44}
   .board li:nth-child(3) .rk{background:#d99a5b;color:#0a1f44}
-  .board .pt{font-weight:700;color:var(--champagne-lt);font-variant-numeric:tabular-nums}
+  .board .pt{font-weight:700;color:var(--gold-ink-lt, var(--champagne-lt));font-variant-numeric:tabular-nums}
   .seg{display:inline-flex;border:1px solid var(--rim2);border-radius:99px;overflow:hidden}
   .seg a{padding:.25rem .7rem;font-size:.74rem;color:var(--slate2);text-decoration:none;font-weight:600}
   .seg a.on{background:var(--champagne);color:#0a1f44}
@@ -74,7 +74,7 @@
 </div>
 
 {% if current %}<div class="panel" style="border-color:var(--champagne-border)"><div class="panel-b" style="display:flex;justify-content:space-between;gap:.8rem;flex-wrap:wrap;align-items:center">
-  <span><i class="bi bi-hourglass-split" style="color:var(--champagne-lt)"></i> You have a {{ current.get_mode_display|lower }} in progress ({% for s in current.subjects.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}).</span>
+  <span><i class="bi bi-hourglass-split" style="color:var(--gold-ink-lt, var(--champagne-lt))"></i> You have a {{ current.get_mode_display|lower }} in progress ({% for s in current.subjects.all %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}).</span>
   <a class="fin-btn fin-btn-gold fin-btn-sm" href="{% url 'cbt:practice_take' current.id %}">Continue <i class="bi bi-arrow-right"></i></a></div></div>{% endif %}
 
 <div class="qc-grid">
@@ -150,7 +150,7 @@
     {% for s in sessions %}<tr><td>{{ s.started_at|date:"j M, g:i A" }}</td>
       <td>{{ s.get_mode_display }}<div class="hint">{% for x in s.subjects.all %}{{ x.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if s.topic %} · {{ s.topic }}{% endif %}{% if s.difficulty %} · {{ s.difficulty|title }}{% endif %}</div></td>
       <td>{% if s.finished %}<b>{{ s.score }}/{{ s.total }}</b> <span class="chip {% if s.percent >= 70 %}green{% elif s.percent >= 50 %}amber{% else %}red{% endif %}">{{ s.percent }}%</span>{% else %}<span class="chip">in progress</span>{% endif %}</td>
-      <td>{% if s.finished %}<span style="color:var(--champagne-lt);font-weight:700">+{{ s.points }}</span>{% endif %}</td>
+      <td>{% if s.finished %}<span style="color:var(--gold-ink-lt, var(--champagne-lt));font-weight:700">+{{ s.points }}</span>{% endif %}</td>
       <td>{% if s.finished %}<a class="fin-btn fin-btn-sm" href="{% url 'cbt:practice_result' s.id %}">Review</a>{% else %}<a class="fin-btn fin-btn-sm" href="{% url 'cbt:practice_take' s.id %}">Continue</a>{% endif %}</td></tr>{% endfor %}
   </tbody></table></div></div>{% endif %}
 </div>

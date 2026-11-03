@@ -487,3 +487,26 @@ class MenuRule(TenantModelMixin, models.Model):
             models.UniqueConstraint(fields=['tenant', 'staff'], condition=models.Q(staff__isnull=False),
                                     name='one_menu_rule_per_person'),
         ]
+
+
+class ActivityLog(models.Model):
+    """What a signed-in person did: each page they opened and each form they sent. Only the page and
+    the button pressed are kept, never what was typed. Read by the superuser's User activity page."""
+    tenant = models.ForeignKey('tenants.Tenant', on_delete=models.CASCADE, related_name='activity')
+    user = models.ForeignKey(USER, on_delete=models.CASCADE, related_name='activity')
+    session_key = models.CharField(max_length=64, blank=True)
+    at = models.DateTimeField(auto_now_add=True, db_index=True)
+    method = models.CharField(max_length=7)
+    path = models.CharField(max_length=255)
+    view_name = models.CharField(max_length=120, blank=True)
+    summary = models.CharField(max_length=255)
+    status = models.PositiveSmallIntegerField(default=200)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+
+    class Meta:
+        ordering = ['-at', '-id']
+        indexes = [models.Index(fields=['tenant', 'at']), models.Index(fields=['user', 'at'])]
+
+    @property
+    def is_action(self):
+        return self.method != 'GET'

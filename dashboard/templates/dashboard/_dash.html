@@ -56,7 +56,7 @@
   .db-row:last-child{border-bottom:0}
   a.db-row:hover{background:rgba(255,255,255,.03)}
   .db-row .ico{width:36px;height:36px;border-radius:11px;display:grid;place-items:center;background:var(--accdim);color:var(--acc2);flex-shrink:0}
-  .db-row .ico.red{background:var(--red-dim);color:var(--red)} .db-row .ico.green{background:var(--green-dim);color:var(--green)} .db-row .ico.amber{background:var(--amber-dim);color:var(--amber)} .db-row .ico.blue{background:rgba(96,165,250,.14);color:#93c5fd}
+  .db-row .ico.red{background:var(--red-dim);color:var(--red)} .db-row .ico.green{background:var(--green-dim);color:var(--green)} .db-row .ico.amber{background:var(--amber-dim);color:var(--amber)} .db-row .ico.blue{background:rgba(96,165,250,.14);color:var(--blue-soft, #93c5fd)}
   .db-row .t{flex:1;min-width:0}
   .db-row .t b{display:block;font-size:.88rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .db-row .t span{display:block;font-size:.74rem;color:var(--slate2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -265,9 +265,10 @@
   window.dbChart = function (id, cfg) {
     var el = document.getElementById(id);
     if (!el || !window.Chart) return;
-    Chart.defaults.color = 'rgba(255,255,255,.55)';
+    var light = document.documentElement.getAttribute('data-theme') === 'light';
+    Chart.defaults.color = light ? 'rgba(16,30,58,.62)' : 'rgba(255,255,255,.55)';
     Chart.defaults.font.family = 'Outfit, system-ui, sans-serif';
-    Chart.defaults.borderColor = 'rgba(255,255,255,.06)';
+    Chart.defaults.borderColor = light ? 'rgba(15,35,75,.08)' : 'rgba(255,255,255,.06)';
     Chart.defaults.elements.bar.borderRadius = 8;
     Chart.defaults.elements.bar.borderSkipped = false;
     Chart.defaults.elements.point.radius = 3;
@@ -279,7 +280,7 @@
       id: 'db3d',
       beforeDatasetsDraw: function (chart) {
         var c = chart.ctx; c.save();
-        c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = 12; c.shadowOffsetY = 6;
+        c.shadowColor = light ? 'rgba(15,35,75,.18)' : 'rgba(0,0,0,.55)'; c.shadowBlur = 12; c.shadowOffsetY = 6;
       },
       afterDatasetsDraw: function (chart) { chart.ctx.restore(); }
     }]);

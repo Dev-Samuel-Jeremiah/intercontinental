@@ -183,3 +183,16 @@ class SecurityHeadersMiddleware:
                             'interest-cohort=()')
         response.setdefault('Cross-Origin-Opener-Policy', 'same-origin-allow-popups')
         return response
+
+
+class ActivityMiddleware:
+    """Notes each page a signed-in person opens and each form they send, for the User activity page."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        from .activity import record
+        record(request, response)
+        return response

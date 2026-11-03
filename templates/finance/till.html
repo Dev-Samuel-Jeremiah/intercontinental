@@ -15,7 +15,7 @@
   .tile:hover{transform:translateY(-2px);border-color:var(--champagne);background:rgba(244,210,31,.06)}
   .tile:active{transform:scale(.97)}
   .tile b{font-size:.86rem;line-height:1.3}
-  .tile .p{font-family:'Cormorant Garamond',serif;font-size:1.2rem;font-weight:700;color:var(--champagne-lt);margin-top:auto}
+  .tile .p{font-family:'Cormorant Garamond',serif;font-size:1.2rem;font-weight:700;color:var(--gold-ink-lt, var(--champagne-lt));margin-top:auto}
   .tile .s{font-size:.7rem;color:var(--slate2)}
   .tile .s.low{color:var(--amber)}
   .tile[disabled]{opacity:.35;cursor:not-allowed;transform:none}
@@ -29,7 +29,7 @@
   .qty button:hover{background:rgba(244,210,31,.15)}
   .qty span{min-width:28px;text-align:center;font-size:.84rem;font-weight:700}
   .total{display:flex;justify-content:space-between;align-items:baseline;padding:1rem 0 .4rem}
-  .total b{font-family:'Cormorant Garamond',serif;font-size:2rem;color:var(--champagne-lt)}
+  .total b{font-family:'Cormorant Garamond',serif;font-size:2rem;color:var(--gold-ink-lt, var(--champagne-lt))}
   .methods{display:grid;grid-template-columns:repeat(2,1fr);gap:.45rem;margin:.6rem 0}
   .methods label{display:flex;gap:.45rem;align-items:center;justify-content:center;padding:.6rem;border-radius:10px;border:1px solid var(--rim2);cursor:pointer;font-size:.8rem;font-weight:600;color:var(--slate2);transition:all .15s}
   .methods input{display:none}
@@ -67,7 +67,7 @@
   <div class="fin-stat"><small>Sales today</small><b>{{ today_summary.count }}</b></div>
   <div class="fin-stat"><small>Taken today</small><b style="color:var(--green)">₦{{ today_summary.total|floatformat:"-2"|intcomma }}</b></div>
   <div class="fin-stat"><small>Cash, transfer &amp; card</small><b>₦{{ today_summary.takings|floatformat:"-2"|intcomma }}</b></div>
-  <div class="fin-stat"><small>From wallets</small><b style="color:var(--champagne-lt)">₦{{ today_summary.from_wallets|floatformat:"-2"|intcomma }}</b></div>
+  <div class="fin-stat"><small>From wallets</small><b style="color:var(--gold-ink-lt, var(--champagne-lt))">₦{{ today_summary.from_wallets|floatformat:"-2"|intcomma }}</b></div>
 </div>
 
 <div class="till">
@@ -86,7 +86,7 @@
           <span class="p">₦{{ i.price|floatformat:"-2"|intcomma }}</span>
         </button>
         {% empty %}
-        <div class="empty" style="grid-column:1/-1"><i class="bi bi-box-seam"></i><p>No {% if outlet == 'CANTEEN' %}canteen food or drink{% else %}shop items{% endif %} yet. <a href="{% url 'finance:manage_items' %}" style="color:var(--champagne-lt)">Add items</a>{% if outlet == 'CANTEEN' %} with the type “Canteen food &amp; drink”{% endif %}.</p></div>
+        <div class="empty" style="grid-column:1/-1"><i class="bi bi-box-seam"></i><p>No {% if outlet == 'CANTEEN' %}canteen food or drink{% else %}shop items{% endif %} yet. <a href="{% url 'finance:manage_items' %}" style="color:var(--gold-ink-lt, var(--champagne-lt))">Add items</a>{% if outlet == 'CANTEEN' %} with the type “Canteen food &amp; drink”{% endif %}.</p></div>
         {% endfor %}
       </div>
     </div>
@@ -131,7 +131,7 @@
   <div style="overflow-x:auto"><table class="tbl">
     <thead><tr><th>Receipt</th><th>Customer</th><th>Paid by</th><th style="text-align:right">Total</th></tr></thead>
     <tbody>{% for s in recent %}
-      <tr{% if s.status == 'VOIDED' %} style="opacity:.5"{% endif %}><td><a href="{% url 'finance:sale_receipt' s.id %}" style="color:var(--champagne-lt)">{{ s.number }}</a><br><span class="hint">{{ s.created_at|time:"g:i A" }}</span></td>
+      <tr{% if s.status == 'VOIDED' %} style="opacity:.5"{% endif %}><td><a href="{% url 'finance:sale_receipt' s.id %}" style="color:var(--gold-ink-lt, var(--champagne-lt))">{{ s.number }}</a><br><span class="hint">{{ s.created_at|time:"g:i A" }}</span></td>
       <td>{{ s.buyer }}</td><td>{{ s.get_method_display }}{% if s.status == 'VOIDED' %} <span class="chip red">voided</span>{% endif %}</td>
       <td class="money" style="text-align:right">₦{{ s.total|floatformat:"-2"|intcomma }}</td></tr>
     {% endfor %}</tbody>
@@ -251,7 +251,7 @@
     var parts = ['Family wallet: <b style="color:var(--white)">' + naira(parseFloat(s.balance)) + '</b>'];
     if (outlet === 'CANTEEN' && s.canteen_left !== null) parts.push('Canteen left today: <b style="color:var(--white)">' + naira(parseFloat(s.canteen_left)) + '</b>');
     if (outlet === 'SHOP' && !s.shop_allowed) parts.push('<span style="color:var(--amber)">Shop purchases on the wallet not allowed</span>');
-    whoCard.innerHTML = parts.join('<br>') + ' <a href="#" id="unpick" style="float:right;color:var(--champagne-lt)">change</a>';
+    whoCard.innerHTML = parts.join('<br>') + ' <a href="#" id="unpick" style="float:right;color:var(--gold-ink-lt, var(--champagne-lt))">change</a>';
     whoCard.style.display = 'block';
     document.getElementById('unpick').addEventListener('click', function (e) { e.preventDefault(); student = null; sid.value = ''; who.value = ''; whoCard.style.display = 'none'; check(); who.focus(); });
     var wallet = document.querySelector('input[name=method][value=WALLET]');
