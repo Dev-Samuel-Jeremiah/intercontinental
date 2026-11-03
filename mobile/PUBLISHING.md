@@ -115,14 +115,24 @@ npx cap sync
 
 1. `npm run android` opens the project in Android Studio. Wait for Gradle to finish.
 2. Try it on a phone: plug it in (USB debugging on) and press ▶ Run.
-3. Release build: **Build → Generate Signed App Bundle / APK → Android App Bundle**.
-   Create a new keystore the first time. **Back up the keystore file and its passwords.**
-   Without them you can never update the app again.
+3. Release build. The **upload key** already exists, outside this project, in
+   `~/Documents/intercontinental-private/android-signing/` (`upload-keystore.jks` and
+   `keystore.properties` with its password). **Back that folder up** (encrypted USB stick,
+   password manager). Every new version must be signed with it. Copy
+   `keystore.properties` into `mobile/android/` (git ignores it), then from a terminal:
+   ```bash
+   cd mobile/android
+   export ANDROID_HOME=~/Android/Sdk JAVA_HOME=/opt/android-studio/jbr   # Android Studio's own Java
+   ./gradlew bundleRelease      # → app/build/outputs/bundle/release/app-release.aab (for Play)
+   ./gradlew assembleDebug      # → app/build/outputs/apk/debug/app-debug.apk (to try on a phone)
+   ```
+   On Linux the system Java may lack a compiler; Android Studio's `jbr` always has one.
 4. <https://play.google.com/console> (one-off US$25 registration).
    - Register as an **Organization** if the school (or Techmiary Technology Concepts)
      has a D-U-N-S number. A **personal** account must first run a closed test with
      at least 12 testers for 14 days in a row before it can publish.
-   - Create app → upload the `.aab` from `android/app/release/`.
+   - Create app → upload `android/app/build/outputs/bundle/release/app-release.aab`.
+     Accept **Play App Signing** (Google keeps the final key; yours is only the upload key).
    - Fill in: privacy policy URL `https://intercontinentalschools.com.ng/privacy/`,
      Data safety (names, email, phone, photos, location; collected for app functionality;
      encrypted in transit), content rating, target audience (include under-13s only if
@@ -147,6 +157,33 @@ For each later native release, raise `versionCode` and `versionName` in
 4. <https://appstoreconnect.apple.com> → New app → fill in the description, privacy policy URL,
    App Privacy answers, screenshots (6.9" and 6.5" iPhone) and a **demo login** in
    *App Review Information*, then submit.
+
+### iPhone without a Mac: Codemagic
+
+`codemagic.yaml` (top of the repository) builds the iPhone app on Codemagic's Macs
+and sends it to TestFlight. Free plan: 500 Mac build minutes a month (a build takes ~10).
+
+1. Apple first: in <https://developer.apple.com/account/resources/identifiers> register
+   the App ID `ng.com.intercontinentalschools.portal` with **Push Notifications** ticked.
+   In App Store Connect → **Apps → +** create the app with that bundle ID.
+2. App Store Connect → **Users and Access → Integrations → App Store Connect API** →
+   generate a key with **App Manager** access. Download the `.p8` (only once) and note
+   the Issuer ID and Key ID.
+3. <https://codemagic.io> → sign up with GitHub → add the `intercontinental` repository.
+4. Codemagic → **Team settings → Integrations → Developer Portal** → connect, paste the
+   Issuer ID, Key ID and `.p8`, and name it exactly **Intercontinental App Store key**.
+5. Codemagic → **Team settings → Code signing identities**: under *iOS certificates*
+   **Generate certificate** (Apple Distribution), then under *iOS provisioning profiles*
+   **Fetch profiles** for the bundle ID (App Store type).
+6. For push: app settings → **Environment variables** → group **firebase**, variable
+   `GOOGLE_SERVICE_INFO_PLIST` = the output of `base64 -w0 GoogleService-Info.plist`
+   (tick *Secret*). Without it the app builds, but without push.
+7. **Start new build** → workflow *iPhone app → TestFlight / App Store*. When it finishes,
+   the build is in App Store Connect → TestFlight. Test it on an iPhone, then submit it
+   from the app's page (step 4 above).
+
+The build number goes up by itself on every Codemagic build. Raise `MARKETING_VERSION`
+(1.0 → 1.1) in Xcode or `project.pbxproj` for a new public version.
 
 ### Getting through Apple's review
 

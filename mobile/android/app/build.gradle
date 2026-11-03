@@ -1,5 +1,12 @@
 apply plugin: 'com.android.application'
 
+// Release signing: the upload key's details come from android/keystore.properties (never in git;
+// see mobile/PUBLISHING.md), or from KEYSTORE_* variables on a cloud build service.
+def signing = new Properties()
+def signingFile = rootProject.file('keystore.properties')
+if (signingFile.exists()) { signingFile.withInputStream { signing.load(it) } }
+def signingValue = { key, env -> signing.getProperty(key) ?: System.getenv(env) }
+
 android {
     namespace = "ng.com.intercontinentalschools.portal"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -16,8 +23,19 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        release {
+            if (signingValue('storeFile', 'KEYSTORE_PATH')) {
+                storeFile file(signingValue('storeFile', 'KEYSTORE_PATH'))
+                storePassword signingValue('storePassword', 'KEYSTORE_PASSWORD')
+                keyAlias signingValue('keyAlias', 'KEYSTORE_KEY_ALIAS')
+                keyPassword signingValue('keyPassword', 'KEYSTORE_KEY_PASSWORD')
+            }
+        }
+    }
     buildTypes {
         release {
+            if (signingValue('storeFile', 'KEYSTORE_PATH')) { signingConfig signingConfigs.release }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

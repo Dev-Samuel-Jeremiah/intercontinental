@@ -1,0 +1,49 @@
+# Cloud builds for the Intercontinental School app on Codemagic (https://codemagic.io).
+# iPhone apps can only be built on a Mac; Codemagic lends one, so no Mac is needed here.
+# Set-up steps are in mobile/PUBLISHING.md ("iPhone without a Mac").
+workflows:
+  ios-release:
+    name: iPhone app → TestFlight / App Store
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    integrations:
+      # The App Store Connect API key added under Codemagic → Team settings → Integrations,
+      # saved there with exactly this name.
+      app_store_connect: Intercontinental App Store key
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: ng.com.intercontinentalschools.portal
+      groups:
+        - firebase          # GOOGLE_SERVICE_INFO_PLIST: the Firebase iPhone file, base64-encoded (for push)
+      node: 22
+      xcode: latest
+    scripts:
+      - name: Install the app's packages
+        script: cd mobile && npm ci
+      - name: Firebase file for push notifications
+        script: |
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > mobile/ios/App/App/GoogleService-Info.plist
+          else
+            echo "No GOOGLE_SERVICE_INFO_PLIST: the app is built without push notifications."
+          fi
+      - name: Copy the plugins into the iPhone project
+        script: cd mobile && npx cap sync ios
+      - name: App Store push environment
+        script: /usr/libexec/PlistBuddy -c "Set :aps-environment production" mobile/ios/App/App/App.entitlements
+      - name: Signing
+        script: xcode-project use-profiles
+      - name: Build the iPhone app
+        script: |
+          xcode-project build-ipa \
+            --project "mobile/ios/App/App.xcodeproj" \
+            --scheme "App" \
+            --archive-xcargs "CURRENT_PROJECT_VERSION=$BUILD_NUMBER"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
