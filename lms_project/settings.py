@@ -393,7 +393,9 @@ R2_SECRET_ACCESS_KEY = config('R2_SECRET_ACCESS_KEY', default='')
 R2_PUBLIC_BUCKET = config('R2_PUBLIC_BUCKET', default='')
 R2_PRIVATE_BUCKET = config('R2_PRIVATE_BUCKET', default='')
 R2_PUBLIC_DOMAIN = config('R2_PUBLIC_DOMAIN', default='')
-if R2_ACCOUNT_ID and R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY and R2_PUBLIC_BUCKET and not TESTING:
+import importlib.util as _importlib_util
+if R2_ACCOUNT_ID and R2_ACCESS_KEY_ID and R2_SECRET_ACCESS_KEY and R2_PUBLIC_BUCKET and not TESTING \
+        and _importlib_util.find_spec('storages'):       # needs django-storages (pip install -r requirements.txt)
     STORAGES = {'default': {'BACKEND': 'lms_project.cloud_storage.R2PublicStorage'},
                 'staticfiles': {'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage'}}
 MAX_UPLOAD_SIZE = 5242880

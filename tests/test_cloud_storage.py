@@ -82,3 +82,15 @@ class CloudStorageTests(TenantTestCase):
         with mock.patch('storages.backends.s3.S3Storage.exists', return_value=False):
             call_command('media_to_r2', '--dry-run', stdout=out)
         self.assertIn('would copy', out.getvalue())
+
+
+class WithoutThePackageTests(TenantTestCase):
+    """A server that has not installed django-storages yet must still start; R2 just stays off."""
+
+    @override_settings(**R2)
+    def test_r2_stays_off_without_django_storages(self):
+        with mock.patch.object(cloud_storage, 'S3Storage', None):
+            self.assertFalse(cloud_storage.public_on())
+            self.assertFalse(cloud_storage.private_on())
+            self.assertIsInstance(PrivateStorage(), PrivateStorage)
+            self.assertIsInstance(signed.SignedMediaStorage(), signed.SignedMediaStorage)

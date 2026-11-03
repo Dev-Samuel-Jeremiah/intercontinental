@@ -17,12 +17,18 @@ set. Without R2_PRIVATE_BUCKET, private files stay on the server. Existing files
 across with `python manage.py media_to_r2`.
 """
 from django.conf import settings
-from storages.backends.s3 import S3Storage
+
+try:                                   # only needed once R2 is switched on
+    from storages.backends.s3 import S3Storage
+except ImportError:                    # without django-storages R2 simply stays off
+    S3Storage = None
 
 LINK_SECONDS = 15 * 60          # how long a private file's link works once handed over
 
 
 def _keys():
+    if S3Storage is None:
+        return False
     return all(getattr(settings, k, '') for k in ('R2_ACCOUNT_ID', 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY'))
 
 
@@ -42,7 +48,7 @@ def _options(bucket, location, **extra):
                 default_acl=None, file_overwrite=False, **extra)
 
 
-class R2PublicStorage(S3Storage):
+class R2PublicStorage(S3Storage or object):
     """Public pictures. With R2_PUBLIC_DOMAIN they load straight from Cloudflare's network."""
 
     def __init__(self, **kw):
@@ -53,7 +59,7 @@ class R2PublicStorage(S3Storage):
                                     object_parameters={'CacheControl': 'public, max-age=31536000'}, **kw))
 
 
-class _PrivateBase(S3Storage):
+class _PrivateBase(S3Storage or object):
     def __init__(self, location, **kw):
         super().__init__(**_options(settings.R2_PRIVATE_BUCKET, location, querystring_auth=True,
                                     querystring_expire=LINK_SECONDS, **kw))
