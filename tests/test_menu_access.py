@@ -22,7 +22,7 @@ class MenuAccessTests(TenantTestCase):
         self.teacher = make_teacher(self.school)
         set_current_tenant(self.school)
         self.clerk = User.objects.create_user(username='clerk', password='x', tenant=self.school, is_staff_user=True)
-        Staff.objects.create(user=self.clerk, tenant=self.school, full_name='Clerk One', role='ACCOUNT')
+        Staff.objects.create(user=self.clerk, tenant=self.school, full_name='CLERK ONE', role='ACCOUNT')
 
     def get(self, user, path, **kw):
         self.client.force_login(user)
@@ -106,8 +106,8 @@ class PersonalMenuTests(TenantTestCase):
         super().setUp()
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
-        self.ada_user = make_teacher(self.school, username='ada', full_name='Ada Obi')
-        self.ben_user = make_teacher(self.school, username='ben', full_name='Ben Eze')
+        self.ada_user = make_teacher(self.school, username='ada', full_name='ADA OBI')
+        self.ben_user = make_teacher(self.school, username='ben', full_name='BEN EZE')
         set_current_tenant(self.school)
         self.ada = Staff.objects.get(user=self.ada_user)
 
@@ -131,7 +131,7 @@ class PersonalMenuTests(TenantTestCase):
     def test_one_teacher_gets_admissions(self):
         page = self.post({'staff': self.ada.pk, 'action': 'save', 'show': self.teacher_links(),
                           'switch': ['can_manage_students']})
-        self.assertContains(page, 'Saved. Ada Obi now sees')
+        self.assertContains(page, 'Saved. ADA OBI now sees')
         self.assertContains(page, 'Has their own settings')
         board = reverse('admissions:board')
         self.assertContains(self.page(self.ada_user, '/dashboard/teacher/'), f'href="{board}"')
@@ -173,7 +173,7 @@ class OnePermissionsPageTests(TenantTestCase):
         super().setUp()
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
-        self.t_user = make_teacher(self.school, username='ada', full_name='Ada Obi')
+        self.t_user = make_teacher(self.school, username='ada', full_name='ADA OBI')
         set_current_tenant(self.school)
         self.ada = Staff.objects.get(user=self.t_user)
 
@@ -183,9 +183,9 @@ class OnePermissionsPageTests(TenantTestCase):
 
     def test_the_old_page_forwards_and_lists_everyone(self):
         page = self.go('get', '/staff/permissions/')
-        self.assertContains(page, 'Ada Obi')
+        self.assertContains(page, 'ADA OBI')
         self.assertContains(page, 'All staff')
-        self.assertNotContains(self.go('get', '/security/menu/?view=staff&q=zzz'), 'Ada Obi')
+        self.assertNotContains(self.go('get', '/security/menu/?view=staff&q=zzz'), 'ADA OBI')
 
     def test_change_role_and_restrict(self):
         self.go('post', '/security/menu/', {'staff': self.ada.pk, 'action': 'account', 'role': 'LIB', 'restricted': '1'})
@@ -200,7 +200,7 @@ class OnePermissionsPageTests(TenantTestCase):
         self.assertContains(page, 'An administrator sees and can open everything')
 
     def test_an_admin_role_cannot_make_admins_or_change_themselves(self):
-        office = make_teacher(self.school, username='office', full_name='Office')
+        office = make_teacher(self.school, username='office', full_name='OFFICE')
         o = Staff.objects.get(user=office)
         o.role = 'ADMIN'
         o.save()

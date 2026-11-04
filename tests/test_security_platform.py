@@ -36,8 +36,8 @@ class Base(TenantTestCase):
         super().setUp()
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
-        self.teacher = make_teacher(self.school, username='tolu', full_name='Tolu Ade')
-        self.bursar = make_teacher(self.school, username='bursar', full_name='Bisi Bursar')
+        self.teacher = make_teacher(self.school, username='tolu', full_name='TOLU ADE')
+        self.bursar = make_teacher(self.school, username='bursar', full_name='BISI BURSAR')
         set_current_tenant(self.school)
         Staff.objects.filter(user=self.bursar).update(role='ACCOUNT')
 
@@ -80,7 +80,7 @@ class AuditTests(Base):
         self.term = Term.objects.create(tenant=self.school, session=session, name='1st Term', is_active=True)
         self.jss1 = make_class(self.school, 'JSS 1')
         self.maths = Subject.objects.create(tenant=self.school, name='Mathematics')
-        self.ada = make_student(self.school, 'A1', 'Ada Obi', school_class=self.jss1)
+        self.ada = make_student(self.school, 'A1', 'ADA OBI', school_class=self.jss1)
         set_current_tenant(self.school)
 
     def test_score_changes_are_audited(self):
@@ -89,7 +89,7 @@ class AuditTests(Base):
         tr.ca1_score, tr.exam_score = 9, 55
         tr.save()
         e = AuditEvent.objects.get(action='SCORES')
-        self.assertIn('Ada Obi · Mathematics · 1st Term', e.summary)
+        self.assertIn('ADA OBI · Mathematics · 1st Term', e.summary)
         self.assertIn('6 → 9', e.summary)
         self.assertEqual(e.category, 'RESULTS')
         tr.save()                                                  # nothing changed — nothing recorded

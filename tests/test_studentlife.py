@@ -36,7 +36,7 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.admin.email = 'head@example.com'
         self.admin.save()
-        self.t_user = make_teacher(self.school, username='alphat', full_name='Mrs Ade')
+        self.t_user = make_teacher(self.school, username='alphat', full_name='MRS ADE')
         self.t_user.email = 'ade@example.com'
         self.t_user.save()
         self.jss1 = make_class(self.school, 'JSS 1A')
@@ -48,11 +48,11 @@ class Base(TenantTestCase):
         self.jss1.form_teachers.set([self.teacher])
         self.jss2.level = 'JSS 2'
         self.jss2.save()
-        self.ada = make_student(self.school, 'A/001', full_name='Ada Obi', school_class=self.jss1,
+        self.ada = make_student(self.school, 'A/001', full_name='ADA OBI', school_class=self.jss1,
                                 parent_email='mum@example.com')
-        self.chi = make_student(self.school, 'A/003', full_name='Chi Eze', school_class=self.jss1,
+        self.chi = make_student(self.school, 'A/003', full_name='CHI EZE', school_class=self.jss1,
                                 parent_email='eze@example.com')
-        self.ben = make_student(self.school, 'A/002', full_name='Ben Obi', school_class=self.jss2,
+        self.ben = make_student(self.school, 'A/002', full_name='BEN OBI', school_class=self.jss2,
                                 parent_email='other@example.com')
         set_current_tenant(self.school)
         self.maths = Subject.objects.create(tenant=self.school, name='Mathematics')
@@ -206,7 +206,7 @@ class WellbeingTests(Base):
         self.assertTrue(c.flagged)
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['ade@example.com', 'head@example.com'])
         self.client.force_login(self.t_user)
-        self.assertContains(self._get('/life/wellbeing/'), 'Ada Obi')
+        self.assertContains(self._get('/life/wellbeing/'), 'ADA OBI')
         self._post('/life/wellbeing/', {'id': c.pk})
         self.again()
         c.refresh_from_db()
@@ -232,7 +232,7 @@ class TutoringTests(Base):
         self._post('/life/tutoring/manage/', {'id': offer.pk, 'action': 'approve'})
         self.again()
         self.client.force_login(self.ada.user)
-        self.assertContains(self._get('/life/tutoring/'), 'Chi Eze')
+        self.assertContains(self._get('/life/tutoring/'), 'CHI EZE')
         self._post('/life/tutoring/', {'action': 'request', 'id': offer.pk, 'topic': 'Adding fractions',
                                        'proposed': 'Break, Tuesday'})
         self.again()

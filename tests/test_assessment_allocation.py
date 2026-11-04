@@ -36,7 +36,7 @@ class Base(TenantTestCase):
         self.english = Subject.objects.create(tenant=self.school, name='English')
         ClassSubject.objects.create(tenant=self.school, school_class=self.jss1, subject=self.maths)
         ClassSubject.objects.create(tenant=self.school, school_class=self.jss1, subject=self.english)
-        self.ada = make_student(self.school, 'STU001', full_name='Ada Bello', school_class=self.jss1)
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO', school_class=self.jss1)
 
     def _get(self, path, **kw):
         return self.client.get(path, HTTP_HOST=self.host(self.school), **kw)
@@ -146,7 +146,7 @@ class AllocationTests(Base):
         self.assertEqual(states, {'English': 'gap', 'Mathematics': 'ok'})
 
     def test_set_teacher_replaces_and_adds_the_subject_to_the_class(self):
-        other = Staff.objects.get(user=make_teacher(self.school, username='alpha2', full_name='Second'))
+        other = Staff.objects.get(user=make_teacher(self.school, username='alpha2', full_name='SECOND'))
         set_current_tenant(self.school)
         jss2 = make_class(self.school, 'JSS 2A')
         set_current_tenant(self.school)
@@ -161,13 +161,13 @@ class AllocationTests(Base):
 
     def test_loads_flag_idle_and_heavy_teachers(self):
         rows = {r['staff'].full_name: r for r in allocation.loads(self.school)['rows']}
-        self.assertEqual(rows['Teacher One']['state'], 'idle')
+        self.assertEqual(rows['TEACHER ONE']['state'], 'idle')
         for i in range(allocation.HEAVY_ALLOCATIONS + 1):
             cls = make_class(self.school, f'C{i}')
             set_current_tenant(self.school)
             StaffSubjectClass.objects.create(tenant=self.school, staff=self.teacher, subject=self.maths, school_class=cls)
         rows = {r['staff'].full_name: r for r in allocation.loads(self.school)['rows']}
-        self.assertEqual(rows['Teacher One']['state'], 'heavy')
+        self.assertEqual(rows['TEACHER ONE']['state'], 'heavy')
 
     def test_page_and_permissions(self):
         self.client.force_login(self.teacher_user)
@@ -178,4 +178,4 @@ class AllocationTests(Base):
         self._post('/curriculum/allocation/', {f'cell_{self.maths.id}_{self.jss1.id}': self.teacher.id,
                                                f'cell_{self.english.id}_{self.jss1.id}': ''})
         self.assertEqual(list(StaffSubjectClass.objects.values_list('subject__name', flat=True)), ['Mathematics'])
-        self.assertContains(self._get('/curriculum/allocation/'), 'Teacher One')
+        self.assertContains(self._get('/curriculum/allocation/'), 'TEACHER ONE')

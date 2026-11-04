@@ -193,9 +193,9 @@ class ExcelTests(Base):
         ws.cell(row=7, column=7, value='Y')            # last kid doesn't take Maths
         self._upload(wb)
         rows = {tr.student.full_name: tr for tr in TermResult.objects.select_related('student')}
-        self.assertEqual(rows['Kid 0'].total_score, 63.5)
-        self.assertTrue(rows['Kid 3'].is_not_offering)
-        self.assertEqual(rows['Kid 3'].total_score, 0)
+        self.assertEqual(rows['KID 0'].total_score, 63.5)
+        self.assertTrue(rows['KID 3'].is_not_offering)
+        self.assertEqual(rows['KID 3'].total_score, 0)
 
     def test_bad_rows_save_nothing(self):
         wb = self._sheet()
@@ -234,7 +234,7 @@ class BroadsheetTests(Base):
     def test_grid_and_analysis(self):
         data = analysis.broadsheet(self.jss1, self.term, self.session)
         self.assertEqual([s.name for s in data['subjects']], ['English', 'Mathematics'])
-        self.assertEqual([r['student'].full_name for r in data['rows']], ['Kid 2', 'Kid 0', 'Kid 1', 'Kid 3'])
+        self.assertEqual([r['student'].full_name for r in data['rows']], ['KID 2', 'KID 0', 'KID 1', 'KID 3'])
         self.assertIsNone(data['rows'][-1]['position'])
         maths = next(a for a in data['analysis'] if a['subject'] == self.maths)
         self.assertEqual((maths['mean'], maths['highest'], maths['lowest'], maths['pass_rate']), (66.7, 90, 30, 67))
@@ -243,12 +243,12 @@ class BroadsheetTests(Base):
     def test_pages_and_export(self):
         self.client.force_login(self.admin)
         r = self._get(f'/results/broadsheet/?class={self.jss1.id}&term={self.term.id}')
-        self.assertContains(r, 'Kid 2')
+        self.assertContains(r, 'KID 2')
         self.assertContains(r, 'Subject performance')
         r = self._get(f'/results/broadsheet/?class={self.jss1.id}&term={self.term.id}&format=xlsx')
         from openpyxl import load_workbook
         ws = load_workbook(io.BytesIO(r.content)).active
-        self.assertEqual(ws['C3'].value, 'Kid 2')
+        self.assertEqual(ws['C3'].value, 'KID 2')
         self.assertEqual(ws['A3'].value, '1st')
 
     def test_only_form_teachers_see_their_class(self):
@@ -274,7 +274,7 @@ class ReportAccessTests(Base):
         self.client.force_login(parent)
         ok = self._get(f'/results/results/{mine.id}/{self.session.id}/{self.term.id}/')
         self.assertEqual(ok.status_code, 200)
-        self.assertContains(ok, 'Kid 0')
+        self.assertContains(ok, 'KID 0')
         blocked = self._get(f'/results/results/{theirs.id}/{self.session.id}/{self.term.id}/')
         self.assertEqual(blocked.status_code, 403)
 

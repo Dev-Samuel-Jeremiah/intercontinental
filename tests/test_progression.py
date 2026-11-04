@@ -68,7 +68,7 @@ class StreamTests(Base):
         self.science.compulsory.set([self.subjects[n] for n in ['English', 'Mathematics', 'Civic',
                                                                  'Biology', 'Physics']])
         self.science.electives.set([self.subjects[n] for n in ['Chemistry', 'Agric', 'Economics']])
-        self.ada = make_student(self.school, 'STU001', full_name='Ada Bello', school_class=self.ss1)
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO', school_class=self.ss1)
 
     def ids(self, *names):
         return [self.subjects[n].id for n in names]
@@ -131,7 +131,7 @@ class StreamTests(Base):
     def test_streams_page(self):
         self.client.force_login(self.admin)
         self.assertEqual(self._get('/curriculum/streams/').status_code, 200)
-        self.assertContains(self._get(f'/curriculum/streams/?class={self.ss1.id}'), 'Ada Bello')
+        self.assertContains(self._get(f'/curriculum/streams/?class={self.ss1.id}'), 'ADA BELLO')
         self._post('/curriculum/streams/', {'action': 'assign', 'class_id': self.ss1.id,
                                             f'stream_{self.ada.id}': self.science.id,
                                             f'electives_{self.ada.id}': self.ids('Chemistry')})
@@ -192,17 +192,17 @@ class PromotionTests(Base):
         none = make_student(self.school, 'S5', full_name='NoResults', school_class=self.jss1)
         set_current_tenant(self.school)
         out = {d.student.full_name: d for d in prog.prepare(self.jss1, self.session, self.admin)}
-        self.assertEqual(out['Good'].outcome, 'PROMOTE')
-        self.assertEqual(out['Good'].to_class, self.jss2)
-        self.assertEqual(out['Near'].outcome, 'CONDITIONAL')
-        self.assertEqual(out['OneFail'].outcome, 'CONDITIONAL')
-        self.assertIn('Mathematics', out['OneFail'].reasons)
-        self.assertEqual(out['Weak'].outcome, 'REPEAT')
-        self.assertEqual(out['NoResults'].outcome, 'REPEAT')
-        self.assertEqual(out['Good'].average, Decimal('65.00'))
+        self.assertEqual(out['GOOD'].outcome, 'PROMOTE')
+        self.assertEqual(out['GOOD'].to_class, self.jss2)
+        self.assertEqual(out['NEAR'].outcome, 'CONDITIONAL')
+        self.assertEqual(out['ONEFAIL'].outcome, 'CONDITIONAL')
+        self.assertIn('Mathematics', out['ONEFAIL'].reasons)
+        self.assertEqual(out['WEAK'].outcome, 'REPEAT')
+        self.assertEqual(out['NORESULTS'].outcome, 'REPEAT')
+        self.assertEqual(out['GOOD'].average, Decimal('65.00'))
 
     def test_last_term_basis(self):
-        s = make_student(self.school, 'S1', full_name='Improver', school_class=self.jss1)
+        s = make_student(self.school, 'S1', full_name='IMPROVER', school_class=self.jss1)
         set_current_tenant(self.school)
         self._scores(s, self.jss1, {'English': 30, 'Mathematics': 30, 'Civic': 30}, self.terms[:2])
         self._scores(s, self.jss1, {'English': 70, 'Mathematics': 70, 'Civic': 70}, self.terms[2:])
@@ -267,7 +267,7 @@ class PromotionTests(Base):
         self.client.force_login(self.admin)
         self.assertEqual(self._get('/curriculum/promotion/').status_code, 200)
         url = f'/curriculum/promotion/{self.jss1.id}/?session={self.session.id}'
-        self.assertContains(self._get(url), 'Weak')
+        self.assertContains(self._get(url), 'WEAK')
         d = PromotionDecision.objects.get(student=weak)
         # Applying saves the changed decision first.
         self._post(url, {'session': self.session.id, 'action': 'apply', f'outcome_{d.id}': 'PROMOTE',
@@ -289,7 +289,7 @@ class GraduationTests(Base):
     def setUp(self):
         super().setUp()
         self.ss3 = self._klass('SS 3A', ['English'])
-        self.ada = make_student(self.school, 'STU001', full_name='Ada Bello', school_class=self.ss3)
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO', school_class=self.ss3)
         set_current_tenant(self.school)
         self._scores(self.ada, self.ss3, {'English': 75})
 
@@ -312,7 +312,7 @@ class GraduationTests(Base):
         self.assertIsNone(prog.verify_certificate(cert['reference'], make_school('beta')))
         set_current_tenant(self.school)
         self.client.force_login(self.admin)
-        self.assertContains(self._get('/curriculum/graduation/certificates/'), 'Ada Bello')
+        self.assertContains(self._get('/curriculum/graduation/certificates/'), 'ADA BELLO')
         self.client.logout()
         r = self._get(f'/curriculum/graduation/verify/{cert["reference"]}/')
         self.assertContains(r, 'verified')

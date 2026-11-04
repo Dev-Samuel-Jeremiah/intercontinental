@@ -21,7 +21,7 @@ class Base(TenantTestCase):
         super().setUp()
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
-        self.teacher = make_teacher(self.school, username='tolu', full_name='Tolu Ade')
+        self.teacher = make_teacher(self.school, username='tolu', full_name='TOLU ADE')
         set_current_tenant(self.school)
         self.cls = make_class(self.school, 'Grade 1')
         self.maths = Subject.objects.create(tenant=self.school, name='Mathematics')
@@ -31,8 +31,8 @@ class Base(TenantTestCase):
                                                       is_active=True)
         self.term = Term.objects.create(tenant=self.school, session=self.session, name='1st Term', is_active=True,
                                         start_date=today - timedelta(days=30), end_date=today + timedelta(days=40))
-        self.me = make_student(self.school, 'A1', 'Ahmed Yakubu', school_class=self.cls)
-        self.other = make_student(self.school, 'A2', 'Aisha Abubakar', school_class=self.cls)
+        self.me = make_student(self.school, 'A1', 'AHMED YAKUBU', school_class=self.cls)
+        self.other = make_student(self.school, 'A2', 'AISHA ABUBAKAR', school_class=self.cls)
         for st, score in ((self.me, 50), (self.other, 80)):
             TermResult.objects.create(tenant=self.school, student=st, class_assigned=self.cls, subject=self.maths,
                                       session=self.session, term=self.term, ca1_score=10, exam_score=score - 10,
@@ -64,7 +64,7 @@ class ResultSheetTests(Base):
         self.assertEqual(page.status_code, 302)
         self.assertEqual(page['Location'], f'/results/results/{self.session.id}/{self.term.id}/')
         page = self.client.get(page['Location'], HTTP_HOST=self.host(self.school))
-        self.assertNotContains(page, 'Aisha Abubakar')
+        self.assertNotContains(page, 'AISHA ABUBAKAR')
 
     def test_my_term_results_opens_my_own_report(self):
         page = self.get(self.me.user, '/results/mine/')
@@ -91,7 +91,7 @@ class ResultSheetTests(Base):
 
     def test_staff_still_see_any_student(self):
         page = self.get(self.teacher, self.sheet(self.other))
-        self.assertContains(page, 'Aisha Abubakar')
+        self.assertContains(page, 'AISHA ABUBAKAR')
 
 
 class DashboardAndToolTests(Base):
@@ -114,7 +114,7 @@ class DashboardAndToolTests(Base):
         self.assertEqual(page.status_code, 302)
         self.other.user.refresh_from_db()
         self.assertEqual(self.other.user.password, before)
-        self.assertNotContains(self.get(self.me.user, '/students/generate_password/'), 'Aisha Abubakar',
+        self.assertNotContains(self.get(self.me.user, '/students/generate_password/'), 'AISHA ABUBAKAR',
                                status_code=302)
 
     def test_subject_tools_cannot_delete_results(self):

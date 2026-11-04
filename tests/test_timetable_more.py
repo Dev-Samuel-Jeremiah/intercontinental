@@ -184,9 +184,9 @@ class MeetingTests(Base):
 
     def setUp(self):
         super().setUp()
-        self.ada = make_student(self.school, 'A/001', full_name='Ada Obi', school_class=self.c1,
+        self.ada = make_student(self.school, 'A/001', full_name='ADA OBI', school_class=self.c1,
                                 parent_email='mum@example.com')
-        self.ben = make_student(self.school, 'A/002', full_name='Ben Obi', school_class=self.c1,
+        self.ben = make_student(self.school, 'A/002', full_name='BEN OBI', school_class=self.c1,
                                 parent_email='mum@example.com')
         self.ev = MeetingEvening.objects.create(tenant=self.school, title='Consultation',
                                                 date=timezone.localdate() + timedelta(days=5),
@@ -197,7 +197,7 @@ class MeetingTests(Base):
     def test_slots_and_teachers_from_the_timetable(self):
         self.assertEqual(len(scheduling.slot_times(self.ev)), 6)
         names = [s.full_name for s, _ in scheduling.teachers_for(self.ev, self.ada)]
-        self.assertEqual(names, ['English T', 'Maths T'])
+        self.assertEqual(names, ['ENGLISH T', 'MATHS T'])
 
     def test_booking_rules(self):
         scheduling.book_meeting(self.ev, self.maths_t, self.ada, time(12, 0))
@@ -222,8 +222,8 @@ class MeetingTests(Base):
     def test_parent_books_and_cancels_with_emails(self):
         self.client.force_login(self.parent)
         page = self._get('/timetable/meetings/book/')
-        self.assertContains(page, 'Maths T')
-        self.assertContains(page, 'Ben Obi')
+        self.assertContains(page, 'MATHS T')
+        self.assertContains(page, 'BEN OBI')
         self._post('/timetable/meetings/book/', {'evening': self.ev.pk, 'child': self.ada.pk,
                                                  'teacher': self.maths_t.pk, 'time': '12:20', 'note': 'Fractions'})
         b = MeetingBooking.objects.get()
@@ -249,9 +249,9 @@ class MeetingTests(Base):
         ev = MeetingEvening.objects.get(title='Second term')
         self.assertEqual(len(scheduling.slot_times(ev)), 4)
         scheduling.book_meeting(ev, self.eng_t, self.ada, time(10, 15))
-        self.assertContains(self._get(f'/timetable/admin/meetings/{ev.pk}/'), 'Ada Obi')
+        self.assertContains(self._get(f'/timetable/admin/meetings/{ev.pk}/'), 'ADA OBI')
         self.client.force_login(self.eng_user)
-        self.assertContains(self._get('/timetable/meetings/mine/'), 'Ada Obi')
+        self.assertContains(self._get('/timetable/meetings/mine/'), 'ADA OBI')
 
 
 class CalendarTests(Base):
@@ -287,7 +287,7 @@ class CalendarTests(Base):
         parent = User.objects.create_user(username='mum', password='x', tenant=self.school, is_parent=True,
                                           email='mum@example.com')
         body = ical.build(parent, self.school)
-        self.assertIn('Meeting: Maths T', body)
+        self.assertIn('Meeting: MATHS T', body)
         self.assertNotIn('RRULE', body)
 
     def test_sync_page(self):
@@ -309,10 +309,10 @@ class DisplayAndPrintTests(Base):
     def test_teacher_prints_own_timetable_and_admin_prints_all(self):
         self.client.force_login(self.maths_user)
         r = self._get('/timetable/my-timetable/print/')
-        self.assertContains(r, 'Maths T — teaching timetable')
-        self.assertNotContains(r, 'English T — teaching timetable')
+        self.assertContains(r, 'MATHS T — teaching timetable')
+        self.assertNotContains(r, 'ENGLISH T — teaching timetable')
         self.assertEqual(self._get(f'/timetable/admin/generated/{self.tt.pk}/print/teachers/').status_code, 302)
         self.client.force_login(self.admin)
         r = self._get(f'/timetable/admin/generated/{self.tt.pk}/print/teachers/')
-        self.assertContains(r, 'English T — teaching timetable')
-        self.assertContains(r, 'Maths T — teaching timetable')
+        self.assertContains(r, 'ENGLISH T — teaching timetable')
+        self.assertContains(r, 'MATHS T — teaching timetable')

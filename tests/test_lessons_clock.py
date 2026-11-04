@@ -52,9 +52,9 @@ class Base(TenantTestCase):
                                                        day=code, time_slot=p1, subject=self.maths, teacher=self.teacher)
         self.english_slot = TimetableSlot.objects.create(tenant=self.school, timetable=self.tt, school_class=self.jss1,
                                                          day=code, time_slot=p2, subject=self.english, teacher=self.teacher)
-        self.ada = make_student(self.school, 'STU001', full_name='Ada Bello', school_class=self.jss1)
-        self.tobi = make_student(self.school, 'STU002', full_name='Tobi Okafor', school_class=self.jss1)
-        self.away = make_student(self.school, 'STU003', full_name='Away Child', school_class=self.jss1)
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO', school_class=self.jss1)
+        self.tobi = make_student(self.school, 'STU002', full_name='TOBI OKAFOR', school_class=self.jss1)
+        self.away = make_student(self.school, 'STU003', full_name='AWAY CHILD', school_class=self.jss1)
         for s, status in ((self.ada, 'P'), (self.tobi, 'P'), (self.away, 'A')):
             Attendance.objects.create(tenant=self.school, student=s, school_class=self.jss1, date=self.day,
                                       status=status)
@@ -71,7 +71,7 @@ class LessonTests(Base):
         rows, register = lessons.roster(self.maths_slot, self.day)
         self.assertIsNone(register)
         status = {r['student'].full_name: r['status'] for r in rows}
-        self.assertEqual(status, {'Ada Bello': 'P', 'Tobi Okafor': 'P', 'Away Child': 'A'})
+        self.assertEqual(status, {'ADA BELLO': 'P', 'TOBI OKAFOR': 'P', 'AWAY CHILD': 'A'})
 
     def test_saving_a_register(self):
         reg = lessons.save_register(self.maths_slot, self.day, {
@@ -92,7 +92,7 @@ class LessonTests(Base):
                                                           self.away.id: ('A', 0)}, self.teacher)
         missed = lessons.missed_lessons(self.school, self.day)
         self.assertEqual([(s.full_name, [x.subject.name for x in slots]) for s, slots in missed],
-                         [('Tobi Okafor', ['Mathematics'])])      # not the child absent from school
+                         [('TOBI OKAFOR', ['Mathematics'])])      # not the child absent from school
 
     def test_a_child_who_left_early_is_not_listed(self):
         Attendance.objects.filter(student=self.tobi).update(remarks='Left 10:15 with Mum')
@@ -194,7 +194,7 @@ class PageTests(Base):
         self.assertEqual(reg.marks.get(student=self.tobi).minutes_late, 10)
 
     def test_a_teacher_cannot_take_someone_elses_register(self):
-        other_user = make_teacher(self.school, username='alphateacher2', full_name='Other Teacher')
+        other_user = make_teacher(self.school, username='alphateacher2', full_name='OTHER TEACHER')
         set_current_tenant(self.school)
         self.client.force_login(other_user)
         self._post(f'/timetable/lessons/{self.maths_slot.id}/register/',

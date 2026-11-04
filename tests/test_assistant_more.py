@@ -33,16 +33,16 @@ class Base(TenantTestCase):
         super().setUp()
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
-        self.teacher = make_teacher(self.school, username='alphat', full_name='Mr Bello')
+        self.teacher = make_teacher(self.school, username='alphat', full_name='MR BELLO')
         self.teacher.email = 'bello@example.com'
         self.teacher.save()
         self.jss2a, self.jss2b, self.ss1 = (make_class(self.school, n) for n in ('JSS 2A', 'JSS 2B', 'SS 1A'))
         set_current_tenant(self.school)
-        self.ada = make_student(self.school, 'A1', full_name='Ada Obi', school_class=self.jss2a,
+        self.ada = make_student(self.school, 'A1', full_name='ADA OBI', school_class=self.jss2a,
                                 parent_email='obi@example.com')
-        self.ben = make_student(self.school, 'A2', full_name='Ben Eze', school_class=self.jss2b,
+        self.ben = make_student(self.school, 'A2', full_name='BEN EZE', school_class=self.jss2b,
                                 parent_email='eze@example.com')
-        self.chi = make_student(self.school, 'A3', full_name='Chi Musa', school_class=self.ss1,
+        self.chi = make_student(self.school, 'A3', full_name='CHI MUSA', school_class=self.ss1,
                                 parent_email='musa@example.com')
         set_current_tenant(self.school)
         self.course = Course.objects.create(tenant=self.school, name='Biology', teacher=self.teacher,
@@ -94,7 +94,7 @@ class SafetyTests(Base):
         self.assertTrue(t.held)
         self.assertIn('hurting', t.held_reason)
         self.assertEqual(mail.outbox[0].to, ['bello@example.com'])
-        other = make_student(self.school, 'A9', full_name='Classmate', school_class=self.jss2a)
+        other = make_student(self.school, 'A9', full_name='CLASSMATE', school_class=self.jss2a)
         self.client.force_login(other.user)
         self.assertNotContains(self._get(f'/classroom/course/{self.course.pk}/discussion/'), 'Quietpost')
         self.assertEqual(self._get(f'/classroom/discussion/{t.pk}/').status_code, 302)
@@ -165,7 +165,7 @@ class RiskTests(Base):
         self.fake({'steps': ['Talk to Ada privately this week.', 'Call the family.', 'Arrange extra maths help.']})
         self.client.force_login(self.teacher)
         page = self._get('/assistant/at-risk/')
-        self.assertContains(page, 'Ada Obi')
+        self.assertContains(page, 'ADA OBI')
         self.assertNotContains(page, '₦40,000')                          # no fee access
         r = self._post('/assistant/at-risk/', {'student': self.ada.pk})
         self.assertContains(r, 'Call the family.')
@@ -185,7 +185,7 @@ class AskTests(Base):
         report, tool, params = ask.answer(self.school, self.admin, 'How many JSS2 students owe more than ₦50,000?',
                                           may_see_fees=True)
         self.assertEqual(tool, 'students_owing')
-        self.assertEqual([r[0] for r in report.rows], ['Ada Obi'])
+        self.assertEqual([r[0] for r in report.rows], ['ADA OBI'])
         self.assertIn('1 student owe', report.summary)
         self.assertIn('JSS 2A', fake.prompt())
         self.assertEqual(AdminQuery.objects.get().rows, 1)

@@ -36,13 +36,13 @@ class DetailsBase(TenantTestCase):
         self.admin = make_admin(self.school)
         self.jss1 = make_class(self.school, 'JSS 1')
         set_current_tenant(self.school)
-        self.ada = make_student(self.school, 'STU001', full_name='Ada Bello',
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO',
                                 school_class=self.jss1, parent_email='mum@example.com')
         self.ada.parent_phone = '08031234567'
         self.ada.save()
 
     def _guardian(self, **kwargs):
-        defaults = dict(tenant=self.school, student=self.ada, full_name='Musa Bello',
+        defaults = dict(tenant=self.school, student=self.ada, full_name='MUSA BELLO',
                         relationship='FATHER', phone='0805 555 1234', email='dad@example.com')
         defaults.update(kwargs)
         return Guardian.objects.create(**defaults)
@@ -66,7 +66,7 @@ class ContactsTests(DetailsBase):
 
     def test_fee_messages_only_go_to_guardians_who_pay(self):
         self._guardian(gets_fee_messages=False)
-        self._guardian(full_name='Aunty Ngozi', phone='0812 000 0000', email='',
+        self._guardian(full_name='AUNTY NGOZI', phone='0812 000 0000', email='',
                        gets_fee_messages=True)
         phones = [a for _, a in records.contacts(self.ada, 'SMS', fees=True)]
         self.assertEqual(phones, ['08031234567', '0812 000 0000'])
@@ -219,13 +219,13 @@ class PageTests(DetailsBase):
     def test_adding_editing_and_removing_a_guardian(self):
         self.client.force_login(self.admin)
         self._post(f'/students/{self.ada.id}/guardians/', {
-            'action': 'add', 'full_name': 'Musa Bello', 'relationship': 'FATHER',
+            'action': 'add', 'full_name': 'MUSA BELLO', 'relationship': 'FATHER',
             'phone': '08055551234', 'contact_by': 'SMS', 'can_pick_up': '1'})
         g = Guardian.objects.get()
         self.assertEqual((g.relationship, g.contact_by, g.can_pick_up, g.gets_fee_messages),
                          ('FATHER', 'SMS', True, False))
         self._post(f'/students/{self.ada.id}/guardians/', {
-            'action': 'edit', 'guardian_id': g.id, 'full_name': 'Musa Bello',
+            'action': 'edit', 'guardian_id': g.id, 'full_name': 'MUSA BELLO',
             'relationship': 'FATHER', 'phone': '08055551234', 'contact_by': 'BOTH',
             'note': 'Court order — may not collect'})
         g.refresh_from_db()
@@ -236,7 +236,7 @@ class PageTests(DetailsBase):
     def test_a_guardian_needs_a_way_to_be_reached(self):
         self.client.force_login(self.admin)
         response = self._post(f'/students/{self.ada.id}/guardians/',
-                              {'action': 'add', 'full_name': 'Nobody'}, follow=True)
+                              {'action': 'add', 'full_name': 'NOBODY'}, follow=True)
         self.assertContains(response, 'Give a phone number or an email')
         self.assertFalse(Guardian.objects.exists())
 
@@ -320,13 +320,13 @@ class PageTests(DetailsBase):
         self.assertEqual(StudentFieldValue.objects.get().value, 'Ikeja')
 
     def test_a_duplicate_nin_is_refused(self):
-        other = make_student(self.school, 'STU002', full_name='Tobi Okafor')
+        other = make_student(self.school, 'STU002', full_name='TOBI OKAFOR')
         other.nin = '12345678901'
         other.save()
         self.client.force_login(self.admin)
         response = self._post(f'/students/{self.ada.id}/details/', {'nin': '12345678901'},
                               follow=True)
-        self.assertContains(response, 'already recorded for Tobi Okafor')
+        self.assertContains(response, 'already recorded for TOBI OKAFOR')
 
     def test_a_teacher_sees_a_masked_nin_and_no_sensitive_fields(self):
         self.ada.nin = '12345678901'

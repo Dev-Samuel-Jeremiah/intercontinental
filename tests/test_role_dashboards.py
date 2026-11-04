@@ -23,7 +23,7 @@ class Base(TenantTestCase):
         super().setUp()
         self.school = make_school('alpha')
         self.superadmin = make_admin(self.school)
-        self.teacher = make_teacher(self.school, username='tolu', full_name='Tolu Ade')
+        self.teacher = make_teacher(self.school, username='tolu', full_name='TOLU ADE')
         set_current_tenant(self.school)
         self.head = self._staff('head', 'ADMIN', 'Mrs Head')
         self.owner = self._staff('owner', 'PROPRIETOR', 'Chief Owner')
@@ -32,8 +32,8 @@ class Base(TenantTestCase):
         session = AcademicSession.objects.create(tenant=self.school, name='2025/2026', start_date=today - timedelta(days=200))
         Term.objects.create(tenant=self.school, session=session, name='3rd Term',
                             start_date=today - timedelta(days=20), end_date=today + timedelta(days=50))
-        self.ada = make_student(self.school, 'A1', 'Ada Obi', school_class=self.cls, parent_email='mum@example.com')
-        self.ben = make_student(self.school, 'A2', 'Ben Obi', school_class=self.cls, parent_email='mum@example.com')
+        self.ada = make_student(self.school, 'A1', 'ADA OBI', school_class=self.cls, parent_email='mum@example.com')
+        self.ben = make_student(self.school, 'A2', 'BEN OBI', school_class=self.cls, parent_email='mum@example.com')
         self.parent = User.objects.create_user(username=f'parent_{self.ada.id}', password='x', tenant=self.school,
                                                is_parent=True, email='mum@example.com')
 
@@ -91,17 +91,17 @@ class ParentTests(Base):
 
     def test_parent_sees_every_child_and_can_switch(self):
         page = self.get(self.parent, '/parent/dashboard/')
-        self.assertContains(page, 'Ada Obi')
-        self.assertContains(page, 'Ben Obi')
+        self.assertContains(page, 'ADA OBI')
+        self.assertContains(page, 'BEN OBI')
         self.assertContains(page, f'?student={self.ben.id}')
         page = self.get(self.parent, f'/parent/dashboard/?student={self.ben.id}')
         self.assertEqual(page.status_code, 200)
         self.assertEqual(page.context['student'], self.ben)
 
     def test_other_families_are_not_reachable(self):
-        other = make_student(self.school, 'B1', 'Chi Eze', school_class=self.cls, parent_email='eze@example.com')
+        other = make_student(self.school, 'B1', 'CHI EZE', school_class=self.cls, parent_email='eze@example.com')
         page = self.get(self.parent, f'/parent/dashboard/?student={other.id}')
-        self.assertNotContains(page, 'Chi Eze', status_code=page.status_code)
+        self.assertNotContains(page, 'CHI EZE', status_code=page.status_code)
 
 
 class InsightTests(Base):

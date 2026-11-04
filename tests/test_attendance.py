@@ -37,7 +37,7 @@ class Base(TenantTestCase):
         self.term = Term.objects.create(tenant=self.school, name='1st Term', session=self.session,
                                         start_date=self.today - timedelta(days=30),
                                         end_date=self.today + timedelta(days=60), is_active=True)
-        self.ada = make_student(self.school, 'STU001', full_name='Ada Bello', school_class=self.jss1,
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO', school_class=self.jss1,
                                 parent_email='mum@example.com')
         self.ada.parent_phone = '08031234567'
         self.ada.save()
@@ -79,12 +79,12 @@ class LatenessTests(Base):
     def test_the_monthly_lateness_report(self):
         self.mark(self.today - timedelta(days=1), minutes_late=20)
         self.mark(self.today - timedelta(days=2), minutes_late=10)
-        tobi = make_student(self.school, 'STU002', full_name='Tobi', school_class=self.jss1)
+        tobi = make_student(self.school, 'STU002', full_name='TOBI', school_class=self.jss1)
         self.mark(self.today - timedelta(days=1), student=tobi, minutes_late=5)
         self.mark(self.today - timedelta(days=3))                              # on time
         rows = att.lateness_report(self.school, self.today - timedelta(days=10), self.today)
         self.assertEqual([(r['student'].full_name, r['days'], r['minutes']) for r in rows],
-                         [('Ada Bello', 2, 30), ('Tobi', 1, 5)])
+                         [('ADA BELLO', 2, 30), ('TOBI', 1, 5)])
 
 
 class AlertTests(Base):
@@ -95,11 +95,11 @@ class AlertTests(Base):
             told = att.send_absence_alerts(self.school, self.jss1, self.today)
         self.assertEqual(told, 1)
         self.assertEqual(sms.call_args.args[0], '08031234567')
-        self.assertIn('Ada Bello was marked absent today', sms.call_args.args[1])
+        self.assertIn('ADA BELLO was marked absent today', sms.call_args.args[1])
         self.assertIsNotNone(Attendance.objects.get().alerted_at)
 
     def test_every_guardian_who_agreed_is_told(self):
-        Guardian.objects.create(tenant=self.school, student=self.ada, full_name='Dad',
+        Guardian.objects.create(tenant=self.school, student=self.ada, full_name='DAD',
                                 phone='0805 555 1234', contact_by='SMS')
         self.mark(self.today, 'A')
         with mock.patch('communications.services.send_sms', return_value=(True, 'ok')) as sms:

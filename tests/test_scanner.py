@@ -20,7 +20,7 @@ class ScannerTests(TenantTestCase):
         self.admin = make_admin(self.school)
         self.teacher = make_teacher(self.school)
         set_current_tenant(self.school)
-        self.ada = make_student(self.school, 'A1', 'Ada Obi', school_class=make_class(self.school, 'JSS 1'))
+        self.ada = make_student(self.school, 'A1', 'ADA OBI', school_class=make_class(self.school, 'JSS 1'))
         self.card = IDCard.objects.create(tenant=self.school, card_type='STUDENT', student=self.ada)
         patcher = mock.patch('idcards.services._notify_parent')
         self.notify = patcher.start()
@@ -40,7 +40,7 @@ class ScannerTests(TenantTestCase):
         url = f'/idcards/scan/{self.card.card_uid}/?format=json'
         first = self.get(self.admin, url).json()
         self.assertTrue(first['ok'])
-        self.assertEqual((first['direction'], first['repeat'], first['name']), ('IN', False, 'Ada Obi'))
+        self.assertEqual((first['direction'], first['repeat'], first['name']), ('IN', False, 'ADA OBI'))
         again = self.get(self.admin, url).json()                   # the camera read the card again
         self.assertTrue(again['repeat'])
         self.assertEqual(GateScanLog.objects.count(), 1)              # no flip to OUT

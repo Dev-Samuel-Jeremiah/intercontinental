@@ -36,9 +36,9 @@ class ShopBase(TenantTestCase):
                                                item_type='FOOD', price=Decimal('300'),
                                                stock_qty=50)
         # Two siblings who share the oldest one's wallet.
-        self.ada = make_student(self.school, 'STU001', full_name='Ada Bello',
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO',
                                 parent_email='bello@example.com')
-        self.tobi = make_student(self.school, 'STU002', full_name='Tobi Bello',
+        self.tobi = make_student(self.school, 'STU002', full_name='TOBI BELLO',
                                  parent_email='bello@example.com')
         self.wallet = Wallet.objects.create(tenant=self.school, student=self.ada,
                                             balance=Decimal('20000'))
@@ -131,7 +131,7 @@ class WalletSaleTests(ShopBase):
         self._refresh(self.wallet)
         self.assertEqual(self.wallet.balance, Decimal('18400.00'))   # Tobi spends Ada's wallet
         self.assertEqual(sale.transaction.category, 'CANTEEN')
-        self.assertIn('Tobi Bello', sale.transaction.description)
+        self.assertIn('TOBI BELLO', sale.transaction.description)
 
     def test_the_parent_sees_what_was_bought(self):
         self._sell([(self.blazer.id, 1)], method=Sale.WALLET, student=self.ada)
@@ -150,7 +150,7 @@ class WalletSaleTests(ShopBase):
         self.assertEqual(self.blazer.stock_qty, 10)
 
     def test_a_student_with_no_wallet_is_told_it_is_empty(self):
-        loner = make_student(self.school, 'STU009', full_name='New Pupil')
+        loner = make_student(self.school, 'STU009', full_name='NEW PUPIL')
         with self.assertRaisesMessage(shop.SaleError, 'The family wallet has NGN 0.00'):
             self._sell([(self.drink.id, 1)], outlet=Sale.CANTEEN, method=Sale.WALLET,
                        student=loner)
@@ -324,7 +324,7 @@ class TillPageTests(ShopBase):
         data = self._get('/finance/admin/till/students/?q=tobi&outlet=CANTEEN').json()
         hit = data['results'][0]
         self.assertEqual((hit['name'], hit['balance'], hit['canteen_left']),
-                         ('Tobi Bello', '20000.00', '1000.00'))
+                         ('TOBI BELLO', '20000.00', '1000.00'))
 
     def test_voiding_from_the_sales_page(self):
         sale = self._sell([(self.blazer.id, 1)])

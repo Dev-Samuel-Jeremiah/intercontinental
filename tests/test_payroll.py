@@ -28,11 +28,11 @@ class Base(TenantTestCase):
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
         self.head = make_admin(self.school, username='alphahead')
-        self.bursar = make_teacher(self.school, username='alphab', full_name='Bursar')
-        self.t_user = make_teacher(self.school, username='alphat', full_name='Mrs Ade')
+        self.bursar = make_teacher(self.school, username='alphab', full_name='BURSAR')
+        self.t_user = make_teacher(self.school, username='alphat', full_name='MRS ADE')
         self.t_user.email = 'ade@example.com'
         self.t_user.save()
-        self.low_user = make_teacher(self.school, username='alphal', full_name='Mr Low')
+        self.low_user = make_teacher(self.school, username='alphal', full_name='MR LOW')
         set_current_tenant(self.school)
         Staff.objects.filter(user=self.bursar).update(role='ACCOUNT')
         self.teacher = Staff.objects.get(user=self.t_user)
@@ -172,9 +172,9 @@ class ApprovalTests(Base):
     def test_send_back_and_duplicates(self):
         run = self.make_run()
         runs.submit(run, self.bursar)
-        runs.send_back(run, self.admin, 'Check Mrs Ade\'s allowance')
+        runs.send_back(run, self.admin, 'Check MRS ADE\'s allowance')
         run.refresh_from_db()
-        self.assertEqual((run.status, run.note), ('DRAFT', "Check Mrs Ade's allowance"))
+        self.assertEqual((run.status, run.note), ('DRAFT', "Check MRS ADE's allowance"))
         with self.assertRaises(runs.RunError):
             self.make_run()                                          # one salary run a month
         self.make_run('BONUS', bonus_percent=10)                     # but bonus runs are fine
@@ -184,7 +184,7 @@ class ApprovalTests(Base):
         r = self._post('/payroll/runs/', {'kind': 'MONTHLY', 'month': '10', 'year': '2026'})
         run = PayrollRun.objects.get()
         self.assertRedirects(r, f'/payroll/runs/{run.pk}/', fetch_redirect_response=False)
-        self.assertContains(self._get(f'/payroll/runs/{run.pk}/'), 'Mrs Ade')
+        self.assertContains(self._get(f'/payroll/runs/{run.pk}/'), 'MRS ADE')
         self.assertEqual(self._get(f'/payroll/runs/{run.pk}/download/bank/').status_code, 302)   # not approved
         self._post(f'/payroll/runs/{run.pk}/', {'action': 'submit'})
         self.client.force_login(self.admin)
@@ -199,8 +199,8 @@ class ApprovalTests(Base):
         paye = self._get(f'/payroll/runs/{run.pk}/download/paye/?export=csv').content.decode('utf-8-sig')
         self.assertIn('12345678-0001', paye)
         page = self._get(f'/payroll/runs/{run.pk}/')
-        self.assertContains(page, 'Mr Low: pension is deducted but there is no pension PIN')
-        self.assertNotContains(page, 'no Tax ID')                                          # Mr Low pays no tax
+        self.assertContains(page, 'MR LOW: pension is deducted but there is no pension PIN')
+        self.assertNotContains(page, 'no Tax ID')                                          # MR LOW pays no tax
         self.client.force_login(self.t_user)
         self.assertEqual(self._get('/payroll/runs/').status_code, 302)
 

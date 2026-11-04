@@ -19,7 +19,7 @@ class UserActivityTests(TenantTestCase):
         super().setUp()
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
-        self.teacher = make_teacher(self.school, username='ada', full_name='Ada Obi')
+        self.teacher = make_teacher(self.school, username='ada', full_name='ADA OBI')
         set_current_tenant(self.school)
 
     def host(self, school=None):
@@ -49,7 +49,7 @@ class UserActivityTests(TenantTestCase):
         self.sign_in('ada', self._password())
         self.client.get('/my-profile/', HTTP_HOST=self.host())
         page = self.as_admin()
-        self.assertContains(page, 'Ada Obi')
+        self.assertContains(page, 'ADA OBI')
         self.assertGreaterEqual(page.context['stats']['signins'], 1)
         row = next(r for r in page.context['rows'] if r['user'] == self.teacher)
         self.assertEqual(row['signins'], 1)
@@ -76,7 +76,7 @@ class UserActivityTests(TenantTestCase):
     def test_filters(self):
         self.client.force_login(self.teacher)
         self.client.get('/my-profile/', HTTP_HOST=self.host())
-        student = make_student(self.school, 'A1', 'Bola Ade')
+        student = make_student(self.school, 'A1', 'BOLA ADE')
         self.client.force_login(student.user)
         self.client.get('/my-profile/', HTTP_HOST=self.host())
         names = lambda **p: {r['user'].pk for r in self.as_admin(**p).context['rows']}
@@ -85,7 +85,7 @@ class UserActivityTests(TenantTestCase):
         self.assertEqual(names(q='Ada'), {self.teacher.pk})
 
     def test_only_the_superuser_can_open_it(self):
-        office = make_teacher(self.school, username='office', full_name='Office Admin')
+        office = make_teacher(self.school, username='office', full_name='OFFICE ADMIN')
         Staff.objects.filter(user=office).update(role='ADMIN')
         for user in (self.teacher, office):
             self.client.force_login(user)
@@ -95,10 +95,10 @@ class UserActivityTests(TenantTestCase):
 
     def test_another_schools_people_are_not_shown(self):
         other = make_school('beta')
-        outsider = make_teacher(other, username='out', full_name='Out Sider')
+        outsider = make_teacher(other, username='out', full_name='OUT SIDER')
         self.client.force_login(outsider)
         self.client.get('/my-profile/', HTTP_HOST=self.host(other))
         set_current_tenant(self.school)
         page = self.as_admin(period='30')
-        self.assertNotContains(page, 'Out Sider')
+        self.assertNotContains(page, 'OUT SIDER')
         self.assertEqual(self.as_admin(user=outsider.pk).context.get('who'), None)

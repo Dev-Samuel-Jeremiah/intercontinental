@@ -34,16 +34,16 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.admin.email = 'head@example.com'
         self.admin.save()
-        self.t_user = make_teacher(self.school, username='alphat', full_name='Mrs Ade')
+        self.t_user = make_teacher(self.school, username='alphat', full_name='MRS ADE')
         self.t_user.email = 'ade@example.com'
         self.t_user.save()
         self.jss1 = make_class(self.school, 'JSS 1A')
         self.jss2 = make_class(self.school, 'JSS 2A')
-        self.ada = make_student(self.school, 'A/001', full_name='Ada Obi', school_class=self.jss1,
+        self.ada = make_student(self.school, 'A/001', full_name='ADA OBI', school_class=self.jss1,
                                 parent_email='mum@example.com')
-        self.ben = make_student(self.school, 'A/002', full_name='Ben Obi', school_class=self.jss2,
+        self.ben = make_student(self.school, 'A/002', full_name='BEN OBI', school_class=self.jss2,
                                 parent_email='mum@example.com')
-        self.chi = make_student(self.school, 'A/003', full_name='Chi Eze', school_class=self.jss1,
+        self.chi = make_student(self.school, 'A/003', full_name='CHI EZE', school_class=self.jss1,
                                 parent_email='eze@example.com')
         set_current_tenant(self.school)
         self.teacher = Staff.objects.get(user=self.t_user)
@@ -169,8 +169,8 @@ class ConsentTests(Base):
         self.client.force_login(self.parent)
         page = self._get('/communications/consent/')
         self.assertContains(page, 'Museum trip')
-        self.assertContains(page, 'Ada Obi')
-        self.assertNotContains(page, 'Ben Obi')        # JSS 2A — not on this trip
+        self.assertContains(page, 'ADA OBI')
+        self.assertNotContains(page, 'BEN OBI')        # JSS 2A — not on this trip
         self._post('/communications/consent/', {'form': f.pk, 'student': self.ada.pk, 'answer': 'YES',
                                                 'signed_name': 'Ngozi Obi', 'note': 'Asthma inhaler'})
         self.again()
@@ -217,7 +217,7 @@ class BirthdayTests(Base):
         cfg.save()
         self.assertEqual(eg.send_birthdays(self.school), {'students': 1, 'staff': 0})
         self.assertEqual(mail.outbox[0].to, ['mum@example.com'])
-        self.assertIn('Happy birthday, Ada Obi', mail.outbox[0].body)
+        self.assertIn('Happy birthday, ADA OBI', mail.outbox[0].body)
         self.assertEqual(eg.send_birthdays(self.school), {'students': 0, 'staff': 0})
         self.assertEqual(BirthdayGreeting.objects.count(), 1)
 

@@ -30,11 +30,11 @@ class Base(TenantTestCase):
         self.teacher_user = make_teacher(self.school)
         self.teacher = Staff.objects.get(user=self.teacher_user)
         self.jss1, self.ss2 = make_class(self.school, 'JSS 1'), make_class(self.school, 'SS 2')
-        self.amina = make_student(self.school, 'A/001', 'Amina Bello', school_class=self.jss1,
+        self.amina = make_student(self.school, 'A/001', 'AMINA BELLO', school_class=self.jss1,
                                   parent_email='bello@example.com')
-        self.musa = make_student(self.school, 'A/002', 'Musa Bello', school_class=self.ss2,
+        self.musa = make_student(self.school, 'A/002', 'MUSA BELLO', school_class=self.ss2,
                                  parent_email='bello@example.com')
-        self.zainab = make_student(self.school, 'A/003', 'Zainab Umar', school_class=self.jss1,
+        self.zainab = make_student(self.school, 'A/003', 'ZAINAB UMAR', school_class=self.jss1,
                                    parent_email='umar@example.com')
         self.bello_parent = parent_user(self.musa)        # siblings share the family feed
         self.umar_parent = parent_user(self.zainab)
@@ -46,11 +46,11 @@ class Base(TenantTestCase):
 class AudienceTests(Base):
 
     def test_a_family_notice_reaches_every_sibling_account_and_no_one_else(self):
-        svc.to_family(self.amina, 'gate', 'Amina Bello arrived at school', admin_feed=False)
-        self.assertIn('Amina Bello arrived at school', self.titles(self.bello_parent))
-        self.assertIn('Amina Bello arrived at school', self.titles(parent_user(self.amina)))
-        self.assertNotIn('Amina Bello arrived at school', self.titles(self.umar_parent))
-        self.assertNotIn('Amina Bello arrived at school', self.titles(self.admin))     # routine: not in admin feed
+        svc.to_family(self.amina, 'gate', 'AMINA BELLO arrived at school', admin_feed=False)
+        self.assertIn('AMINA BELLO arrived at school', self.titles(self.bello_parent))
+        self.assertIn('AMINA BELLO arrived at school', self.titles(parent_user(self.amina)))
+        self.assertNotIn('AMINA BELLO arrived at school', self.titles(self.umar_parent))
+        self.assertNotIn('AMINA BELLO arrived at school', self.titles(self.admin))     # routine: not in admin feed
 
     def test_class_notices_go_to_that_class_and_its_parents(self):
         svc.notify(self.school, 'exam', 'New exam: Maths', Notification.CLASS_STUDENTS, school_class=self.jss1)
@@ -166,13 +166,13 @@ class SchoolEventTests(Base):
                                            parent=self.bello_parent, subject='Homework')
         ChatMessage.objects.create(tenant=self.school, conversation=conv, sender=self.bello_parent, body='Hello')
         ChatMessage.objects.create(tenant=self.school, conversation=conv, sender=self.teacher_user, body='Hi')
-        self.assertEqual(self.titles(self.teacher_user), ['Message from the parent of Amina Bello'])
+        self.assertEqual(self.titles(self.teacher_user), ['Message from the parent of AMINA BELLO'])
         self.assertEqual(self.titles(self.bello_parent), [f'New message from {self.teacher.full_name}'])
         self.assertEqual(self.titles(self.admin), [])
 
     def test_gate_scans_tell_the_family(self):
         GateScanLog.objects.create(tenant=self.school, student=self.amina, direction='IN')
-        self.assertEqual(self.titles(self.bello_parent), ['Amina Bello arrived at school'])
+        self.assertEqual(self.titles(self.bello_parent), ['AMINA BELLO arrived at school'])
 
     def test_results_publishing_tells_each_family_and_child_and_admins_once(self):
         session = AcademicSession.objects.create(tenant=self.school, name='2026/2027')
@@ -180,13 +180,13 @@ class SchoolEventTests(Base):
         events.results_published(self.school, [self.amina.pk, self.zainab.pk], term.pk)
         events.results_published(self.school, [self.amina.pk, self.zainab.pk], term.pk)     # repeated click
         self.assertEqual(self.titles(self.amina.user), ['Your 1st Term result is ready'])
-        self.assertEqual(self.titles(self.umar_parent), ["Zainab Umar's 1st Term result is ready"])
+        self.assertEqual(self.titles(self.umar_parent), ["ZAINAB UMAR's 1st Term result is ready"])
         self.assertEqual(self.titles(self.admin), ['Results published for 2 students'])
 
     def test_todays_absences_tell_the_family_once(self):
         Attendance.objects.create(tenant=self.school, student=self.zainab, school_class=self.jss1, status='A')
         events.absences_marked(self.school, self.jss1, timezone.localdate(), actor=self.teacher_user)
         events.absences_marked(self.school, self.jss1, timezone.localdate(), actor=self.teacher_user)
-        self.assertEqual(self.titles(self.umar_parent), ['Zainab Umar was marked absent'])
+        self.assertEqual(self.titles(self.umar_parent), ['ZAINAB UMAR was marked absent'])
         self.assertEqual(self.titles(self.admin), ['1 absence in JSS 1'])
         self.assertEqual(self.titles(self.teacher_user), [])        # their own register

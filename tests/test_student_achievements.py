@@ -42,7 +42,7 @@ class Base(TenantTestCase):
         self.term = Term.objects.create(tenant=self.school, name='1st Term', session=self.session,
                                         start_date=date(2026, 9, 1), end_date=date(2026, 12, 18),
                                         is_active=True)
-        self.ada = make_student(self.school, 'STU001', full_name='Ada Bello', school_class=self.jss1,
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO', school_class=self.jss1,
                                 parent_email='mum@example.com')
 
 
@@ -233,13 +233,13 @@ class CorrectionTests(Base):
         req = change_requests.submit(self.ada, 'full_name', 'Adaeze Bello', self.parent)
         change_requests.review(req, False, self.admin)
         self.ada.refresh_from_db()
-        self.assertEqual(self.ada.full_name, 'Ada Bello')
+        self.assertEqual(self.ada.full_name, 'ADA BELLO')
 
     def test_values_are_checked(self):
         for field, bad, why in (('parent_email', 'not-an-email', 'email'),
                                 ('parent_phone', '0803', 'full phone'),
                                 ('date_of_birth', '2099-01-01', 'not possible'),
-                                ('full_name', 'Ada Bello', 'already')):
+                                ('full_name', 'ADA BELLO', 'already')):
             with self.assertRaisesMessage(change_requests.RequestError, why):
                 change_requests.submit(self.ada, field, bad, self.parent)
 
@@ -257,7 +257,7 @@ class CorrectionTests(Base):
     def test_the_parent_page(self):
         self.client.force_login(self.parent)
         page = self.client.get('/parent/corrections/', HTTP_HOST=self.host(self.school))
-        self.assertContains(page, 'Ada Bello')
+        self.assertContains(page, 'ADA BELLO')
         self.client.post('/parent/corrections/', {'child_id': self.ada.id, 'field': 'address',
                                                   'new_value': '12 Allen Avenue'},
                          HTTP_HOST=self.host(self.school))
@@ -298,7 +298,7 @@ class ExportTests(Base):
                                 HTTP_HOST=self.host(self.school))
 
     def test_the_archive_holds_the_whole_record(self):
-        Guardian.objects.create(tenant=self.school, student=self.ada, full_name='Musa Bello',
+        Guardian.objects.create(tenant=self.school, student=self.ada, full_name='MUSA BELLO',
                                 phone='0805 555 1234')
         Award.objects.create(tenant=self.school, student=self.ada, title='Spelling bee')
         SupportNeeds.objects.create(tenant=self.school, student=self.ada, extra_time_percent=25)
@@ -311,7 +311,7 @@ class ExportTests(Base):
         self.assertTrue({'record.json', 'results.csv', 'attendance.csv', 'README.txt'} <= names)
         record = json.loads(z.read('record.json'))
         self.assertEqual(record['student']['admission_number'], 'STU001')
-        self.assertEqual(record['guardians'][0]['name'], 'Musa Bello')
+        self.assertEqual(record['guardians'][0]['name'], 'MUSA BELLO')
         self.assertEqual(record['awards'][0]['title'], 'Spelling bee')
         self.assertEqual(record['support_needs']['adjustments'], ['25% extra'])
 

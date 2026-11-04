@@ -32,18 +32,18 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.admin.email = 'head@example.com'
         self.admin.save()
-        self.driver_user = make_teacher(self.school, username='alphadrv', full_name='Mr Driver')
-        self.other_user = make_teacher(self.school, username='alphaoth', full_name='Mrs Other')
+        self.driver_user = make_teacher(self.school, username='alphadrv', full_name='MR DRIVER')
+        self.other_user = make_teacher(self.school, username='alphaoth', full_name='MRS OTHER')
         self.js1 = make_class(self.school, 'JSS 1A')
-        self.ada = make_student(self.school, 'A/001', full_name='Ada Obi', school_class=self.js1,
+        self.ada = make_student(self.school, 'A/001', full_name='ADA OBI', school_class=self.js1,
                                 parent_email='mum@example.com')
-        self.ben = make_student(self.school, 'A/002', full_name='Ben Obi', school_class=self.js1,
+        self.ben = make_student(self.school, 'A/002', full_name='BEN OBI', school_class=self.js1,
                                 parent_email='mum@example.com')
-        self.chi = make_student(self.school, 'A/003', full_name='Chi Eze', school_class=self.js1,
+        self.chi = make_student(self.school, 'A/003', full_name='CHI EZE', school_class=self.js1,
                                 parent_email='eze@example.com')
         set_current_tenant(self.school)
         self.bus = Vehicle.objects.create(tenant=self.school, name='Bus 1', plate='LAG123', capacity=2)
-        self.drv = Driver.objects.create(tenant=self.school, name='Mr Driver', phone='08030000009',
+        self.drv = Driver.objects.create(tenant=self.school, name='MR DRIVER', phone='08030000009',
                                          staff=Staff.objects.get(user=self.driver_user))
         self.route = Route.objects.create(tenant=self.school, name='Lekki', vehicle=self.bus, driver=self.drv,
                                           morning_departs=time(6, 30), afternoon_departs=time(14, 30),
@@ -85,7 +85,7 @@ class RouteTests(Base):
         self.assertEqual(pm, ['Stop Two', 'Stop One'])
         self.client.force_login(self.admin)
         r = self._get(f'/transport/routes/{self.route.pk}/manifest/?leg=PM')
-        self.assertContains(r, 'Ada Obi')
+        self.assertContains(r, 'ADA OBI')
 
     def test_morning_only_rider_not_on_pm(self):
         svc.enrol(self.ada, self.route, self.s1, direction='AM')
@@ -170,7 +170,7 @@ class TripTests(Base):
         cfg.save()
         self.client.force_login(self.driver_user)
         r = self._get(f'/transport/trips/route/{self.route.pk}/?leg=AM')
-        self.assertContains(r, 'Ada Obi')
+        self.assertContains(r, 'ADA OBI')
         self._post(f'/transport/trips/route/{self.route.pk}/', {'leg': 'AM', 'action': 'ON', 'code': 'A/001'})
         self.again()
         self.assertTrue(TripScan.objects.filter(trip=self.trip, student=self.ada, kind='ON').exists())

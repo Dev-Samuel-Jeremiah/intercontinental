@@ -42,23 +42,23 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.admin.email = 'head@example.com'
         self.admin.save()
-        self.t_user = make_teacher(self.school, username='alphat', full_name='Mrs Ade')
+        self.t_user = make_teacher(self.school, username='alphat', full_name='MRS ADE')
         self.t_user.email = 'ade@example.com'
         self.t_user.save()
         self.jss1 = make_class(self.school, 'JSS 1A')
         self.jss2 = make_class(self.school, 'JSS 2A')
-        self.ada = make_student(self.school, 'A/001', full_name='Ada Obi', school_class=self.jss1,
+        self.ada = make_student(self.school, 'A/001', full_name='ADA OBI', school_class=self.jss1,
                                 parent_email='mum@example.com')
-        self.ben = make_student(self.school, 'A/002', full_name='Ben Obi', school_class=self.jss2,
+        self.ben = make_student(self.school, 'A/002', full_name='BEN OBI', school_class=self.jss2,
                                 parent_email='mum@example.com')
-        self.chi = make_student(self.school, 'A/003', full_name='Chi Eze', school_class=self.jss1,
+        self.chi = make_student(self.school, 'A/003', full_name='CHI EZE', school_class=self.jss1,
                                 parent_email='eze@example.com')
         set_current_tenant(self.school)
         self.teacher = Staff.objects.get(user=self.t_user)
         maths = Subject.objects.create(tenant=self.school, name='Mathematics')
         StaffSubjectClass.objects.create(tenant=self.school, staff=self.teacher, subject=maths, school_class=self.jss1)
         self.parent = User.objects.create_user(username=f'parent_{self.ada.id}', password='x', tenant=self.school,
-                                               is_parent=True, email='mum@example.com', first_name='Ngozi')
+                                               is_parent=True, email='mum@example.com', first_name='NGOZI')
         self.parent2 = User.objects.create_user(username=f'parent_{self.chi.id}', password='x', tenant=self.school,
                                                 is_parent=True, email='eze@example.com')
 
@@ -76,13 +76,13 @@ class PreferenceTests(Base):
 
     def test_family_choices_shape_what_they_get(self):
         self.client.force_login(self.parent)
-        self.assertContains(self._get('/communications/preferences/'), 'Ben Obi')
+        self.assertContains(self._get('/communications/preferences/'), 'BEN OBI')
         self._post('/communications/preferences/', {'language': 'ha', 'channel': 'EMAIL', 'topics': ['SURVEYS']})
         self.again()
         pref = FamilyPreference.objects.get(key='mum@example.com')
         self.assertEqual((pref.language, sorted(pref.topics_off)), ('ha', ['BIRTHDAY', 'DIGEST', 'GENERAL']))
         self.assertEqual(set(OptOut.objects.values_list('student__full_name', 'channel')),
-                         {('Ada Obi', 'SMS'), ('Ben Obi', 'SMS')})
+                         {('ADA OBI', 'SMS'), ('BEN OBI', 'SMS')})
         self.assertEqual(cn.channel_for(self.ada), 'EMAIL')
         news = Campaign.objects.create(tenant=self.school, title='News', subject='Newsletter', body_email='<p>Hi</p>',
                                        channel='EMAIL', topic='GENERAL')

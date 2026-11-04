@@ -36,19 +36,19 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.admin.email = 'head@example.com'
         self.admin.save()
-        self.lib_user = make_teacher(self.school, username='alphalib', full_name='Mrs Books')
+        self.lib_user = make_teacher(self.school, username='alphalib', full_name='MRS BOOKS')
         self.lib_user.email = 'lib@example.com'
         self.lib_user.save()
         Staff.objects.filter(user=self.lib_user).update(role='LIB')
-        self.teacher = make_teacher(self.school, username='alphatch', full_name='Mr Teach')
+        self.teacher = make_teacher(self.school, username='alphatch', full_name='MR TEACH')
         self.teacher.email = 'teach@example.com'
         self.teacher.save()
         self.jss1 = make_class(self.school, 'JSS 1A')
         self.jss1.level = 'JSS 1'
         self.jss1.save()
-        self.ada = make_student(self.school, 'A/001', full_name='Ada Obi', school_class=self.jss1,
+        self.ada = make_student(self.school, 'A/001', full_name='ADA OBI', school_class=self.jss1,
                                 parent_email='mum@example.com')
-        self.chi = make_student(self.school, 'A/003', full_name='Chi Eze', school_class=self.jss1,
+        self.chi = make_student(self.school, 'A/003', full_name='CHI EZE', school_class=self.jss1,
                                 parent_email='eze@example.com')
         set_current_tenant(self.school)
         self.book = Book.objects.create(tenant=self.school, title='Things Fall Apart', authors='Chinua Achebe',
@@ -220,7 +220,7 @@ class LoanTests(Base):
         st, staff = svc.resolve_borrower(self.school, 'alphatch')
         self.assertIsNone(st)
         loan = svc.issue(self.c1, self.lib_user, staff=staff)
-        self.assertEqual(loan.borrower_name, 'Mr Teach')
+        self.assertEqual(loan.borrower_name, 'MR TEACH')
         with self.assertRaises(svc.LibraryError):
             svc.issue(self.c2, self.lib_user, self.ada, staff)
 

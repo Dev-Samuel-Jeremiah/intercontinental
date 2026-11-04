@@ -46,11 +46,11 @@ class Base(TenantTestCase):
         self.override.enable()
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
-        self.teacher = make_teacher(self.school, username='tolu', full_name='Tolu Ade')
+        self.teacher = make_teacher(self.school, username='tolu', full_name='TOLU ADE')
         self.jss1 = make_class(self.school, 'JSS 1')
         self.jss2 = make_class(self.school, 'JSS 2')
-        self.amina = make_student(self.school, 'A1', 'Amina Bello', school_class=self.jss1)
-        self.musa = make_student(self.school, 'B1', 'Musa Kano', school_class=self.jss2)
+        self.amina = make_student(self.school, 'A1', 'AMINA BELLO', school_class=self.jss1)
+        self.musa = make_student(self.school, 'B1', 'MUSA KANO', school_class=self.jss2)
         self.mum = User.objects.create_user(username=f'parent_{self.amina.id}', password='x-pass-12345',
                                             tenant=self.school, is_parent=True)
         self.dad = User.objects.create_user(username=f'parent_{self.musa.id}', password='x-pass-12345',
@@ -181,7 +181,7 @@ class EngagementTests(Base):
         _, r = self.post(self.mum, f'/moments/{post.id}/like/')
         self.assertEqual((r['liked'], r['count']), (False, 1))
         people = json.loads(self.get(self.teacher, f'/moments/{post.id}/likes/').content)['people']
-        self.assertEqual([p['name'] for p in people], ['Amina Bello'])
+        self.assertEqual([p['name'] for p in people], ['AMINA BELLO'])
         _, r = self.post(self.mum, f'/moments/{post.id}/save/')
         self.assertTrue(r['saved'])
         self.assertContains(self.get(self.mum, '/moments/?saved=1'), f'id="p{post.id}"')
@@ -190,11 +190,11 @@ class EngagementTests(Base):
     def test_comments_replies_and_notifications(self):
         post = self.make()
         _, r = self.post(self.mum, f'/moments/{post.id}/comment/', {'body': 'Lovely to see! 😍'})
-        self.assertEqual((r['count'], r['comment']['name']), (1, 'Parent of Amina'))
-        self.assertTrue(Notification.objects.filter(recipient=self.teacher, title='Parent of Amina commented on your post').exists())
+        self.assertEqual((r['count'], r['comment']['name']), (1, 'Parent of AMINA'))
+        self.assertTrue(Notification.objects.filter(recipient=self.teacher, title='Parent of AMINA commented on your post').exists())
         _, r2 = self.post(self.teacher, f'/moments/{post.id}/comment/', {'body': 'Thank you!', 'reply_to': r['comment']['id']})
         self.assertEqual(r2['comment']['reply_to'], r['comment']['id'])
-        self.assertTrue(Notification.objects.filter(recipient=self.mum, title='Tolu Ade replied to your comment').exists())
+        self.assertTrue(Notification.objects.filter(recipient=self.mum, title='TOLU ADE replied to your comment').exists())
         page = self.get(self.dad, f'/moments/{post.id}/')
         self.assertContains(page, 'Lovely to see!')
         self.assertContains(page, 'Thank you!')
@@ -227,7 +227,7 @@ class EngagementTests(Base):
     def test_new_class_post_tells_that_class(self):
         with self.captureOnCommitCallbacks(execute=True):              # sent once the post is saved
             self.make(school_class=self.jss1)
-        n = Notification.objects.filter(title__startswith='Tolu Ade shared classroom activity photos')
+        n = Notification.objects.filter(title__startswith='TOLU ADE shared classroom activity photos')
         self.assertEqual(set(n.values_list('audience', flat=True)), {Notification.CLASS_PARENTS, Notification.CLASS_STUDENTS})
         self.assertEqual(set(n.values_list('school_class', flat=True)), {self.jss1.id})
 
@@ -236,7 +236,7 @@ class ModerationTests(Base):
 
     def test_who_can_change_a_post(self):
         mine = self.make()
-        other = make_teacher(self.school, username='bisi', full_name='Bisi Obi')
+        other = make_teacher(self.school, username='bisi', full_name='BISI OBI')
         code, _ = self.post(other, f'/moments/{mine.id}/delete/')
         self.assertEqual(code, 400)
         code, _ = self.post(self.teacher, f'/moments/{mine.id}/edit/', {'pinned': True})
@@ -264,7 +264,7 @@ class ModerationTests(Base):
         sec.set_consent(self.musa, photos, False, self.dad)
         sec.set_consent(self.amina, photos, True, self.mum)
         rows = feed.photo_consent(self.school)
-        self.assertEqual(rows[self.jss2.id]['refused'], ['Musa Kano'])
+        self.assertEqual(rows[self.jss2.id]['refused'], ['MUSA KANO'])
         self.assertEqual((rows[self.jss1.id]['refused'], rows[self.jss1.id]['unanswered']), ([], 0))
         self.assertEqual(rows['']['total'], 2)
-        self.assertContains(self.get(self.teacher, '/moments/new/'), 'Musa Kano')
+        self.assertContains(self.get(self.teacher, '/moments/new/'), 'MUSA KANO')

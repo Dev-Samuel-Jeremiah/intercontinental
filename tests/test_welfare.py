@@ -38,13 +38,13 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.admin.email = 'head@example.com'
         self.admin.save()
-        self.nurse_user = make_teacher(self.school, username='alphanurse', full_name='Nurse Joy')
+        self.nurse_user = make_teacher(self.school, username='alphanurse', full_name='NURSE JOY')
         self.nurse_user.email = 'nurse@example.com'
         self.nurse_user.save()
-        self.teacher = make_teacher(self.school, username='alphatch', full_name='Mr Teach')
+        self.teacher = make_teacher(self.school, username='alphatch', full_name='MR TEACH')
         self.teacher.email = 'teach@example.com'
         self.teacher.save()
-        self.couns_user = make_teacher(self.school, username='alphacoun', full_name='Mrs Listen')
+        self.couns_user = make_teacher(self.school, username='alphacoun', full_name='MRS LISTEN')
         self.couns_user.email = 'couns@example.com'
         self.couns_user.save()
         set_current_tenant(self.school)
@@ -56,9 +56,9 @@ class Base(TenantTestCase):
         cfg.counsellors.add(self.counsellor)
         self.jss1 = make_class(self.school, 'JSS 1A')
         self.jss1.form_teachers.set([self.tstaff])
-        self.ada = make_student(self.school, 'A/001', full_name='Ada Obi', school_class=self.jss1,
+        self.ada = make_student(self.school, 'A/001', full_name='ADA OBI', school_class=self.jss1,
                                 parent_email='mum@example.com')
-        self.chi = make_student(self.school, 'A/003', full_name='Chi Eze', school_class=self.jss1,
+        self.chi = make_student(self.school, 'A/003', full_name='CHI EZE', school_class=self.jss1,
                                 parent_email='eze@example.com')
         set_current_tenant(self.school)
         self.parent = User.objects.create_user(username=f'parent_{self.ada.id}', password='x', tenant=self.school,
@@ -134,7 +134,7 @@ class HealthTests(Base):
         imm = Immunisation.objects.get(student=self.ada)
         self.assertFalse(imm.verified)
         self.client.force_login(self.nurse_user)
-        self.assertContains(self._get('/welfare/immunisations/'), 'Ada Obi')
+        self.assertContains(self._get('/welfare/immunisations/'), 'ADA OBI')
 
     def test_medication_consent_and_log(self):
         plan = svc.add_plan(self.ada, {'medicine': 'Salbutamol', 'dose': '2 puffs', 'times': '12:00'},
@@ -165,7 +165,7 @@ class HealthTests(Base):
         with self.assertRaises(svc.WelfareError):
             svc.save_screening(self.ada, {'height_cm': '1.5'}, self.nurse_user)
         self.client.force_login(self.nurse_user)
-        self.assertContains(self._get(f'/welfare/screening/?class={self.jss1.pk}'), 'Ada Obi')
+        self.assertContains(self._get(f'/welfare/screening/?class={self.jss1.pk}'), 'ADA OBI')
 
     def test_accident_report(self):
         mail.outbox.clear()
@@ -181,7 +181,7 @@ class HealthTests(Base):
     def test_emergency_card(self):
         self.ada.parent_phone = '08030000001'
         self.ada.save()
-        Guardian.objects.create(tenant=self.school, student=self.ada, full_name='Uncle Obi', phone='08030000002',
+        Guardian.objects.create(tenant=self.school, student=self.ada, full_name='UNCLE OBI', phone='08030000002',
                                 emergency_contact=True)
         card = svc.emergency_card(self.ada)
         self.assertEqual([p[2] for p in card['phones']], ['08030000001', '08030000002'])

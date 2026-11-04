@@ -37,10 +37,10 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.admin.email = 'head@example.com'
         self.admin.save()
-        self.t_user = make_teacher(self.school, username='alphat', full_name='Mrs Ade')
+        self.t_user = make_teacher(self.school, username='alphat', full_name='MRS ADE')
         self.t_user.email = 'ade@example.com'
         self.t_user.save()
-        self.o_user = make_teacher(self.school, username='alphao', full_name='Mr Okon')
+        self.o_user = make_teacher(self.school, username='alphao', full_name='MR OKON')
         self.o_user.email = 'okon@example.com'
         self.o_user.save()
         self.jss1 = make_class(self.school, 'JSS 1A')
@@ -49,9 +49,9 @@ class Base(TenantTestCase):
         self.teacher = Staff.objects.get(user=self.t_user)
         self.other = Staff.objects.get(user=self.o_user)
         self.jss1.form_teachers.set([self.teacher])
-        self.ada = make_student(self.school, 'A/001', full_name='Ada Obi', school_class=self.jss1,
+        self.ada = make_student(self.school, 'A/001', full_name='ADA OBI', school_class=self.jss1,
                                 parent_email='mum@example.com')
-        self.chi = make_student(self.school, 'A/003', full_name='Chi Eze', school_class=self.jss1,
+        self.chi = make_student(self.school, 'A/003', full_name='CHI EZE', school_class=self.jss1,
                                 parent_email='eze@example.com')
         set_current_tenant(self.school)
         self.maths = Subject.objects.create(tenant=self.school, name='Mathematics')
@@ -101,7 +101,7 @@ class GradebookTests(Base):
         r = TermResult.objects.get(student=self.ada, subject=self.maths, term=self.term)
         self.assertEqual((r.ca1_score, r.ca2_score), (7.5, 8.0))
         self.assertEqual(TermResult.objects.get(student=self.chi).ca1_score, 0)
-        self.assertContains(self._get(f'/teaching/gradebook/{gb.pk}/'), 'Ada Obi')
+        self.assertContains(self._get(f'/teaching/gradebook/{gb.pk}/'), 'ADA OBI')
 
     def test_only_the_subject_teacher(self):
         gb = svc.gradebook_for(self.jss1, self.maths, self.term, self.teacher)
@@ -132,22 +132,22 @@ class BehaviourAndCommentTests(Base):
     def test_comment_bank_to_report_remarks(self):
         svc.ensure_comments(self.school)
         tpl = CommentTemplate.objects.filter(band='GOOD').first()
-        self.assertEqual(svc.render_comment('{first} did well.', self.ada), 'Ada did well.')
+        self.assertEqual(svc.render_comment('{first} did well.', self.ada), 'ADA did well.')
         self.client.force_login(self.t_user)
         page = self._get(f'/teaching/comments/remarks/?class={self.jss1.pk}&subject={self.maths.pk}')
-        self.assertContains(page, 'Chi Eze')
+        self.assertContains(page, 'CHI EZE')
         self._post('/teaching/comments/remarks/', {'class': self.jss1.pk, 'subject': self.maths.pk,
                                                    f'r_{self.ada.pk}': tpl.text, f't_{self.ada.pk}': tpl.pk})
         self.again()
         remark = SubjectTeacherRemark.objects.get(student=self.ada)
-        self.assertIn('Ada', remark.remark)
+        self.assertIn('ADA', remark.remark)
         self.assertNotIn('{first}', remark.remark)
         tpl.refresh_from_db()
         self.assertEqual(tpl.uses, 1)
         self._post('/teaching/comments/remarks/', {'class': self.jss1.pk, f'r_{self.chi.pk}': 'Polite and helpful.'})
         self.again()
         self.assertEqual(TeacherRemark.objects.get(student=self.chi).remark, 'Polite and helpful.')
-        with self.assertRaises(svc.TeachError):          # Mr Okon is not the form teacher
+        with self.assertRaises(svc.TeachError):          # MR OKON is not the form teacher
             svc.apply_remarks(self.other, self.jss1, None, self.term, {f'r_{self.ada.pk}': 'x'})
         self.assertEqual(svc.band_for(80), 'EXCELLENT')
         self.assertEqual(svc.band_for(40), 'WEAK')
@@ -205,7 +205,7 @@ class DutyTests(Base):
         monday = date(2026, 10, 5)
         StaffLeave.objects.create(tenant=self.school, staff=self.other, start_date=monday, end_date=monday,
                                   status=StaffLeave.APPROVED)
-        third = Staff.objects.get(user=make_teacher(self.school, username='alphaz', full_name='Ms Zara'))
+        third = Staff.objects.get(user=make_teacher(self.school, username='alphaz', full_name='MS ZARA'))
         self.again()
         n = svc.generate_rota(self.school, monday, monday + timedelta(days=6), [self.teacher, self.other, third])
         self.assertEqual(n, 10)                                   # 5 school days × 2 posts
@@ -251,6 +251,6 @@ class HandoverAndDashboardTests(Base):
         self.assertEqual(d['absent'], [self.ada])
         self.client.force_login(self.t_user)
         self.assertContains(self._get('/teaching/class/'), 'JSS 1A')
-        self.assertContains(self._get(f'/teaching/picker/?class={self.jss1.pk}'), 'Chi Eze')
+        self.assertContains(self._get(f'/teaching/picker/?class={self.jss1.pk}'), 'CHI EZE')
         self.client.force_login(self.o_user)
         self.assertEqual(self._get('/teaching/class/').status_code, 302)      # not a form teacher

@@ -45,13 +45,13 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.admin.email = 'head@example.com'
         self.admin.save()
-        self.teacher = make_teacher(self.school, username='alphatch', full_name='Mr Teach')
+        self.teacher = make_teacher(self.school, username='alphatch', full_name='MR TEACH')
         self.teacher.email = 'teach@example.com'
         self.teacher.save()
         set_current_tenant(self.school)
         self.tstaff = Staff.objects.get(user=self.teacher)
         self.cls = make_class(self.school, 'JSS 1A')
-        self.ada = make_student(self.school, 'A/001', full_name='Ada Obi', school_class=self.cls,
+        self.ada = make_student(self.school, 'A/001', full_name='ADA OBI', school_class=self.cls,
                                 parent_email='mum@example.com')
         self.parent = User.objects.create_user(username=f'parent_{self.ada.id}', password='x', tenant=self.school,
                                                is_parent=True, email='mum@example.com')
@@ -258,15 +258,15 @@ class AccessTests(Base):
         from tenants.models import Tenant
         Tenant.objects.filter(pk=self.school.pk).delete()
         self.assertFalse(Student.objects.filter(pk=self.ada.pk).exists())
-        self.assertFalse(AuditEvent.objects.filter(action='DELETED', summary__icontains='Ada Obi').exists())
+        self.assertFalse(AuditEvent.objects.filter(action='DELETED', summary__icontains='ADA OBI').exists())
 
     def test_audit_trail(self):
         set_current_tenant(self.school)
         Student.objects.get(pk=self.ada.pk).delete()
         clear_current_tenant()
-        self.assertTrue(AuditEvent.objects.filter(action='DELETED', summary__icontains='Ada Obi').exists())
+        self.assertTrue(AuditEvent.objects.filter(action='DELETED', summary__icontains='ADA OBI').exists())
         self.client.force_login(self.admin)
-        self.assertContains(self._get('/security/audit/?q=Ada'), 'Ada Obi')
+        self.assertContains(self._get('/security/audit/?q=Ada'), 'ADA OBI')
         r = self._get('/security/audit/?csv=1')
         self.assertEqual(r['Content-Type'], 'text/csv')
         self.assertIn('Deleted', r.content.decode())
@@ -346,7 +346,7 @@ class PrivacyTests(Base):
         st = Student._base_manager.get(pk=self.ada.pk)
         svc.anonymise_student(st, self.admin)
         st.refresh_from_db()
-        self.assertEqual(st.full_name, f'Former student {st.pk}')
+        self.assertEqual(st.full_name, f'FORMER STUDENT {st.pk}')
         self.assertIsNone(st.parent_email)
         self.assertFalse(StudentChange._base_manager.filter(student=st).exists())
         self.assertFalse(User.objects.get(pk=st.user_id).is_active)
@@ -381,7 +381,7 @@ class PrivacyTests(Base):
         out = svc.run_retention(self.school)
         self.assertEqual(out['leavers'], 1)
         self.assertFalse(AuditEvent.objects.filter(pk=e.pk).exists())
-        self.assertTrue(Student._base_manager.get(pk=self.ada.pk).full_name.startswith('Former student'))
+        self.assertTrue(Student._base_manager.get(pk=self.ada.pk).full_name.startswith('FORMER STUDENT'))
         self.assertTrue(RetentionRule.objects.get(tenant=self.school, kind='leavers').last_run)
 
     def test_compliance_report(self):

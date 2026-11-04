@@ -122,7 +122,7 @@ class DiscountTests(TenantTestCase):
     def test_staff_children_get_their_discount(self):
         user = User.objects.create_user(username='teacher1', password='x', tenant=self.school,
                                         email='family@example.com', is_staff_user=True)
-        Staff.objects.create(tenant=self.school, user=user, full_name='A Teacher')
+        Staff.objects.create(tenant=self.school, user=user, full_name='A TEACHER')
         FeeDiscount.objects.create(tenant=self.school, name='Staff children',
                                    applies_to=FeeDiscount.STAFF_CHILD, value=50)
         _, off, _, _ = apply_discounts(self.student, self.fees)
@@ -319,7 +319,7 @@ class ReceiptVerificationTests(TenantTestCase):
         response = self.client.get('/finance/verify/TIT-TESTREF1/',
                                    HTTP_HOST=self.host(self.school))
         self.assertContains(response, 'genuine')
-        self.assertContains(response, 'Student One')
+        self.assertContains(response, 'STUDENT ONE')
         self.assertContains(response, '25,000')
 
     def test_an_unknown_reference_is_not_confirmed(self):

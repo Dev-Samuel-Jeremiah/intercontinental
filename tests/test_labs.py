@@ -40,14 +40,14 @@ class Base(TenantTestCase):
         super().setUp()
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
-        self.tech_user = make_teacher(self.school, username='tech', full_name='Tunde Lab')
-        self.teacher = make_teacher(self.school, username='bisi', full_name='Bisi Chem')
+        self.tech_user = make_teacher(self.school, username='tech', full_name='TUNDE LAB')
+        self.teacher = make_teacher(self.school, username='bisi', full_name='BISI CHEM')
         set_current_tenant(self.school)
         self.tech = Staff.objects.get(user=self.tech_user)
         self.ss2 = make_class(self.school, 'SS 2A')
         self.chem = Subject.objects.create(tenant=self.school, name='Chemistry')
-        self.ada = make_student(self.school, 'A1', 'Ada Obi', school_class=self.ss2)
-        self.ben = make_student(self.school, 'B1', 'Ben Musa', school_class=self.ss2)
+        self.ada = make_student(self.school, 'A1', 'ADA OBI', school_class=self.ss2)
+        self.ben = make_student(self.school, 'B1', 'BEN MUSA', school_class=self.ss2)
         session = AcademicSession.objects.create(tenant=self.school, name='2026/2027', is_active=True)
         self.term = Term.objects.create(tenant=self.school, session=session, name='1st Term', is_active=True)
         set_current_tenant(self.school)
@@ -116,7 +116,7 @@ class BookingTests(Base):
     def test_cancelling(self):
         day = timezone.localdate() + timedelta(days=1)
         lb = svc.book(self.lab, self.teacher, q(date=day, start_time='09:00', end_time='10:00', purpose='Revision'))[0][0]
-        other = make_teacher(self.school, username='other', full_name='Other Teacher')
+        other = make_teacher(self.school, username='other', full_name='OTHER TEACHER')
         with self.assertRaises(svc.LabError):
             svc.cancel(lb, other)                                                  # not theirs
         svc.cancel(lb, self.teacher)
@@ -184,7 +184,7 @@ class SafetyTests(Base):
                                                             description='Acid splash on hand.', first_aid='Rinsed.'),
                                   [self.ada.id])
         self.assertTrue(inc.families_told)
-        self.assertTrue(Notification.objects.filter(title='Ada was involved in a lab incident',
+        self.assertTrue(Notification.objects.filter(title='ADA was involved in a lab incident',
                                                     student=self.ada).exists())
         with self.assertRaisesMessage(svc.LabError, 'Record what has been done'):
             svc.close_incident(inc, self.tech_user, '')
@@ -215,7 +215,7 @@ class PracticalTests(Base):
         data = q(**{f'r{a.id}_att': 'P', f'r{a.id}_c0': 5, f'r{a.id}_c1': 3, f'r{b.id}_att': 'A', f'r{b.id}_c0': 6,
                     'safety_briefing': 'on', 'finish': '1'})
         with self.assertRaises(svc.LabError):
-            svc.save_register(s, make_teacher(self.school, username='x', full_name='Not Theirs'), data)
+            svc.save_register(s, make_teacher(self.school, username='x', full_name='NOT THEIRS'), data)
         svc.save_register(s, self.teacher, data)
         a.refresh_from_db(); b.refresh_from_db(); s.refresh_from_db()
         self.assertEqual((a.score, b.score, s.status, s.safety_briefing), (8.0, None, 'DONE', True))
@@ -264,9 +264,9 @@ class ReadinessTests(Base):
     def test_readiness_flags_who_is_at_risk(self):
         data = svc.readiness(self.ss2, self.chem, self.term)
         rows = {r['student'].full_name: r for r in data['rows']}
-        self.assertEqual((rows['Ada Obi']['attendance'], rows['Ada Obi']['average'], rows['Ada Obi']['at_risk']), (100, 80, False))
-        self.assertEqual((rows['Ben Musa']['attendance'], rows['Ben Musa']['average'], rows['Ben Musa']['at_risk']), (50, 40, True))
-        self.assertEqual(rows['Ben Musa']['ca_percent'], 20.0)                    # absence counts as 0
+        self.assertEqual((rows['ADA OBI']['attendance'], rows['ADA OBI']['average'], rows['ADA OBI']['at_risk']), (100, 80, False))
+        self.assertEqual((rows['BEN MUSA']['attendance'], rows['BEN MUSA']['average'], rows['BEN MUSA']['at_risk']), (50, 40, True))
+        self.assertEqual(rows['BEN MUSA']['ca_percent'], 20.0)                    # absence counts as 0
         page = self.get(self.teacher, f'/labs/readiness/?class={self.ss2.id}&subject={self.chem.id}')
         self.assertContains(page, 'At risk')
 
@@ -289,5 +289,5 @@ class ReadinessTests(Base):
         parent = User.objects.create_user(username=f'parent_{self.ben.id}', password='x-pass-12345', tenant=self.school,
                                           is_parent=True)
         page = self.get(parent, '/labs/my/')
-        self.assertContains(page, 'Ben Musa')
-        self.assertNotContains(page, 'Ada Obi')
+        self.assertContains(page, 'BEN MUSA')
+        self.assertNotContains(page, 'ADA OBI')

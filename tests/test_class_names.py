@@ -26,8 +26,8 @@ class ClassesPageTests(TenantTestCase):
         return self.post(action='add', name=name)
 
     def test_any_name_is_accepted_and_tidied(self):
-        self.assertContains(self.create('  Bright   Sparks 2  '), 'Bright Sparks 2 created.')
-        self.assertTrue(Class.objects.filter(tenant=self.school, name='Bright Sparks 2').exists())
+        self.assertContains(self.create('  Bright   Sparks 2  '), 'BRIGHT SPARKS 2 created.')
+        self.assertTrue(Class.objects.filter(tenant=self.school, name='BRIGHT SPARKS 2').exists())
         self.create('JSS 1A')
         jss = Class.objects.get(name='JSS 1A')
         self.assertEqual((jss.level, jss.arm), ('JSS 1', 'A'))
@@ -51,28 +51,28 @@ class ClassesPageTests(TenantTestCase):
     def test_another_schools_class_does_not_block_the_name(self):
         other = make_school('beta')
         set_current_tenant(other)
-        Class.objects.create(tenant=other, name='Year 7')
+        Class.objects.create(tenant=other, name='YEAR 7')
         set_current_tenant(self.school)
-        self.assertContains(self.create('Year 7'), 'Year 7 created.')
+        self.assertContains(self.create('YEAR 7'), 'YEAR 7 created.')
 
     def test_only_an_empty_class_can_be_deleted(self):
-        empty = Class.objects.create(tenant=self.school, name='Spare')
-        self.assertContains(self.post(action='delete', class_id=empty.pk), 'Spare deleted.')
+        empty = Class.objects.create(tenant=self.school, name='SPARE')
+        self.assertContains(self.post(action='delete', class_id=empty.pk), 'SPARE deleted.')
         self.assertFalse(Class.objects.filter(pk=empty.pk).exists())
 
-        full = Class.objects.create(tenant=self.school, name='Full')
-        make_student(self.school, 'A1', 'Ada Obi', school_class=full)
+        full = Class.objects.create(tenant=self.school, name='FULL')
+        make_student(self.school, 'A1', 'ADA OBI', school_class=full)
         page = self.post(action='delete', class_id=full.pk)
         self.assertContains(page, 'still has 1 student')
         self.assertTrue(Class.objects.filter(pk=full.pk).exists())
 
     def test_the_old_delete_link_no_longer_deletes(self):
-        cls = Class.objects.create(tenant=self.school, name='Spare')
+        cls = Class.objects.create(tenant=self.school, name='SPARE')
         self.client.get(f'/classes/delete/{cls.pk}/', HTTP_HOST=self.host(self.school))
         self.assertTrue(Class.objects.filter(pk=cls.pk).exists())
 
     def test_teachers_cannot_add_or_delete(self):
-        cls = Class.objects.create(tenant=self.school, name='Spare')
+        cls = Class.objects.create(tenant=self.school, name='SPARE')
         self.client.force_login(make_teacher(self.school))
         self.post(action='add', name='Sneaky')
         self.post(action='delete', class_id=cls.pk)
@@ -87,7 +87,7 @@ class EditClassTests(TenantTestCase):
         self.school = make_school('alpha')
         self.client.force_login(make_admin(self.school))
         set_current_tenant(self.school)
-        self.cls = Class.objects.create(tenant=self.school, name='Grade 1A', level='Grade 1', arm='A')
+        self.cls = Class.objects.create(tenant=self.school, name='GRADE 1A', level='GRADE 1', arm='A')
 
     def edit(self, **data):
         return self.client.post(URL, {'action': 'edit', 'class_id': self.cls.pk, 'level': self.cls.level,
@@ -99,20 +99,20 @@ class EditClassTests(TenantTestCase):
         self.assertContains(page, 'name="action" value="edit"')
 
     def test_renaming_moves_level_and_arm_with_the_name(self):
-        self.assertContains(self.edit(name='  JSS 1B '), 'Grade 1A is now JSS 1B.')
+        self.assertContains(self.edit(name='  JSS 1B '), 'GRADE 1A is now JSS 1B.')
         self.cls.refresh_from_db()
         self.assertEqual((self.cls.name, self.cls.level, self.cls.arm), ('JSS 1B', 'JSS 1', 'B'))
 
     def test_name_level_and_arm_can_be_set_together(self):
-        self.edit(name='Bright Sparks', level='Grade 1', arm='Bright Sparks')
+        self.edit(name='BRIGHT SPARKS', level='GRADE 1', arm='BRIGHT SPARKS')
         self.cls.refresh_from_db()
-        self.assertEqual((self.cls.name, self.cls.level, self.cls.arm), ('Bright Sparks', 'Grade 1', 'Bright Sparks'))
+        self.assertEqual((self.cls.name, self.cls.level, self.cls.arm), ('BRIGHT SPARKS', 'GRADE 1', 'BRIGHT SPARKS'))
 
     def test_bad_names_are_refused(self):
-        Class.objects.create(tenant=self.school, name='Grade 2')
+        Class.objects.create(tenant=self.school, name='GRADE 2')
         self.assertContains(self.edit(name='grade 2'), 'A class called &quot;grade 2&quot; already exists.')
         self.assertContains(self.edit(name=' '), 'Type the name of the class.')
-        self.assertContains(self.edit(name='Grade 1A', arm='x' * 31), 'is too long')
+        self.assertContains(self.edit(name='GRADE 1A', arm='x' * 31), 'is too long')
         self.cls.refresh_from_db()
-        self.assertEqual((self.cls.name, self.cls.arm), ('Grade 1A', 'A'))
-        self.assertContains(self.edit(name='grade 1a'), 'grade 1a')        # its own name in new capitals is fine
+        self.assertEqual((self.cls.name, self.cls.arm), ('GRADE 1A', 'A'))
+        self.assertContains(self.edit(name='grade 1a'), 'GRADE 1A saved.')  # its own name, typed in small letters

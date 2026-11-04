@@ -23,9 +23,9 @@ class Base(TenantTestCase):
         super().setUp()
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
-        self.teacher_user = make_teacher(self.school, 'chidi', full_name='Chidi Okafor')
+        self.teacher_user = make_teacher(self.school, 'chidi', full_name='CHIDI OKAFOR')
         self.teacher = Staff.objects.get(user=self.teacher_user)
-        self.other_user = make_teacher(self.school, 'aisha', full_name='Aisha Danjuma')
+        self.other_user = make_teacher(self.school, 'aisha', full_name='AISHA DANJUMA')
         self.today = timezone.localdate()
 
     def submit(self, staff=None, period='DAILY', day=None, text=WORK):
@@ -56,7 +56,7 @@ class WritingTests(Base):
         r = rpt.save(r, {'work_done': WORK}, submit=True)
         self.assertEqual(r.status, 'SUBMITTED')
         self.assertEqual([n.title for n in notify.visible_to(self.admin, self.school).filter(kind='report')],
-                         ['Daily report from Chidi Okafor'])
+                         ['Daily report from CHIDI OKAFOR'])
 
     def test_one_report_per_period_and_edits_update_it(self):
         self.submit()
@@ -104,7 +104,7 @@ class ReviewTests(Base):
         self.assertEqual(self._get('/hr/reports/write/?period=daily')['Location'], f'/hr/reports/{r.pk}/')
 
     def test_you_cannot_review_your_own_report(self):
-        admin_staff = Staff.objects.create(tenant=self.school, user=self.admin, full_name='Head Teacher', role='ADMIN')
+        admin_staff = Staff.objects.create(tenant=self.school, user=self.admin, full_name='HEAD TEACHER', role='ADMIN')
         r = self.submit(staff=admin_staff)
         with self.assertRaisesMessage(rpt.ReportError, 'Someone else'):
             rpt.review(r, self.admin)
@@ -127,7 +127,7 @@ class RegisterTests(Base):
         rpt.save(rpt.report_for(other, 'DAILY', monday), {'work_done': 'Started…'})   # draft only
         rows, counts, closed, _ = rpt.register(self.school, 'DAILY', monday)
         states = {r['staff'].full_name: r['state'] for r in rows}
-        self.assertEqual((states['Chidi Okafor'], states['Aisha Danjuma']), ('submitted', 'draft'))
+        self.assertEqual((states['CHIDI OKAFOR'], states['AISHA DANJUMA']), ('submitted', 'draft'))
         self.assertEqual((counts['in'], counts['to_review'], counts['outstanding']), (1, 1, 1))
         self.assertFalse(closed)
 
@@ -137,13 +137,13 @@ class RegisterTests(Base):
                                   start_date=monday, end_date=monday, status='APPROVED')
         rows, _, _, _ = rpt.register(self.school, 'DAILY', monday)
         states = {r['staff'].full_name: r['state'] for r in rows}
-        self.assertEqual((states['Chidi Okafor'], states['Aisha Danjuma']), ('overdue', 'leave'))
+        self.assertEqual((states['CHIDI OKAFOR'], states['AISHA DANJUMA']), ('overdue', 'leave'))
         _, _, closed, _ = rpt.register(self.school, 'DAILY', monday + timedelta(days=5))     # Saturday
         self.assertTrue(closed)
 
     def test_the_register_page(self):
         self.submit()
         resp = self._get('/hr/reports/', user=self.admin)
-        self.assertContains(resp, 'Chidi Okafor')
+        self.assertContains(resp, 'CHIDI OKAFOR')
         self.assertContains(resp, 'Review')
         self.assertContains(self._get('/hr/reports/?period=weekly', user=self.admin), 'Weekly register')

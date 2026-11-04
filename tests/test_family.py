@@ -36,16 +36,16 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.admin.email = 'head@example.com'
         self.admin.save()
-        self.t_user = make_teacher(self.school, username='alphat', full_name='Mrs Ade')
+        self.t_user = make_teacher(self.school, username='alphat', full_name='MRS ADE')
         self.t_user.email = 'ade@example.com'
         self.t_user.save()
         self.jss1 = make_class(self.school, 'JSS 1A')
         self.jss2 = make_class(self.school, 'JSS 2A')
-        self.ada = make_student(self.school, 'A/001', full_name='Ada Obi', school_class=self.jss1,
+        self.ada = make_student(self.school, 'A/001', full_name='ADA OBI', school_class=self.jss1,
                                 parent_email='mum@example.com')
-        self.ben = make_student(self.school, 'A/002', full_name='Ben Obi', school_class=self.jss2,
+        self.ben = make_student(self.school, 'A/002', full_name='BEN OBI', school_class=self.jss2,
                                 parent_email='mum@example.com')
-        self.chi = make_student(self.school, 'A/003', full_name='Chi Eze', school_class=self.jss1,
+        self.chi = make_student(self.school, 'A/003', full_name='CHI EZE', school_class=self.jss1,
                                 parent_email='eze@example.com')
         set_current_tenant(self.school)
         self.teacher = Staff.objects.get(user=self.t_user)
@@ -151,7 +151,7 @@ class AppointmentTests(Base):
 
     def test_teachers_page_and_booking(self):
         self.client.force_login(self.parent)
-        self.assertContains(self._get('/family/teachers/'), 'Mrs Ade')
+        self.assertContains(self._get('/family/teachers/'), 'MRS ADE')
         self.assertEqual(len(svc.free_slots(self.teacher, self.day)), 4)
         mail.outbox.clear()
         self._post('/family/book/', {'student': self.ada.pk, 'staff': self.teacher.pk,
@@ -164,7 +164,7 @@ class AppointmentTests(Base):
         self.assertEqual(len(svc.free_slots(self.teacher, self.day)), 3)
         with self.assertRaises(svc.FamilyError):
             svc.book(self.parent2, self.chi, self.teacher, self.day, time(14, 15), 'PHONE', 'Hi')
-        with self.assertRaises(svc.FamilyError):      # Ben is in JSS 2A — not Mrs Ade's class
+        with self.assertRaises(svc.FamilyError):      # Ben is in JSS 2A — not MRS ADE's class
             svc.book(self.parent, self.ben, self.teacher, self.day, time(14, 30), 'PHONE', 'Hi')
         mail.outbox.clear()
         self._post('/family/book/', {'action': 'cancel', 'id': appt.pk})

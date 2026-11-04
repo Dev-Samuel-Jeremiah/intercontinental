@@ -37,13 +37,13 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.jss1 = make_class(self.school, 'JSS 1A')
         set_current_tenant(self.school)
-        self.ada = make_student(self.school, 'STU001', full_name='Ada Bello', school_class=self.jss1,
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO', school_class=self.jss1,
                                 parent_email='mum@example.com')
-        self.ada.parent_name, self.ada.parent_phone = 'Ngozi Bello', '08031234567'
+        self.ada.parent_name, self.ada.parent_phone = 'NGOZI BELLO', '08031234567'
         self.ada.save()
-        self.dad = Guardian.objects.create(tenant=self.school, student=self.ada, full_name='Musa Bello',
+        self.dad = Guardian.objects.create(tenant=self.school, student=self.ada, full_name='MUSA BELLO',
                                            relationship='FATHER', phone='08055551234', can_pick_up=True)
-        self.uncle = Guardian.objects.create(tenant=self.school, student=self.ada, full_name='Uncle Tunde',
+        self.uncle = Guardian.objects.create(tenant=self.school, student=self.ada, full_name='UNCLE TUNDE',
                                              relationship='OTHER', phone='08077770000', can_pick_up=False,
                                              note='Court order — never release to him')
         self.cfg = SafetySettings.objects.create(tenant=self.school, school_ends_at=time(14, 0))
@@ -54,8 +54,8 @@ class ReleaseTests(Base):
     def test_the_main_contact_may_collect(self):
         with mock.patch('communications.services.send_sms', return_value=(True, 'ok')) as sms:
             r = svc.release(self.ada, self.admin, collector='main')
-        self.assertEqual((r.collector_name, r.checked_by), ('Ngozi Bello', 'LIST'))
-        self.assertIn('Ada Bello was collected by Ngozi Bello', sms.call_args.args[1])
+        self.assertEqual((r.collector_name, r.checked_by), ('NGOZI BELLO', 'LIST'))
+        self.assertIn('ADA BELLO was collected by NGOZI BELLO', sms.call_args.args[1])
         r.refresh_from_db()
         self.assertTrue(r.parent_notified)
 
@@ -95,7 +95,7 @@ class ReleaseTests(Base):
         with mock.patch('safety.services.is_early', return_value=True):
             r = svc.release(self.ada, self.admin, collector='main', reason='Dentist')
         self.assertTrue(r.early)
-        self.assertIn('with Ngozi Bello — Dentist', Attendance.objects.get().remarks)
+        self.assertIn('with NGOZI BELLO — Dentist', Attendance.objects.get().remarks)
 
     def test_a_child_who_has_left_cannot_be_released(self):
         change_status(self.ada, 'Withdrawn', reason='Moved')
@@ -175,8 +175,8 @@ class RollCallTests(Base):
 
     def setUp(self):
         super().setUp()
-        self.tobi = make_student(self.school, 'STU002', full_name='Tobi', school_class=self.jss1)
-        self.away = make_student(self.school, 'STU003', full_name='Away', school_class=self.jss1)
+        self.tobi = make_student(self.school, 'STU002', full_name='TOBI', school_class=self.jss1)
+        self.away = make_student(self.school, 'STU003', full_name='AWAY', school_class=self.jss1)
         Attendance.objects.create(tenant=self.school, student=self.away, school_class=self.jss1,
                                   date=timezone.localdate(), status='A')
         self.teacher = make_teacher(self.school)
@@ -185,12 +185,12 @@ class RollCallTests(Base):
     def test_who_is_expected(self):
         roll = svc.start_roll_call(self.school, 'Fire drill', 'DRILL', user=self.admin)
         students, staff, absent, left = svc.expected(roll)
-        self.assertEqual({s.full_name for s in students}, {'Ada Bello', 'Tobi'})
+        self.assertEqual({s.full_name for s in students}, {'ADA BELLO', 'TOBI'})
         self.assertEqual(absent, 1)
         self.assertEqual(len(staff), Staff.objects.filter(tenant=self.school).count())
 
     def test_a_child_collected_earlier_is_not_expected(self):
-        PickupRelease.objects.create(tenant=self.school, student=self.tobi, collector_name='Mum',
+        PickupRelease.objects.create(tenant=self.school, student=self.tobi, collector_name='MUM',
                                      checked_by='LIST', released_at=timezone.now() - timedelta(minutes=5))
         roll = svc.start_roll_call(self.school, 'Drill', 'DRILL')
         students, _staff, _a, left = svc.expected(roll)
@@ -282,7 +282,7 @@ class PageTests(Base):
     def test_the_desk_shows_who_may_collect(self):
         self.client.force_login(self.admin)
         page = self._get(f'/safety/pickup/?student={self.ada.id}')
-        self.assertContains(page, 'Musa Bello')
+        self.assertContains(page, 'MUSA BELLO')
         self.assertContains(page, 'NOT allowed')
         self.assertContains(page, 'Court order')
 
@@ -290,7 +290,7 @@ class PageTests(Base):
         self.client.force_login(self.admin)
         response = self._post('/safety/pickup/', {'student_id': self.ada.id, 'collector': str(self.dad.id)},
                               follow=True)
-        self.assertContains(response, 'released to Musa Bello')
+        self.assertContains(response, 'released to MUSA BELLO')
         self.assertEqual(PickupRelease.objects.get().released_by, self.admin)
 
     def test_a_teacher_without_gate_rights_cannot_release(self):
@@ -363,7 +363,7 @@ class PageTests(Base):
         buf = io.BytesIO(); img.save(buf, 'JPEG')
         self.client.force_login(self.admin)
         self._post(f'/students/{self.ada.id}/guardians/', {
-            'action': 'edit', 'guardian_id': self.dad.id, 'full_name': 'Musa Bello', 'relationship': 'FATHER',
+            'action': 'edit', 'guardian_id': self.dad.id, 'full_name': 'MUSA BELLO', 'relationship': 'FATHER',
             'phone': '08055551234', 'contact_by': 'BOTH', 'can_pick_up': '1',
             'photo': SimpleUploadedFile('dad.jpg', buf.getvalue(), content_type='image/jpeg')})
         self.dad.refresh_from_db()

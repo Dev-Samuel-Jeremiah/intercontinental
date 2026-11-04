@@ -37,8 +37,8 @@ class Base(TenantTestCase):
                                         is_active=True)
         self.subject = Subject.objects.create(tenant=self.school, name='Mathematics')
         ClassSubject.objects.create(tenant=self.school, school_class=self.jss1, subject=self.subject)
-        self.ada = make_student(self.school, 'S1', full_name='Ada Bello', school_class=self.jss1)
-        self.bola = make_student(self.school, 'S2', full_name='Bola Ade', school_class=self.jss1)
+        self.ada = make_student(self.school, 'S1', full_name='ADA BELLO', school_class=self.jss1)
+        self.bola = make_student(self.school, 'S2', full_name='BOLA ADE', school_class=self.jss1)
         set_current_tenant(self.school)
         now = timezone.now()
         self.exam = Exam.objects.create(tenant=self.school, title='Maths exam', subject=self.subject,
@@ -199,10 +199,10 @@ class InvigilationTests(Base):
         engine.record_event(a, 'HIDDEN', 12)
         data = engine.console(self.part)
         rows = {r['student'].full_name: r for r in data['rows']}
-        self.assertEqual(rows['Ada Bello']['state'], 'writing')
-        self.assertEqual((rows['Ada Bello']['answered'], rows['Ada Bello']['events']), (1, 1))
-        self.assertTrue(rows['Ada Bello']['connected'])
-        self.assertEqual(rows['Bola Ade']['state'], 'not_started')
+        self.assertEqual(rows['ADA BELLO']['state'], 'writing')
+        self.assertEqual((rows['ADA BELLO']['answered'], rows['ADA BELLO']['events']), (1, 1))
+        self.assertTrue(rows['ADA BELLO']['connected'])
+        self.assertEqual(rows['BOLA ADE']['state'], 'not_started')
         self.assertEqual(data['counts'], {'not_started': 1, 'writing': 1, 'submitted': 0})
 
     def test_console_pages_and_actions(self):
@@ -210,7 +210,7 @@ class InvigilationTests(Base):
         self._answer(a, self.questions[0])
         self.client.force_login(self.admin)
         url = f'/cbt/admin/exams/{self.exam.id}/invigilate/'
-        self.assertContains(self._get(url), 'Ada Bello')
+        self.assertContains(self._get(url), 'ADA BELLO')
         d = json.loads(self._get(url + '?format=json').content)
         self.assertEqual(d['counts']['writing'], 1)
         self._post(url + f'?part={self.part.id}', {'attempt_id': a.id, 'action': 'extend', 'minutes': 5})

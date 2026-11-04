@@ -109,7 +109,7 @@ class MistakesAndDailyTests(QuizBase):
             practice.start(self.ada, [], 'MISTAKES')
 
     def test_daily_challenge_is_shared_and_once_a_day(self):
-        bola = make_student(self.school, 'S2', full_name='Bola Ade', school_class=self.ss1)
+        bola = make_student(self.school, 'S2', full_name='BOLA ADE', school_class=self.ss1)
         a = practice.start(self.ada, [], 'DAILY')
         b = practice.start(bola, [], 'DAILY')
         self.assertEqual(a.total, practice.DAILY_SIZE)
@@ -140,14 +140,14 @@ class StreakAndBoardTests(QuizBase):
         self.assertEqual(practice.streak(self.ada), 4)
 
     def test_class_leaderboard(self):
-        bola = make_student(self.school, 'S2', full_name='Bola Ade', school_class=self.ss1)
-        junior = make_student(self.school, 'J1', full_name='Junior Kid', school_class=self.jss1)
+        bola = make_student(self.school, 'S2', full_name='BOLA ADE', school_class=self.ss1)
+        junior = make_student(self.school, 'J1', full_name='JUNIOR KID', school_class=self.jss1)
         self._done(self.ada, 1, 30)
         self._done(bola, 1, 50)
         self._done(bola, 20, 100)                                      # outside this week
         self._done(junior, 1, 999)                                     # another class
         top, me = practice.leaderboard(self.ada)
-        self.assertEqual([(r['name'], r['points']) for r in top], [('Bola Ade', 50), ('Ada Bello', 30)])
+        self.assertEqual([(r['name'], r['points']) for r in top], [('BOLA ADE', 50), ('ADA BELLO', 30)])
         self.assertEqual(me['rank'], 2)
         top, _ = practice.leaderboard(self.ada, days=None)
         self.assertEqual(top[0]['points'], 150)

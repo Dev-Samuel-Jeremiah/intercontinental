@@ -64,8 +64,8 @@ class CleaningTests(Base):
 
     def test_headers_are_matched_loosely_and_blank_lines_skipped(self):
         rows, unknown = bi.read_rows(xlsx([['Student Name', 'Adm No', 'Favourite Colour'],
-                                           ['Amina Bello', 'A1', 'blue'], [None, None, None]]), 'students')
-        self.assertEqual(rows, [(2, {'full_name': 'Amina Bello', 'admission_number': 'A1'})])
+                                           ['AMINA BELLO', 'A1', 'blue'], [None, None, None]]), 'students')
+        self.assertEqual(rows, [(2, {'full_name': 'AMINA BELLO', 'admission_number': 'A1'})])
         self.assertEqual(unknown, ['Favourite Colour'])
 
     def test_files_that_cannot_be_used(self):
@@ -78,7 +78,7 @@ class CleaningTests(Base):
 
     def test_csv(self):
         buf = io.StringIO()
-        csv.writer(buf).writerows([['Full Name', 'Class'], ['Amina Bello', 'JSS 1A']])
+        csv.writer(buf).writerows([['Full Name', 'Class'], ['AMINA BELLO', 'JSS 1A']])
         rows, _ = bi.read_rows(SimpleUploadedFile('a.csv', buf.getvalue().encode()), 'students')
         self.assertEqual(rows[0][1]['class_name'], 'JSS 1A')
 
@@ -90,7 +90,7 @@ class StudentTests(Base):
         return bi.validate_students(self.school, parsed, create_classes)
 
     def test_problems_are_reported_per_row(self):
-        make_student(self.school, 'TAKEN1', 'Old Student')
+        make_student(self.school, 'TAKEN1', 'OLD STUDENT')
         checks, _ = self.check([
             ['Full Name', 'Gender', 'Admission Number', 'Class', 'Parent Email'],
             ['Good Pupil', 'F', '', 'jss 1a', ''],
@@ -104,12 +104,12 @@ class StudentTests(Base):
     def test_import_creates_students_with_logins(self):
         checks, new = self.check([
             ['Full Name', 'Class', 'Parent Phone', 'Admission Number'],
-            ['Amina Bello', 'JSS 1A', 8031234567, ''],
+            ['AMINA BELLO', 'JSS 1A', 8031234567, ''],
             ['Musa Bello', 'SS 2B', '', 'MB-1'],
         ], create_classes=True)
         self.assertEqual(new, ['SS 2B'])
         created = bi.import_students(self.school, checks, new)
-        amina = Student.objects.get(full_name='Amina Bello')
+        amina = Student.objects.get(full_name='AMINA BELLO')
         self.assertEqual((amina.admission_number, amina.class_assigned, amina.parent_phone),
                          ('STU0001', self.jss1, '08031234567'))
         self.assertEqual(Student.objects.get(admission_number='MB-1').class_assigned.name, 'SS 2B')
@@ -118,7 +118,7 @@ class StudentTests(Base):
         self.assertEqual(amina.parent_term_password, created[0]['parent_password'])
 
     def test_generated_admission_numbers_never_reuse_one(self):
-        make_student(self.school, 'STU0007', 'Old Student')
+        make_student(self.school, 'STU0007', 'OLD STUDENT')
         self.assertEqual(bi.next_admission_numbers(self.school, 2), ['STU0008', 'STU0009'])
 
     def test_duplicates_within_the_file(self):
@@ -129,14 +129,14 @@ class StudentTests(Base):
     def test_the_whole_flow_through_the_pages(self):
         r = self._get('/import/students/template.xlsx')
         self.assertIn('Students', openpyxl.load_workbook(io.BytesIO(r.content)).sheetnames)
-        r = self._post('/students/import/', {'file': xlsx([['Full Name', 'Class'], ['Amina Bello', 'JSS 1A'],
-                                                           ['Nobody', 'JSS 9Z']])})
+        r = self._post('/students/import/', {'file': xlsx([['Full Name', 'Class'], ['AMINA BELLO', 'JSS 1A'],
+                                                           ['NOBODY', 'JSS 9Z']])})
         self.assertContains(r, 'Import 1 student')
-        self.assertFalse(Student.objects.filter(full_name='Amina Bello').exists())     # preview saves nothing
+        self.assertFalse(Student.objects.filter(full_name='AMINA BELLO').exists())     # preview saves nothing
         r = self._post('/students/import/confirm/')
         self.assertEqual(r['Location'], '/students/import/done/')
-        amina = Student.objects.get(full_name='Amina Bello')
-        self.assertFalse(Student.objects.filter(full_name='Nobody').exists())
+        amina = Student.objects.get(full_name='AMINA BELLO')
+        self.assertFalse(Student.objects.filter(full_name='NOBODY').exists())
         self.assertContains(self._get('/students/import/done/'), amina.admission_number)
         sheet = openpyxl.load_workbook(io.BytesIO(self._get('/import/students/logins.xlsx').content)).active
         self.assertEqual(sheet.cell(row=5, column=1).value, amina.admission_number)
@@ -161,8 +161,8 @@ class StaffTests(Base):
         Campus.objects.create(tenant=self.school, name='Secondary')
         checks = self.check([
             ['Full Name', 'Role', 'Username', 'Section', 'Phone'],
-            ['Chidi Okafor', 'Teacher', '', 'secondary', '08031112222'],
-            ['Chidi Okafor', 'Principal', '', '', ''],
+            ['CHIDI OKAFOR', 'Teacher', '', 'secondary', '08031112222'],
+            ['CHIDI OKAFOR', 'Principal', '', '', ''],
             ['Aisha Danjuma', 'Cleaner', 'admin1', 'Annex', ''],
         ])
         self.assertEqual((checks[0].data['username'], checks[0].data['section']), ('chidi.okafor', 'Secondary'))
@@ -173,16 +173,16 @@ class StaffTests(Base):
     def test_import_creates_staff_who_must_change_password(self):
         Campus.objects.create(tenant=self.school, name='Secondary')
         checks = self.check([['Full Name', 'Role', 'Section', 'Phone', 'Job Title'],
-                             ['Chidi Okafor', 'Teacher', 'Secondary', '08031112222', 'Maths Teacher']])
+                             ['CHIDI OKAFOR', 'Teacher', 'Secondary', '08031112222', 'Maths Teacher']])
         created = bi.import_staff(self.school, checks)
-        staff = Staff.objects.get(full_name='Chidi Okafor')
+        staff = Staff.objects.get(full_name='CHIDI OKAFOR')
         self.assertTrue(staff.user.must_change_password)
         self.assertTrue(staff.user.check_password(created[0]['temporary_password']))
         self.assertEqual((staff.record.phone, staff.record.job_title), ('08031112222', 'Maths Teacher'))
         self.assertEqual([c.name for c in staff.campuses.all()], ['Secondary'])
 
     def test_staff_sign_in_then_change_password(self):
-        self._post('/staff/import/', {'file': xlsx([['Full Name', 'Role'], ['Chidi Okafor', 'Teacher']])})
+        self._post('/staff/import/', {'file': xlsx([['Full Name', 'Role'], ['CHIDI OKAFOR', 'Teacher']])})
         self._post('/staff/import/confirm/')
         temp = self.client.session['import_staff_done']['created'][0]['temporary_password']
         self.client.logout()

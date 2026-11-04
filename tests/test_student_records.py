@@ -31,7 +31,7 @@ class RecordsBase(TenantTestCase):
         self.jss1 = make_class(self.school, 'JSS 1')
         self.jss2 = make_class(self.school, 'JSS 2')
         set_current_tenant(self.school)
-        self.ada = make_student(self.school, 'STU001', full_name='Ada Bello',
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO',
                                 school_class=self.jss1, parent_email='bello@example.com')
 
     def _refresh(self, *objs):
@@ -101,13 +101,13 @@ class ChangeHistoryTests(RecordsBase):
 
     def test_an_edit_records_old_and_new_values(self):
         self.ada.parent_phone = '08031234567'
-        self.ada.full_name = 'Adaeze Bello'
+        self.ada.full_name = 'ADAEZE BELLO'
         with audit_source('Edit', self.admin):
             self.ada.save()
         rows = {c.field: c for c in StudentChange.objects.all()}
         self.assertEqual(set(rows), {'parent_phone', 'full_name'})
         self.assertEqual((rows['full_name'].old_value, rows['full_name'].new_value),
-                         ('Ada Bello', 'Adaeze Bello'))
+                         ('ADA BELLO', 'ADAEZE BELLO'))
         self.assertEqual(rows['full_name'].changed_by, self.admin)
 
     def test_saving_without_changes_records_nothing(self):
@@ -140,9 +140,9 @@ class ChangeHistoryTests(RecordsBase):
 class ProfileDataTests(RecordsBase):
 
     def test_siblings_are_found_by_parent_email(self):
-        tobi = make_student(self.school, 'STU002', full_name='Tobi Bello',
+        tobi = make_student(self.school, 'STU002', full_name='TOBI BELLO',
                             parent_email='bello@example.com')
-        make_student(self.school, 'STU003', full_name='Stranger')
+        make_student(self.school, 'STU003', full_name='STRANGER')
         self.assertEqual(profile.siblings(self.ada), [tobi])
 
     def test_attendance_counts_this_term_and_overall(self):
@@ -198,10 +198,10 @@ class OnTheRollTests(RecordsBase):
 
     def setUp(self):
         super().setUp()
-        self.gone = make_student(self.school, 'STU009', full_name='Gone Student',
+        self.gone = make_student(self.school, 'STU009', full_name='GONE STUDENT',
                                  school_class=self.jss1)
         change_status(self.gone, 'Withdrawn', reason='Moved', user=self.admin)
-        self.away = make_student(self.school, 'STU010', full_name='Away Student',
+        self.away = make_student(self.school, 'STU010', full_name='AWAY STUDENT',
                                  school_class=self.jss1)
         change_status(self.away, 'Suspended', reason='Fighting', user=self.admin)
 
@@ -211,9 +211,9 @@ class OnTheRollTests(RecordsBase):
         response = self.client.get(f'/mark/{self.jss1.id}/', HTTP_HOST=self.host(self.school))
         self.assertEqual(response.status_code, 200)
         names = [s.full_name for s in response.context['students']]
-        self.assertIn('Ada Bello', names)
-        self.assertIn('Away Student', names)            # suspended: still on the register
-        self.assertNotIn('Gone Student', names)
+        self.assertIn('ADA BELLO', names)
+        self.assertIn('AWAY STUDENT', names)            # suspended: still on the register
+        self.assertNotIn('GONE STUDENT', names)
 
     def test_a_suspended_childs_parents_still_get_fee_messages(self):
         enrolled = Student.objects.filter(status__in=ENROLLED_STATUSES)
@@ -296,14 +296,14 @@ class ProfilePageTests(RecordsBase):
     def test_the_alumni_register_and_export(self):
         change_status(self.ada, 'Graduated', effective_on=date(2026, 7, 20),
                       destination='UNILAG', user=self.admin)
-        make_student(self.school, 'STU002', full_name='Still Here', school_class=self.jss1)
+        make_student(self.school, 'STU002', full_name='STILL HERE', school_class=self.jss1)
         self.client.force_login(self.admin)
         page = self._get('/students/alumni/?year=2026')
-        self.assertEqual([s.full_name for s in page.context['alumni']], ['Ada Bello'])
+        self.assertEqual([s.full_name for s in page.context['alumni']], ['ADA BELLO'])
         csv_text = self._get('/students/alumni/export/?year=2026').content.decode()
-        self.assertIn('Ada Bello,STU001', csv_text)
+        self.assertIn('ADA BELLO,STU001', csv_text)
         self.assertIn('UNILAG', csv_text)
-        self.assertNotIn('Still Here', csv_text)
+        self.assertNotIn('STILL HERE', csv_text)
 
     def test_promotion_is_recorded_in_the_history(self):
         self.client.force_login(self.admin)

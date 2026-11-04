@@ -86,10 +86,10 @@ class CoverTests(Base):
     def test_free_teachers_exclude_busy_and_prefer_subject_teachers(self):
         self._leave()
         free = [r['staff'].full_name for r in sf.free_teachers(self.lesson, self.day)]
-        self.assertNotIn('Busy', free)
-        self.assertNotIn('Absent', free)
-        self.assertEqual(free[0], 'Maths2')
-        self.assertIn('Free', free)
+        self.assertNotIn('BUSY', free)
+        self.assertNotIn('ABSENT', free)
+        self.assertEqual(free[0], 'MATHS2')
+        self.assertIn('FREE', free)
 
     @override_settings(RUN_TASKS_EAGERLY=True)
     def test_assign_emails_and_blocks_double_booking(self):
@@ -119,7 +119,7 @@ class CoverTests(Base):
         self.client.force_login(self.users['Free'])
         r = self._get(f'/timetable/lessons/?date={self.day.isoformat()}')
         self.assertContains(r, "You're covering")
-        self.assertContains(r, 'for Absent')
+        self.assertContains(r, 'for ABSENT')
         r = self._get(f'/timetable/lessons/{self.lesson.id}/register/?date={self.day.isoformat()}')
         self.assertEqual(r.status_code, 200)
         # Without the cover, they can't.
@@ -244,7 +244,7 @@ class ClubTests(Base):
         self.client.force_login(self.users['Free'])
         self._post(f'/curriculum/clubs/{self.club.id}/', {'action': 'add', 'student_ids': [self.kids[0].id]})
         self.assertTrue(ClubMember.objects.exists())
-        self.assertContains(self._get(f'/curriculum/clubs/{self.club.id}/?class={self.jss1.id}'), 'Kid 1')
+        self.assertContains(self._get(f'/curriculum/clubs/{self.club.id}/?class={self.jss1.id}'), 'KID 1')
 
     def test_admin_creates_and_family_sees_clubs(self):
         self.client.force_login(self.admin)

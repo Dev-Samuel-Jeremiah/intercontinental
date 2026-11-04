@@ -34,7 +34,7 @@ class Base(TenantTestCase):
                     self._q(subject, topic, f'{subject.name} {topic} {i}', level='SS 1')
         self._q(self.maths, 'Algebra', 'Junior question', level='JSS 1')
         self._q(self.maths, 'Algebra', 'Teacher only', level='', for_practice='')
-        self.ada = make_student(self.school, 'S1', full_name='Ada Bello', school_class=self.ss1,
+        self.ada = make_student(self.school, 'S1', full_name='ADA BELLO', school_class=self.ss1,
                                 parent_email='mum@example.com')
         set_current_tenant(self.school)
 
@@ -154,7 +154,7 @@ class MasteryTests(Base):
     def test_class_view_finds_who_needs_help(self):
         data = practice.class_mastery(self.ss1, self.maths)
         geo = next(a for a in data['averages'] if a['topic'] == 'Geometry')
-        self.assertEqual((geo['percent'], [s.full_name for s in geo['weak']]), (0, ['Ada Bello']))
+        self.assertEqual((geo['percent'], [s.full_name for s in geo['weak']]), (0, ['ADA BELLO']))
 
     def test_exam_answers_on_bank_questions_count(self):
         from cbt.models import Exam, ExamAttempt, ExamPart, Question, StudentAnswer

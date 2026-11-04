@@ -26,9 +26,9 @@ class Base(TenantTestCase):
         cache.clear()
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
-        self.ada = make_teacher(self.school, username='ada', full_name='Ada Obi')
-        self.ben = make_teacher(self.school, username='ben', full_name='Ben Musa')
-        self.cal = make_teacher(self.school, username='cal', full_name='Cal Eze')
+        self.ada = make_teacher(self.school, username='ada', full_name='ADA OBI')
+        self.ben = make_teacher(self.school, username='ben', full_name='BEN MUSA')
+        self.cal = make_teacher(self.school, username='cal', full_name='CAL EZE')
         set_current_tenant(self.school)
 
     def login(self, user):
@@ -64,7 +64,7 @@ class CommunityTests(Base):
         chat.send(news, self.admin, self.school, 'Staff meeting on Friday.')
 
     def test_students_and_parents_are_kept_out(self):
-        pupil = make_student(self.school, 'S1', 'Pupil One')
+        pupil = make_student(self.school, 'S1', 'PUPIL ONE')
         self.login(pupil.user)
         self.assertRedirects(self.get('/staff-chat/'), '/dashboard/', fetch_redirect_response=False)
         self.assertEqual(self.get('/staff-chat/api/poll/').status_code, 403)
@@ -86,7 +86,7 @@ class MessagingTests(Base):
         self.assertEqual((code, first['name'], first['mine']), (200, 'You', True))
         self.login(self.ben)
         code, r = self.api(f'/staff-chat/api/rooms/{self.everyone.id}/send/', {'body': 'In the staff room', 'reply_to': first['id']})
-        self.assertEqual(r['message']['reply']['name'], 'Ada Obi')
+        self.assertEqual(r['message']['reply']['name'], 'ADA OBI')
         _, r = self.api(f'/staff-chat/api/messages/{first["id"]}/react/', {'emoji': '👍'})
         self.assertEqual(r['message']['reactions'][0]['count'], 1)
         _, r = self.api(f'/staff-chat/api/messages/{first["id"]}/react/', {'emoji': '👍'})      # tap again: taken back
@@ -162,7 +162,7 @@ class DirectAndGroupTests(Base):
         self.login(self.cal)
         self.assertEqual(self.get(f'/staff-chat/api/rooms/{dm.id}/').status_code, 404)
         self.assertEqual(self.api(f'/staff-chat/api/rooms/{dm.id}/send/', {'body': 'hi'})[0], 404)
-        pupil = make_student(self.school, 'S1', 'Pupil One')
+        pupil = make_student(self.school, 'S1', 'PUPIL ONE')
         with self.assertRaises(chat.ChatError):
             chat.direct_room(self.ada, pupil.user, self.school)
 
@@ -187,7 +187,7 @@ class DirectAndGroupTests(Base):
         chat.send(g, self.ben, self.school, 'Now I can post')
         self.post(f'/staff-chat/{g.id}/manage/', {'action': 'leave'})
         self.assertFalse(g.members.filter(user=self.ada).exists())
-        self.assertIn('Ada Obi left.', list(g.messages.values_list('body', flat=True)))
+        self.assertIn('ADA OBI left.', list(g.messages.values_list('body', flat=True)))
 
     def test_nobody_leaves_the_community(self):
         everyone = self.room(ChatRoom.ALL_STAFF)
@@ -204,11 +204,11 @@ class ComplaintTests(Base):
         c = ChatRoom.objects.get(kind=ChatRoom.COMPLAINT)
         self.assertEqual((c.status, c.category), ('OPEN', 'FACILITIES'))
         self.assertEqual(set(c.members.values_list('user_id', flat=True)), {self.ada.id, self.admin.id})
-        self.assertTrue(Notification.objects.filter(title__startswith='New staff complaint from Ada Obi').exists())
+        self.assertTrue(Notification.objects.filter(title__startswith='New staff complaint from ADA OBI').exists())
         self.login(self.ben)
         self.assertEqual(self.get(f'/staff-chat/api/rooms/{c.id}/').status_code, 404)
         # A new administrator joins every complaint thread the next time they open chat
-        boss = make_teacher(self.school, username='boss', full_name='Head Teacher')
+        boss = make_teacher(self.school, username='boss', full_name='HEAD TEACHER')
         Staff.objects.filter(user=boss).update(role='ADMIN')
         chat.sync(boss, self.school)
         self.assertTrue(c.members.filter(user=boss).exists())
@@ -230,7 +230,7 @@ class ComplaintTests(Base):
         self.login(self.admin)
         r = json.loads(self.get(f'/staff-chat/api/rooms/{c.id}/').content)
         text = json.dumps(r)
-        self.assertNotIn('Ada Obi', text)
+        self.assertNotIn('ADA OBI', text)
         self.assertNotIn(self.ada.id, [m['sender'] for m in r['messages']] + [m['id'] for m in r['members']])
         said = [m for m in r['messages'] if m['kind'] == 'TEXT'][0]
         self.assertEqual((said['name'], said['sender']), (chat.ANONYMOUS, 0))
@@ -246,7 +246,7 @@ class PageTests(Base):
         page = self.get('/staff-chat/')
         self.assertContains(page, 'Staff Chat')
         self.assertContains(page, 'Raise a complaint')
-        self.assertContains(page, 'Ben Musa')                          # in the new-chat list
+        self.assertContains(page, 'BEN MUSA')                          # in the new-chat list
         self.assertContains(self.get('/dashboard/teacher/'), 'navChatBadge')
         everyone = ChatRoom.objects.get(community=ChatRoom.ALL_STAFF)
         self.assertEqual(self.get(f'/staff-chat/{everyone.id}/').status_code, 200)

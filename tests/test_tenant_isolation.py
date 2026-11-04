@@ -23,14 +23,14 @@ class QueryScopingTests(TenantTestCase):
         super().setUp()
         self.a = make_school('alpha')
         self.b = make_school('beta')
-        make_student(self.a, 'A/001', full_name='Alpha Child')
-        make_student(self.b, 'B/001', full_name='Beta Child')
+        make_student(self.a, 'A/001', full_name='ALPHA CHILD')
+        make_student(self.b, 'B/001', full_name='BETA CHILD')
 
     def test_students_are_scoped_to_the_current_school(self):
         set_current_tenant(self.a)
-        self.assertEqual([s.full_name for s in Student.objects.all()], ['Alpha Child'])
+        self.assertEqual([s.full_name for s in Student.objects.all()], ['ALPHA CHILD'])
         set_current_tenant(self.b)
-        self.assertEqual([s.full_name for s in Student.objects.all()], ['Beta Child'])
+        self.assertEqual([s.full_name for s in Student.objects.all()], ['BETA CHILD'])
 
     def test_classes_are_scoped_to_the_current_school(self):
         make_class(self.a, 'JSS 1')
@@ -53,7 +53,7 @@ class CrossSchoolUrlTests(TenantTestCase):
         self.a = make_school('alpha')
         self.b = make_school('beta')
         self.admin_a = make_admin(self.a)
-        self.other_student = make_student(self.b, 'B/001', full_name='Beta Child')
+        self.other_student = make_student(self.b, 'B/001', full_name='BETA CHILD')
 
     def test_admin_cannot_open_another_schools_student(self):
         self.client.force_login(self.admin_a)
@@ -61,13 +61,13 @@ class CrossSchoolUrlTests(TenantTestCase):
                                    HTTP_HOST=self.host(self.a))
         self.assertNotEqual(response.status_code, 200)
         if response.status_code == 200:  # pragma: no cover - guarded above
-            self.assertNotContains(response, 'Beta Child')
+            self.assertNotContains(response, 'BETA CHILD')
 
     def test_admin_student_list_shows_only_their_school(self):
         self.client.force_login(self.admin_a)
         response = self.client.get('/students/all/', HTTP_HOST=self.host(self.a))
         self.assertEqual(response.status_code, 200)
-        self.assertNotContains(response, 'Beta Child')
+        self.assertNotContains(response, 'BETA CHILD')
 
 
 @override_settings(ROOT_DOMAIN='localhost', ALLOWED_HOSTS=['*'])
@@ -164,23 +164,23 @@ class FormChoiceScopingTests(TenantTestCase):
         super().setUp()
         self.a = make_school('alpha')
         self.b = make_school('beta')
-        make_class(self.a, 'Alpha Class')
-        make_class(self.b, 'Beta Class')
+        make_class(self.a, 'ALPHA CLASS')
+        make_class(self.b, 'BETA CLASS')
 
     def test_announcement_class_choices_are_scoped(self):
         set_urlconf('lms_project.tenant_urls')
         from announcement.forms import AnnouncementForm
         set_current_tenant(self.a)
         names = [str(c) for c in AnnouncementForm().fields['school_class'].queryset]
-        self.assertIn('Alpha Class', names)
-        self.assertNotIn('Beta Class', names)
+        self.assertIn('ALPHA CLASS', names)
+        self.assertNotIn('BETA CLASS', names)
 
     def test_cbt_exam_class_choices_are_scoped(self):
         from cbt.forms import ExamForm
         set_current_tenant(self.b)
         names = [str(c) for c in ExamForm().fields['classes'].queryset]
-        self.assertIn('Beta Class', names)
-        self.assertNotIn('Alpha Class', names)
+        self.assertIn('BETA CLASS', names)
+        self.assertNotIn('ALPHA CLASS', names)
 
 
 @override_settings(ROOT_DOMAIN='localhost', ALLOWED_HOSTS=['*'])

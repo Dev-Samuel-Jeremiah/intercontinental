@@ -40,10 +40,10 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.admin.email = 'head@example.com'
         self.admin.save()
-        self.t_user = make_teacher(self.school, username='alphat', full_name='Mrs Ade')
+        self.t_user = make_teacher(self.school, username='alphat', full_name='MRS ADE')
         self.t_user.email = 'ade@example.com'
         self.t_user.save()
-        self.h_user = make_teacher(self.school, username='alphah', full_name='Mr Hod')
+        self.h_user = make_teacher(self.school, username='alphah', full_name='MR HOD')
         set_current_tenant(self.school)
         self.teacher = Staff.objects.get(user=self.t_user)
         self.hod = Staff.objects.get(user=self.h_user)
@@ -64,8 +64,8 @@ class DirectoryAndOnboardingTests(Base):
         rec.save()
         self.client.force_login(self.h_user)
         page = self._get('/hr/directory/?q=214')
-        self.assertContains(page, 'Mrs Ade')
-        self.assertNotIn('Mr Hod', page.content.decode().split('id="content"', 1)[-1])   # not in the results
+        self.assertContains(page, 'MRS ADE')
+        self.assertNotIn('MR HOD', page.content.decode().split('id="content"', 1)[-1])   # not in the results
         self.assertEqual(self._get(f'/hr/staff/{self.teacher.pk}/').status_code, 302)
         self.client.force_login(self.admin)
         self.assertContains(self._get(f'/hr/staff/{self.teacher.pk}/'), 'Chemistry teacher')
@@ -98,7 +98,7 @@ class ContractTests(Base):
         mail.outbox.clear()
         self.assertEqual(len(svc.send_reminders(self.school)), 1)
         self.assertEqual(mail.outbox[0].to, ['head@example.com'])
-        self.assertIn('Mrs Ade', mail.outbox[0].body)
+        self.assertIn('MRS ADE', mail.outbox[0].body)
         self.assertEqual(svc.send_reminders(self.school), [])
         svc.add_contract(self.teacher, 'PERMANENT', today + timedelta(days=21), None, self.admin)
         self.assertEqual(svc.expiring(self.school, 60), [])
@@ -122,7 +122,7 @@ class AppraisalTests(Base):
         a.refresh_from_db()
         self.assertEqual(a.status, Appraisal.REVIEW)
         self.client.force_login(self.h_user)
-        self.assertContains(self._get('/hr/me/'), 'Review Mrs Ade')
+        self.assertContains(self._get('/hr/me/'), 'Review MRS ADE')
         self._post(f'/hr/appraisals/{a.pk}/', {'action': 'review', 'r0': '4', 'r1': '2'})
         a.refresh_from_db()
         self.assertEqual(a.status, Appraisal.DONE)
@@ -210,10 +210,10 @@ class RecruitmentTests(Base):
 
     def test_public_apply_duplicate_and_closed(self):
         self.assertContains(self._get('/hr/careers/'), 'Physics Teacher')
-        page = self._post(f'/hr/careers/{self.job.pk}/', {'full_name': 'Tolu Ojo', 'email': 'tolu@example.com',
+        page = self._post(f'/hr/careers/{self.job.pk}/', {'full_name': 'TOLU OJO', 'email': 'tolu@example.com',
                                                            'phone': '08030000000', 'cv': pdf()})
         self.assertContains(page, 'application has been received')
-        again = self._post(f'/hr/careers/{self.job.pk}/', {'full_name': 'Tolu Ojo', 'email': 'TOLU@example.com',
+        again = self._post(f'/hr/careers/{self.job.pk}/', {'full_name': 'TOLU OJO', 'email': 'TOLU@example.com',
                                                             'phone': '08030000000', 'cv': pdf()})
         self.assertContains(again, 'already applied')
         word = SimpleUploadedFile('cv.png', b'\x89PNG\r\n\x1a\n0000', content_type='image/png')
@@ -224,7 +224,7 @@ class RecruitmentTests(Base):
         self.assertEqual(JobApplication.objects.count(), 1)
 
     def test_shortlist_interview_email_and_cv_access(self):
-        app = svc.apply(self.job, {'full_name': 'Tolu Ojo', 'email': 'tolu@example.com', 'phone': '080'}, pdf())
+        app = svc.apply(self.job, {'full_name': 'TOLU OJO', 'email': 'tolu@example.com', 'phone': '080'}, pdf())
         self.client.force_login(self.t_user)
         self.assertEqual(self._get(f'/hr/document/cv/{app.pk}/').status_code, 404)
         self.client.force_login(self.admin)

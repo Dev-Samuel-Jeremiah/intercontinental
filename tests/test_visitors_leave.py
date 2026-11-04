@@ -205,7 +205,7 @@ class CertificateTests(Base):
         super().setUp()
         self.jss1 = make_class(self.school, 'JSS 1A')
         set_current_tenant(self.school)
-        self.ada = make_student(self.school, 'STU001', full_name='Ada Bello', school_class=self.jss1)
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO', school_class=self.jss1)
         for i in range(1, 11):
             Attendance.objects.create(tenant=self.school, student=self.ada, school_class=self.jss1,
                                       date=self.today - timedelta(days=i), status='A' if i == 1 else 'P')
@@ -290,7 +290,7 @@ class PageTests(Base):
     def test_certificate_page_and_public_verification(self):
         jss1 = make_class(self.school, 'JSS 1A')
         set_current_tenant(self.school)
-        ada = make_student(self.school, 'STU001', full_name='Ada Bello', school_class=jss1)
+        ada = make_student(self.school, 'STU001', full_name='ADA BELLO', school_class=jss1)
         Attendance.objects.create(tenant=self.school, student=ada, school_class=jss1,
                                   date=self.today - timedelta(days=1), status='P')
         self.client.force_login(self.admin)
@@ -300,7 +300,7 @@ class PageTests(Base):
         self.client.logout()
         verify = self._get(f'/attendance/verify/{ref}/')
         self.assertContains(verify, 'Certificate')
-        self.assertContains(verify, 'Ada Bello')
+        self.assertContains(verify, 'ADA BELLO')
         self.assertEqual(self._get('/attendance/verify/forged-reference/').status_code, 404)
 
     def test_teachers_cannot_issue_certificates(self):

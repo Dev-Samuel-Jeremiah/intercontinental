@@ -20,8 +20,8 @@ class BellEventTests(TenantTestCase):
         super().setUp()
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
-        self.t1 = make_teacher(self.school, username='t1', full_name='Grace Okon')
-        self.t2 = make_teacher(self.school, username='t2', full_name='Musa Bello')
+        self.t1 = make_teacher(self.school, username='t1', full_name='GRACE OKON')
+        self.t2 = make_teacher(self.school, username='t2', full_name='MUSA BELLO')
         set_current_tenant(self.school)
         self.s1, self.s2 = Staff.objects.get(user=self.t1), Staff.objects.get(user=self.t2)
 
@@ -34,7 +34,7 @@ class BellEventTests(TenantTestCase):
     def test_staff_chat_messages_ring_the_bell(self):
         room = chat.direct_room(self.t1, self.t2, self.school)
         chat.send(room, self.t1, self.school, 'Can you cover my 2pm class?')
-        self.assertEqual(self.mine(self.t2), ['Message from Grace Okon'])
+        self.assertEqual(self.mine(self.t2), ['Message from GRACE OKON'])
         self.assertEqual(self.mine(self.t1), [])                       # never about your own message
         group = chat.create_group(self.school, self.t1, 'Science dept', member_ids=[self.t2.pk])
         chat.send(group, self.t1, self.school, 'Meeting at 3')
@@ -51,7 +51,7 @@ class BellEventTests(TenantTestCase):
                                          term=term, week=3, title='Motion', content='…')
         note.status = 'SUBMITTED'
         note.save()
-        self.assertIn('Lesson note to review: Grace Okon', self.mine(self.t2))
+        self.assertIn('Lesson note to review: GRACE OKON', self.mine(self.t2))
         note.status, note.reviewed_by = 'RETURNED', self.s2
         note.save()
         self.assertIn('Your lesson note was returned', self.mine(self.t1))
@@ -66,7 +66,7 @@ class BellEventTests(TenantTestCase):
         self.assertIn('Your result sheet was approved', self.mine(self.t1))
 
     def test_parents_corrections(self):
-        ada = make_student(self.school, 'A1', 'Ada Obi', parent_email='mum@example.com')
+        ada = make_student(self.school, 'A1', 'ADA OBI', parent_email='mum@example.com')
         req = ProfileChangeRequest.objects.create(tenant=self.school, student=ada, field='parent_phone',
                                                   new_value='08031234567')
         self.assertIn('Correction sent by a parent', self.admin_feed())

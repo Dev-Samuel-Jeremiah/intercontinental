@@ -45,7 +45,7 @@ class RosterBase(TenantTestCase):
         self.admin = make_admin(self.school)
         self.jss1 = make_class(self.school, 'JSS 1A')
         set_current_tenant(self.school)
-        self.ada = make_student(self.school, 'STU001', full_name='Ada Bello', school_class=self.jss1)
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO', school_class=self.jss1)
 
 
 class ArmTests(RosterBase):
@@ -66,7 +66,7 @@ class ArmTests(RosterBase):
 
     def test_word_arms_get_a_space(self):
         created, _ = roster.create_arms(self.school, 'SS 1', 'Gold, Diamond')
-        self.assertEqual([c.name for c in created], ['SS 1 Gold', 'SS 1 Diamond'])
+        self.assertEqual([c.name for c in created], ['SS 1 GOLD', 'SS 1 DIAMOND'])
 
     def test_an_arm_name_can_have_spaces(self):
         for text, arms in (('A, B, C', ['A', 'B', 'C']), ('A B C', ['A', 'B', 'C']),
@@ -74,7 +74,7 @@ class ArmTests(RosterBase):
                            ('Gold; Diamond', ['Gold', 'Diamond'])):
             self.assertEqual(roster.split_arms(text), arms, text)
         created, _ = roster.create_arms(self.school, 'Grade 1', 'BRIGHT SPARKS')
-        self.assertEqual([(c.name, c.level, c.arm) for c in created], [('Grade 1 BRIGHT SPARKS', 'Grade 1', 'BRIGHT SPARKS')])
+        self.assertEqual([(c.name, c.level, c.arm) for c in created], [('GRADE 1 BRIGHT SPARKS', 'GRADE 1', 'BRIGHT SPARKS')])
 
     def test_names_that_do_not_fit_are_refused_before_saving(self):
         with self.assertRaisesMessage(roster.RosterError, 'at most 30 characters'):
@@ -155,7 +155,7 @@ class BulkEditTests(RosterBase):
 
     def setUp(self):
         super().setUp()
-        self.tobi = make_student(self.school, 'STU002', full_name='Tobi Okafor', school_class=self.jss1)
+        self.tobi = make_student(self.school, 'STU002', full_name='TOBI OKAFOR', school_class=self.jss1)
         self.jss2 = make_class(self.school, 'JSS 2A')
         set_current_tenant(self.school)
 
@@ -201,7 +201,7 @@ class BulkEditTests(RosterBase):
 class DuplicateTests(RosterBase):
 
     def test_the_same_names_in_another_order(self):
-        twin = make_student(self.school, 'STU002', full_name='BELLO Ada')
+        twin = make_student(self.school, 'STU002', full_name='BELLO ADA')
         pairs = roster.find_duplicates(self.school)
         self.assertEqual(len(pairs), 1)
         self.assertEqual({pairs[0]['a'], pairs[0]['b']}, {self.ada, twin})
@@ -210,7 +210,7 @@ class DuplicateTests(RosterBase):
     def test_same_birthday_and_a_shared_name(self):
         self.ada.date_of_birth = date(2014, 3, 2)
         self.ada.save()
-        other = make_student(self.school, 'STU002', full_name='Ada Bello-Okon')
+        other = make_student(self.school, 'STU002', full_name='ADA BELLO-OKON')
         other.date_of_birth = date(2014, 3, 2)
         other.save()
         reasons = roster.find_duplicates(self.school)[0]['reasons']
@@ -222,7 +222,7 @@ class DuplicateTests(RosterBase):
         self.ada.date_of_birth = date(2014, 3, 2)
         self.ada.parent_phone = '08031234567'
         self.ada.save()
-        twin = make_student(self.school, 'STU002', full_name='Taiwo Bello')
+        twin = make_student(self.school, 'STU002', full_name='TAIWO BELLO')
         twin.date_of_birth, twin.parent_phone = date(2014, 3, 2), '0803 123 4567'
         twin.save()
         # They share a surname and a birthday, which flags them for a look — but
@@ -235,19 +235,19 @@ class DuplicateTests(RosterBase):
     def test_same_phone_and_first_name(self):
         self.ada.parent_phone = '+234 803 123 4567'
         self.ada.save()
-        other = make_student(self.school, 'STU002', full_name='Ada Okafor')
+        other = make_student(self.school, 'STU002', full_name='ADA OKAFOR')
         other.parent_phone = '08031234567'
         other.save()
         self.assertIn('Same parent phone and first name', roster.find_duplicates(self.school)[0]['reasons'])
 
     def test_a_dismissed_pair_stays_dismissed(self):
-        twin = make_student(self.school, 'STU002', full_name='Ada Bello')
+        twin = make_student(self.school, 'STU002', full_name='ADA BELLO')
         roster.dismiss_duplicate(self.school, twin, self.ada, self.admin)
         self.assertEqual(roster.find_duplicates(self.school), [])
         self.assertEqual(DuplicateDismissal.objects.count(), 1)
 
     def test_students_who_left_are_skipped_unless_asked(self):
-        twin = make_student(self.school, 'STU002', full_name='Ada Bello')
+        twin = make_student(self.school, 'STU002', full_name='ADA BELLO')
         change_status(twin, 'Withdrawn', reason='Entered twice')
         self.assertEqual(roster.find_duplicates(self.school), [])
         self.assertEqual(len(roster.find_duplicates(self.school, include_left=True)), 1)
@@ -293,7 +293,7 @@ class PhotoTests(RosterBase):
         self.assertTrue(os.path.exists(self.ada.passport.path))
 
     def test_matching_files_to_students_by_admission_number(self):
-        other = make_student(self.school, 'WDA/2024/015', full_name='Tobi')
+        other = make_student(self.school, 'WDA/2024/015', full_name='TOBI')
         pairs, unmatched = roster.match_photos(self.school, [
             _photo(name='stu001.JPG'), _photo(name='WDA-2024-015.jpg'), _photo(name='nobody.jpg')])
         self.assertEqual([s for s, _ in pairs], [self.ada, other])
@@ -321,7 +321,7 @@ class PageTests(RosterBase):
         data = {'action': 'update', 'class_id': self.jss1.id, 'level': 'JSS 1', 'arm': 'A',
                 'form_teachers': [s.pk for s in staff] + [outsider.pk]}
         page = self._post('/classes/arms/', data, follow=True)
-        self.assertContains(page, 'Form teachers: Form Teacher 0, Form Teacher 1, Form Teacher 2')
+        self.assertContains(page, 'Form teachers: FORM TEACHER 0, FORM TEACHER 1, FORM TEACHER 2')
         self.assertEqual(set(self.jss1.form_teachers.all()), set(staff))          # another school's staff ignored
         for s in staff:
             self.assertTrue(teaches(s, self.jss1))
@@ -348,11 +348,11 @@ class PageTests(RosterBase):
             self.assertEqual(self._get(path).status_code, 200, path)
 
     def test_the_register_lists_enrolled_students_only(self):
-        gone = make_student(self.school, 'STU009', full_name='Gone', school_class=self.jss1)
+        gone = make_student(self.school, 'STU009', full_name='GONE', school_class=self.jss1)
         change_status(gone, 'Withdrawn', reason='Moved')
         self.client.force_login(self.admin)
         page = self._get(f'/students/registers/?class={self.jss1.id}&columns=6&photos=0')
-        self.assertEqual([s.full_name for s in page.context['students']], ['Ada Bello'])
+        self.assertEqual([s.full_name for s in page.context['students']], ['ADA BELLO'])
         self.assertEqual(len(page.context['column_range']), 6)
         self.assertFalse(page.context['opts']['photos'])
 

@@ -31,7 +31,7 @@ class ExportBase(TenantTestCase):
         super().setUp()
         self.school = make_school('alpha')
         set_current_tenant(self.school)
-        self.student = make_student(self.school, 'STU001', full_name='Ade Bello')
+        self.student = make_student(self.school, 'STU001', full_name='ADE BELLO')
         self.wallet = Wallet.objects.create(tenant=self.school, student=self.student)
         self.diesel = ExpenseCategory.objects.create(tenant=self.school, name='Diesel')
 
@@ -67,7 +67,7 @@ class JournalTests(ExportBase):
         entry = export.journal(self.school, START, END)[0]
         self.assertEqual(self._lines(entry), {('1000', 'Dr'): Decimal('50000'),
                                               ('4000', 'Cr'): Decimal('50000')})
-        self.assertIn('Ade Bello', entry['description'])
+        self.assertIn('ADE BELLO', entry['description'])
 
     def test_each_payment_method_lands_in_its_own_account(self):
         for method in ('CASH', 'PAYSTACK', 'POS', 'CHEQUE'):

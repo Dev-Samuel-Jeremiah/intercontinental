@@ -38,6 +38,11 @@ class TenantUserManager(UserManager):
         return user
 
 
+def upper_name(value):
+    """People's names are kept in capital letters, as on school records: '  Ada   obi ' → 'ADA OBI'."""
+    return ' '.join(value.split()).upper() if value else value
+
+
 class User(AbstractUser):
     # Same as AbstractUser.username but without unique=True — uniqueness
     # is per school instead (see Meta.constraints).
@@ -82,6 +87,11 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.username
+
+    def save(self, *args, **kwargs):
+        self.first_name = upper_name(self.first_name)
+        self.last_name = upper_name(self.last_name)
+        super().save(*args, **kwargs)
 
     @property
     def account_profile_or_none(self):
@@ -182,6 +192,10 @@ class Staff(TenantModelMixin, models.Model):
     objects = TenantManager()
     class Meta:
         unique_together = ('tenant', 'user')
+    def save(self, *args, **kwargs):
+        self.full_name = upper_name(self.full_name)
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.full_name} ({self.role})"
 
@@ -200,6 +214,11 @@ class Class(TenantModelMixin, models.Model):
         verbose_name_plural = 'Classes'
     def __str__(self):
         return self.name
+
+    def save(self, *args, **kwargs):
+        # Class names are kept in capital letters, like people's names: 'Grade 1A' → 'GRADE 1A'
+        self.name, self.level, self.arm = upper_name(self.name), upper_name(self.level), upper_name(self.arm)
+        super().save(*args, **kwargs)
 
     def has_form_teacher(self, staff):
         """Is this staff member (or user) one of the class's form teachers?"""
@@ -261,6 +280,11 @@ class Student(TenantModelMixin, models.Model):
         unique_together = ('tenant', 'admission_number')
     def __str__(self):
         return f"{self.full_name} ({self.admission_number})"
+
+    def save(self, *args, **kwargs):
+        self.full_name = upper_name(self.full_name)
+        self.parent_name = upper_name(self.parent_name)
+        super().save(*args, **kwargs)
     def generate_term_password(self):
         from users.passwords import generate_term_password
         sp = generate_term_password()
@@ -506,6 +530,10 @@ class Guardian(TenantModelMixin, models.Model):
 
     def __str__(self):
         return f"{self.full_name} ({self.get_relationship_display()} of {self.student.full_name})"
+
+    def save(self, *args, **kwargs):
+        self.full_name = upper_name(self.full_name)
+        super().save(*args, **kwargs)
 
     def wants(self, channel):
         return self.contact_by == 'BOTH' or self.contact_by == channel

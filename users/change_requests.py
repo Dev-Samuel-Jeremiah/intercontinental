@@ -39,6 +39,9 @@ def clean_new_value(field, raw):
         digits = ''.join(ch for ch in value if ch.isdigit())
         if len(digits) < 10:
             raise RequestError('Enter the full phone number.')
+    elif field in ('full_name', 'parent_name'):
+        from .models import upper_name
+        value = upper_name(value)                     # names are kept in capital letters
     return value[:255]
 
 

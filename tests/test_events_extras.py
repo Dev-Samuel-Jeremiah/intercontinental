@@ -30,7 +30,7 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.admin.email = 'head@alpha.example.com'
         self.admin.save()
-        self.teacher_user = make_teacher(self.school, username='alphat', full_name='Mr Okon')
+        self.teacher_user = make_teacher(self.school, username='alphat', full_name='MR OKON')
         self.teacher_user.email = 'okon@example.com'
         self.teacher_user.save()
         self.jss1 = make_class(self.school, 'JSS 1A')
@@ -38,9 +38,9 @@ class Base(TenantTestCase):
         set_current_tenant(self.school)
         self.teacher = Staff.objects.get(user=self.teacher_user)
         self.today = timezone.localdate()
-        self.ada = make_student(self.school, 'A/001', full_name='Ada Obi', school_class=self.ss3,
+        self.ada = make_student(self.school, 'A/001', full_name='ADA OBI', school_class=self.ss3,
                                 parent_email='mum@example.com')
-        self.ben = make_student(self.school, 'A/002', full_name='Ben Obi', school_class=self.jss1,
+        self.ben = make_student(self.school, 'A/002', full_name='BEN OBI', school_class=self.jss1,
                                 parent_email='mum@example.com')
         self.parent = User.objects.create_user(username=f'parent_{self.ada.id}', password='x', tenant=self.school,
                                                is_parent=True, email='mum@example.com')
@@ -144,7 +144,7 @@ class ExtraLessonTests(Base):
         other.teacher = self.teacher
         with self.assertRaises(extras.ExtraError) as raised:
             extras.save_group(other, {'name': 'Physics', 'day': 'TUE', 'start': '15:00', 'end': '16:30', 'fee': '0'})
-        self.assertIn('Mr Okon also runs WAEC Maths', str(raised.exception))
+        self.assertIn('MR OKON also runs WAEC Maths', str(raised.exception))
         extras.save_group(other, {'name': 'Physics', 'day': 'TUE', 'start': '16:00', 'end': '17:00', 'fee': '0'})
         self.assertTrue(other.pk)
 
@@ -208,8 +208,8 @@ class ExtraLessonTests(Base):
         g = ExtraLessonGroup.objects.get(name='Coding club')
         self.assertEqual(g.fee, Decimal('5000.00'))
         self._post(f'/timetable/extras/{g.pk}/', {'action': 'enrol', 'students': [self.ben.pk, self.ada.pk]})
-        self.assertEqual(list(g.enrolments.values_list('student__full_name', flat=True)), ['Ben Obi'])
-        self.assertContains(self._get(f'/timetable/extras/{g.pk}/'), 'Ben Obi')
+        self.assertEqual(list(g.enrolments.values_list('student__full_name', flat=True)), ['BEN OBI'])
+        self.assertContains(self._get(f'/timetable/extras/{g.pk}/'), 'BEN OBI')
         self.client.force_login(self.teacher_user)
         self.assertEqual(self._get(f'/timetable/extras/{g.pk}/').status_code, 302)    # not their group
         self.assertEqual(self._get(f'/timetable/extras/{self.group.pk}/').status_code, 200)

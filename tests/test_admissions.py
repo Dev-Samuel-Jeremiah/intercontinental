@@ -31,9 +31,9 @@ class PublicApplicationTests(TenantTestCase):
 
     def _payload(self, **overrides):
         data = {
-            'full_name': 'Amara Nwosu', 'gender': 'Female', 'date_of_birth': '2015-04-12',
+            'full_name': 'AMARA NWOSU', 'gender': 'Female', 'date_of_birth': '2015-04-12',
             'applying_for': self.jss1.id, 'previous_school': 'Little Steps',
-            'parent_name': 'Ngozi Nwosu', 'relationship': 'Mother',
+            'parent_name': 'NGOZI NWOSU', 'relationship': 'Mother',
             'parent_phone': '08031234567', 'parent_email': 'ngozi@example.com',
             'address': '12 Awolowo Road', 'source': 'SOCIAL', 'source_detail': 'Facebook',
         }
@@ -44,7 +44,7 @@ class PublicApplicationTests(TenantTestCase):
         response = self.client.post('/apply/', self._payload(),
                                     HTTP_HOST=self.host(self.school), follow=True)
         self.assertEqual(response.status_code, 200)
-        application = Application.objects.get(full_name='Amara Nwosu')
+        application = Application.objects.get(full_name='AMARA NWOSU')
         self.assertEqual(application.status, Application.NEW)
         self.assertEqual(application.tenant, self.school)
         self.assertContains(response, application.reference)
@@ -75,19 +75,19 @@ class PublicApplicationTests(TenantTestCase):
         self.assertFalse(Application.objects.exists())
 
     def test_a_sibling_is_detected_from_the_guardian_contact(self):
-        make_student(self.school, 'STU001', full_name='Chidi Nwosu',
+        make_student(self.school, 'STU001', full_name='CHIDI NWOSU',
                      parent_email='ngozi@example.com')
         self.client.post('/apply/', self._payload(), HTTP_HOST=self.host(self.school))
         application = Application.objects.get()
         self.assertIsNotNone(application.sibling_of)
-        self.assertEqual(application.sibling_of.full_name, 'Chidi Nwosu')
+        self.assertEqual(application.sibling_of.full_name, 'CHIDI NWOSU')
 
     def test_a_parent_can_check_their_status_with_the_reference(self):
         self.client.post('/apply/', self._payload(), HTTP_HOST=self.host(self.school))
         reference = Application.objects.get().reference
         response = self.client.get('/apply/status/', {'reference': reference},
                                    HTTP_HOST=self.host(self.school))
-        self.assertContains(response, 'Amara Nwosu')
+        self.assertContains(response, 'AMARA NWOSU')
 
     def test_an_unknown_reference_says_so_politely(self):
         response = self.client.get('/apply/status/', {'reference': 'APP-2026-ZZZZZ'},
@@ -115,14 +115,14 @@ class PipelineTests(TenantTestCase):
         self.admin = make_admin(self.school)
         set_current_tenant(self.school)
         self.application = Application.objects.create(
-            tenant=self.school, reference='APP-2026-AAAAA', full_name='Amara Nwosu',
-            applying_for=self.jss1, parent_name='Ngozi Nwosu', parent_phone='08031234567',
+            tenant=self.school, reference='APP-2026-AAAAA', full_name='AMARA NWOSU',
+            applying_for=self.jss1, parent_name='NGOZI NWOSU', parent_phone='08031234567',
             parent_email='ngozi@example.com')
         self.client.force_login(self.admin)
 
     def test_the_board_shows_the_application(self):
         response = self.client.get('/admissions/', HTTP_HOST=self.host(self.school))
-        self.assertContains(response, 'Amara Nwosu')
+        self.assertContains(response, 'AMARA NWOSU')
 
     def test_staff_can_move_an_application_along_and_it_is_recorded(self):
         self.client.post(f'/admissions/{self.application.pk}/',
@@ -166,7 +166,7 @@ class PipelineTests(TenantTestCase):
         other = make_school('beta')
         set_current_tenant(other)
         theirs = Application.objects.create(
-            tenant=other, reference='APP-2026-BBBBB', full_name='Beta Child',
+            tenant=other, reference='APP-2026-BBBBB', full_name='BETA CHILD',
             parent_name='P', parent_phone='08031111111')
         set_current_tenant(self.school)
         response = self.client.get(f'/admissions/{theirs.pk}/', HTTP_HOST=self.host(self.school))
@@ -183,14 +183,14 @@ class EnrolmentTests(TenantTestCase):
         self.admin = make_admin(self.school)
         set_current_tenant(self.school)
         self.application = Application.objects.create(
-            tenant=self.school, reference='APP-2026-AAAAA', full_name='Amara Nwosu',
+            tenant=self.school, reference='APP-2026-AAAAA', full_name='AMARA NWOSU',
             gender='Female', date_of_birth=date(2015, 4, 12), applying_for=self.jss1,
-            parent_name='Ngozi Nwosu', parent_phone='08031234567',
+            parent_name='NGOZI NWOSU', parent_phone='08031234567',
             parent_email='ngozi@example.com', status=Application.ACCEPTED)
 
     def test_enrolling_creates_a_student_with_logins(self):
         student, credentials = enrol_applicant(self.application, actor=self.admin)
-        self.assertEqual(student.full_name, 'Amara Nwosu')
+        self.assertEqual(student.full_name, 'AMARA NWOSU')
         self.assertEqual(student.class_assigned, self.jss1)
         self.assertEqual(student.tenant, self.school)
         self.assertTrue(credentials['student_password'])
@@ -296,7 +296,7 @@ class QuotaAndSiblingTests(TenantTestCase):
         self.assertEqual(seats_left(self.school, self.jss1), 0)
 
     def test_siblings_match_on_phone_even_when_formatted_differently(self):
-        make_student(self.school, 'STU001', full_name='Chidi N.')
+        make_student(self.school, 'STU001', full_name='CHIDI N.')
         student = Student.objects.get()
         student.parent_phone = '+234 803 123 4567'
         student.save()
@@ -320,8 +320,8 @@ class ParentHandoverTests(TenantTestCase):
         self.jss1 = make_class(self.school, 'JSS 1')
 
     def enrol(self, **kw):
-        app = Application.objects.create(tenant=self.school, reference='APP-1', full_name='Zainab Yusuf',
-                                         parent_name='Mrs Yusuf', parent_phone='08000000000', applying_for=self.jss1,
+        app = Application.objects.create(tenant=self.school, reference='APP-1', full_name='ZAINAB YUSUF',
+                                         parent_name='MRS YUSUF', parent_phone='08000000000', applying_for=self.jss1,
                                          status=Application.ACCEPTED, **kw)
         return enrol_applicant(app, send_credentials=True)
 

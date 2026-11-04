@@ -22,7 +22,7 @@ class Base(TenantTestCase):
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
         self.teacher_user = make_teacher(self.school)
-        self.hod_user = make_teacher(self.school, username='alphahod', full_name='Head Sciences')
+        self.hod_user = make_teacher(self.school, username='alphahod', full_name='HEAD SCIENCES')
         self.jss1 = make_class(self.school, 'JSS 1A')
         set_current_tenant(self.school)
         self.teacher = Staff.objects.get(user=self.teacher_user)
@@ -196,7 +196,7 @@ class LessonNoteTests(Base):
         self.assertRedirects(r, f'/curriculum/notes/{note.id}/', fetch_redirect_response=False)
         self.assertEqual(self._get('/curriculum/notes/').status_code, 200)
         # Another teacher can't read it.
-        other = make_teacher(self.school, username='alphaother', full_name='Other Teacher')
+        other = make_teacher(self.school, username='alphaother', full_name='OTHER TEACHER')
         self.client.force_login(other)
         self.assertEqual(self._get(f'/curriculum/notes/{note.id}/').status_code, 302)
         self.client.force_login(self.hod_user)
@@ -225,7 +225,7 @@ class HomeworkTests(Base):
         self.assertEqual(list(svc.homework_for(self.jss1)), [hw])
 
     def test_students_and_parents_see_their_class_homework(self):
-        ada = make_student(self.school, 'STU001', full_name='Ada Bello', school_class=self.jss1,
+        ada = make_student(self.school, 'STU001', full_name='ADA BELLO', school_class=self.jss1,
                            parent_email='mum@example.com')
         jss2 = make_class(self.school, 'JSS 2A')
         set_current_tenant(self.school)
@@ -247,7 +247,7 @@ class HomeworkTests(Base):
         self.client.force_login(parent)
         r = self._get('/curriculum/diary/')
         self.assertContains(r, 'Exercise 4b')
-        self.assertContains(r, 'Ada Bello')
+        self.assertContains(r, 'ADA BELLO')
         self.assertNotContains(r, 'Staff appraisal')
 
     def test_teacher_sets_homework_through_the_page(self):

@@ -38,9 +38,9 @@ class MyProfileTests(TenantTestCase):
             self.addCleanup(o.disable)
         self.school = make_school('alpha')
         self.admin = make_admin(self.school)
-        self.teacher = make_teacher(self.school, password='Teach-pass-1', full_name='Grace Okon')
+        self.teacher = make_teacher(self.school, password='Teach-pass-1', full_name='GRACE OKON')
         set_current_tenant(self.school)
-        self.ada = make_student(self.school, 'A1', 'Ada Obi', student_password='Stud-pass-1', parent_password='Par-pass-1')
+        self.ada = make_student(self.school, 'A1', 'ADA OBI', student_password='Stud-pass-1', parent_password='Par-pass-1')
         self.parent = User.objects.create_user(username=f'parent_{self.ada.pk}', password='Par-pass-1',
                                                tenant=self.school, is_parent=True)
 
@@ -49,7 +49,7 @@ class MyProfileTests(TenantTestCase):
         return self.client.post(URL, data, HTTP_HOST=self.host(self.school), follow=True, **kw)
 
     def test_everyone_has_a_profile_page(self):
-        for user, name in ((self.teacher, 'Grace Okon'), (self.ada.user, 'Ada Obi'), (self.parent, ''),
+        for user, name in ((self.teacher, 'GRACE OKON'), (self.ada.user, 'ADA OBI'), (self.parent, ''),
                            (self.admin, '')):
             self.client.force_login(user)
             page = self.client.get(URL, HTTP_HOST=self.host(self.school))

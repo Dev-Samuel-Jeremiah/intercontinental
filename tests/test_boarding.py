@@ -30,13 +30,13 @@ class Base(TenantTestCase):
         self.admin = make_admin(self.school)
         self.admin.email = 'head@example.com'
         self.admin.save()
-        self.warden = make_teacher(self.school, username='alphaw', full_name='Mr Warden')
+        self.warden = make_teacher(self.school, username='alphaw', full_name='MR WARDEN')
         self.warden.email = 'warden@example.com'
         self.warden.save()
         self.ss1 = make_class(self.school, 'SS 1A')
-        self.ada = make_student(self.school, 'A/001', full_name='Ada Obi', school_class=self.ss1,
+        self.ada = make_student(self.school, 'A/001', full_name='ADA OBI', school_class=self.ss1,
                                 parent_email='mum@example.com')
-        self.chi = make_student(self.school, 'A/003', full_name='Chi Eze', school_class=self.ss1,
+        self.chi = make_student(self.school, 'A/003', full_name='CHI EZE', school_class=self.ss1,
                                 parent_email='eze@example.com')
         set_current_tenant(self.school)
         self.hostel = Hostel.objects.create(tenant=self.school, name='Queen Amina', gender='FEMALE',
@@ -70,7 +70,7 @@ class BedMapAndRollCallTests(Base):
         floors = bd.bed_map(self.hostel)
         rooms = dict((room.room_number, beds) for room, beds in floors[0][1])
         self.assertEqual(rooms['101'][0][1], self.b_ada)
-        newbie = make_student(self.school, 'A/004', full_name='Ngozi Ibe', school_class=self.ss1)
+        newbie = make_student(self.school, 'A/004', full_name='NGOZI IBE', school_class=self.ss1)
         self.again()
         b = BoarderProfile.objects.create(tenant=self.school, student=newbie, student_type='BOARDER')
         self.assertIn(b, list(bd.unbedded(self.school)))
@@ -79,7 +79,7 @@ class BedMapAndRollCallTests(Base):
         self.again()
         b.refresh_from_db()
         self.assertEqual(b.bed, self.bed3)
-        self.assertContains(self._get(f'/hostel/bed-map/?hostel={self.hostel.pk}'), 'Ngozi Ibe')
+        self.assertContains(self._get(f'/hostel/bed-map/?hostel={self.hostel.pk}'), 'NGOZI IBE')
 
     def test_night_roll_call_alerts_on_absence(self):
         SickBayVisit.objects.create(tenant=self.school, student=self.chi, complaint='Fever')
@@ -92,7 +92,7 @@ class BedMapAndRollCallTests(Base):
                                           'date': timezone.localdate().isoformat(), f's_{self.b_ada.pk}': 'ABSENT'})
         self.again()
         self.assertEqual(sorted(m.to[0] for m in mail.outbox), ['head@example.com', 'warden@example.com'])
-        self.assertIn('Ada Obi', mail.outbox[0].body)
+        self.assertIn('ADA OBI', mail.outbox[0].body)
         mail.outbox.clear()
         prep = bd.roll_call(self.hostel, 'PREP', timezone.localdate(), self.warden)
         bd.save_roll(prep, {self.b_ada.pk: 'ABSENT'}, self.warden)
