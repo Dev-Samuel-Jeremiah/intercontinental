@@ -506,6 +506,10 @@ class LandingPage(models.Model):
     hero_title = models.CharField(max_length=120, blank=True,
                                   help_text='Put *stars* around words to show them in gold italics')
     hero_text = models.TextField(max_length=500, blank=True)
+    # The school's social media pages, shown as icons on the home page
+    facebook_url = models.URLField(blank=True)
+    instagram_url = models.URLField(blank=True)
+    tiktok_url = models.URLField(blank=True)
     # Numbers that speak: per card {'show': bool, 'number': int or None (None = count from the records)}
     numbers = models.JSONField(default=dict, blank=True)
     # Pictures for the six "Why parents choose us" cards; an empty one keeps the built-in icon

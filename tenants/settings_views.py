@@ -113,6 +113,16 @@ def school_settings(request):
                 messages.error(request, str(problem))
             return redirect('/settings/#hero-text')
 
+        # ── Social media links ──────────────────────────────────────────
+        elif action == 'save_social':
+            from saas_admin import services as site
+            try:
+                site.save_social(tenant, request.POST)
+                messages.success(request, 'Social media links saved.')
+            except site.PlatformError as problem:
+                messages.error(request, str(problem))
+            return redirect('/settings/#social')
+
         # ── Numbers that speak: show / hide and the school's own numbers ─
         elif action == 'save_numbers':
             from saas_admin import services as site

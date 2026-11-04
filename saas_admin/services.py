@@ -307,6 +307,42 @@ def save_hero_text(tenant, data):
     return page
 
 
+SOCIAL = [('facebook', 'Facebook', 'facebook.com'), ('instagram', 'Instagram', 'instagram.com'),
+          ('tiktok', 'TikTok', 'tiktok.com')]
+
+
+def _social_url(name, label, site, raw):
+    """A full link to the school's page: accepts the address, or just the name (with or without @)."""
+    from django.core.exceptions import ValidationError
+    from django.core.validators import URLValidator
+    raw = (raw or '').strip()
+    if not raw:
+        return ''
+    if raw.startswith('@') or ('/' not in raw and '.' not in raw):
+        handle = raw.lstrip('@')
+        raw = f'https://www.{site}/@{handle}' if name == 'tiktok' else f'https://www.{site}/{handle}'
+    if not raw.startswith(('http://', 'https://')):
+        raw = 'https://' + raw
+    try:
+        URLValidator(schemes=['http', 'https'])(raw)
+    except ValidationError:
+        raise PlatformError(f'{label}: that is not a web address. Paste the link to the school\'s page.')
+    host = raw.split('://', 1)[1].split('/', 1)[0].lower()
+    if not (host == site or host.endswith('.' + site) or (name == 'facebook' and host.endswith('fb.com'))):
+        raise PlatformError(f'{label}: the link should be on {site}.')
+    return raw[:200]
+
+
+def save_social(tenant, data):
+    from .models import LandingPage
+    links = {name: _social_url(name, label, site, data.get(name)) for name, label, site in SOCIAL}
+    page, _ = LandingPage.objects.get_or_create(tenant=tenant)
+    for name, url in links.items():
+        setattr(page, f'{name}_url', url)
+    page.save(update_fields=[f'{n}_url' for n, _, _ in SOCIAL] + ['updated_at'])
+    return page
+
+
 NUMBER_CARDS = [('students', 'Students', 'learning with us this session'),
                 ('teachers', 'Teachers', 'dedicated to every child'),
                 ('classes', 'Classes', 'kept small on purpose'),
@@ -424,6 +460,8 @@ def landing_content(tenant):
     hero_photos = [hero_image] + [s.image.url for s in slides if s.image.url != hero_image][:5]
     return {'hero_image': hero_image, 'hero_video': video, 'photos': photos, 'page': page, 'slides': slides,
             'hero_photos': hero_photos,
+            'social': [{'name': n, 'label': label, 'url': getattr(page, f'{n}_url')}
+                       for n, label, _ in SOCIAL if page and getattr(page, f'{n}_url')],
             'hero_eyebrow': (page.hero_eyebrow if page else '') or HERO_DEFAULTS['eyebrow'],
             'hero_title': hero_title_html((page.hero_title if page else '') or HERO_DEFAULTS['title']),
             'hero_title_raw': (page.hero_title if page else '') or HERO_DEFAULTS['title'],

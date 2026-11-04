@@ -251,6 +251,13 @@
   .reach-list a{display:inline-flex;gap:.55rem;align-items:center;color:var(--slate2);font-size:.9rem}.reach-list a:hover{color:var(--champagne-lt)}
   .reach-list i{color:var(--champagne)}
   .foot-cta{padding:1.2rem;display:flex;flex-direction:column;gap:.6rem}
+  .socials{display:flex;gap:.9rem;margin-left:auto;margin-right:1.4rem}
+  .socials a{font-size:.95rem}.socials a:hover{color:var(--champagne-lt)}
+  .strip .in:has(.socials:last-child) .socials{margin-right:0}
+  .foot-social{display:flex;gap:.6rem;margin-top:1.1rem}
+  .foot-social a{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:1.1rem;color:#0a1f44;background:var(--jelly);
+    box-shadow:inset 0 2px 1px rgba(255,255,255,.55),0 3px 0 var(--deep);transition:transform .15s}
+  .foot-social a:hover{transform:translateY(-3px)}
   .foot-cta:hover{transform:none}
   .foot-cta b{font-size:1rem}.foot-cta span{color:var(--slate2);font-size:.86rem}.foot-cta .btn{justify-content:center;padding:.7rem 1rem}
   .small-link{font-size:.84rem;color:var(--champagne-lt)}
@@ -346,12 +353,13 @@
 <body>
 
 <header class="top">
-  {% if tenant.phone or tenant.email or admissions_open %}
+  {% if tenant.phone or tenant.email or admissions_open or home.social %}
   <div class="strip"><div class="in">
     <span class="reach">
       {% if tenant.phone %}<a href="tel:{{ tenant.phone }}"><i class="bi bi-telephone"></i> {{ tenant.phone }}</a>{% endif %}
       {% if tenant.email %}<a href="mailto:{{ tenant.email }}"><i class="bi bi-envelope"></i> {{ tenant.email }}</a>{% endif %}
     </span>
+    {% if home.social %}<span class="socials">{% for s in home.social %}<a href="{{ s.url }}" target="_blank" rel="noopener" aria-label="The school on {{ s.label }}" title="{{ s.label }}"><i class="bi bi-{{ s.name }}"></i></a>{% endfor %}</span>{% endif %}
     {% if admissions_open %}<a class="open" href="{% url 'apply' %}"><span class="pulse"></span> Admissions open for {{ admissions_open }} · Apply now <i class="bi bi-arrow-right"></i></a>{% endif %}
   </div></div>
   {% endif %}
@@ -636,6 +644,7 @@
           {% if tenant.address %}<li><a href="{{ home.map_link }}" target="_blank" rel="noopener"><i class="bi bi-geo-alt"></i>{{ tenant.address }}</a></li>{% endif %}
           {% if whatsapp %}<li><a href="https://wa.me/{{ whatsapp }}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i>Chat on WhatsApp</a></li>{% endif %}
         </ul>
+        {% if home.social %}<div class="foot-social">{% for s in home.social %}<a href="{{ s.url }}" target="_blank" rel="noopener" aria-label="The school on {{ s.label }}" title="{{ s.label }}"><i class="bi bi-{{ s.name }}"></i></a>{% endfor %}</div>{% endif %}
       </div>
       <div>
         <h4>Explore</h4>

@@ -359,3 +359,40 @@ class HomeNumbersTests(TenantTestCase):
         self.assertContains(self.save(show_students='1', number_students='lots'), 'type a whole number')
         self.save(user=make_teacher(self.school, username='t2'), number_students='999', show_students='1')
         self.assertEqual(self.stats()['Students'], 1)
+
+
+class SocialLinksTests(TenantTestCase):
+    """Facebook, Instagram and TikTok links are set in General Settings and shown on the home page."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+
+    def save(self, user=None, **data):
+        self.client.force_login(user or self.admin)
+        return self.client.post('/settings/', {'action': 'save_social', **data}, HTTP_HOST=self.host(self.school),
+                                follow=True)
+
+    def home(self):
+        self.client.logout()
+        return self.client.get('/', HTTP_HOST=self.host(self.school))
+
+    def test_links_and_names_become_icons(self):
+        self.assertNotContains(self.home(), 'bi-tiktok')
+        page = self.save(facebook='facebook.com/intercontinentalkano', instagram='@intercontinental_kano',
+                         tiktok='intercontinentalkano')
+        self.assertContains(page, 'Social media links saved.')
+        home = self.home()
+        self.assertContains(home, 'href="https://facebook.com/intercontinentalkano"')
+        self.assertContains(home, 'href="https://www.instagram.com/intercontinental_kano"')
+        self.assertContains(home, 'href="https://www.tiktok.com/@intercontinentalkano"')
+        self.assertContains(home, 'bi-tiktok', count=2)                       # top strip and footer
+
+    def test_wrong_links_are_refused_and_empty_hides(self):
+        self.assertContains(self.save(facebook='https://evil.example.com/x'), 'the link should be on facebook.com')
+        self.save(facebook='https://www.facebook.com/school')
+        self.save(facebook='')
+        self.assertNotContains(self.home(), 'bi-facebook')
+        self.save(user=make_teacher(self.school), instagram='@hacker')
+        self.assertNotContains(self.home(), 'hacker')
