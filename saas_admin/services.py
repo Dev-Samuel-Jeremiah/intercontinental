@@ -276,6 +276,45 @@ def delete_slide(tenant, pk):
     slide.delete()
 
 
+WHY_CARDS = ['Early Years & Preschool', 'Primary & Secondary Education', 'Darunnoor Islamiyya',
+             'HI-Tech Academy', 'STEM & Innovation', 'Bus Service']
+WHY_ICON_SIDE = 256
+
+
+def _icon_file(upload):
+    """A square-ish web-sized PNG (keeps a transparent background), turned the right way up."""
+    import io
+    import os
+    from django.core.files.base import ContentFile
+    from PIL import Image, ImageOps
+    upload.seek(0)
+    img = ImageOps.exif_transpose(Image.open(upload))
+    img = img.convert('RGBA') if img.mode in ('P', 'LA', 'RGBA') else img.convert('RGB')
+    img.thumbnail((WHY_ICON_SIDE, WHY_ICON_SIDE), Image.LANCZOS)
+    out = io.BytesIO()
+    img.save(out, 'PNG', optimize=True)
+    name = os.path.splitext(os.path.basename(upload.name))[0][:40] or 'icon'
+    return ContentFile(out.getvalue(), name=f'{name}.png')
+
+
+def set_why_icon(tenant, n, upload):
+    """Put a picture in card n (1–6) of Why parents choose us; None removes it (the icon comes back)."""
+    from .models import LandingPage
+    if n not in range(1, len(WHY_CARDS) + 1):
+        raise PlatformError('Choose one of the six cards.')
+    page, _ = LandingPage.objects.get_or_create(tenant=tenant)
+    field = f'why_icon{n}'
+    if upload is None:
+        if not getattr(page, field):
+            raise PlatformError('That card already shows its built-in icon.')
+        _replace(page, field, None)
+    else:
+        _check_image(upload, WHY_CARDS[n - 1])
+        _replace(page, field, _icon_file(upload))
+    page.save()
+    return page
+
+
 def landing_content(tenant):
     """What the home page shows, with the built-in pictures wherever nothing was uploaded."""
     from django.templatetags.static import static
@@ -302,6 +341,8 @@ def landing_content(tenant):
     hero_photos = [hero_image] + [s.image.url for s in slides if s.image.url != hero_image][:5]
     return {'hero_image': hero_image, 'hero_video': video, 'photos': photos, 'page': page, 'slides': slides,
             'hero_photos': hero_photos,
+            'why_icons': {n: getattr(page, f'why_icon{n}').url for n in range(1, len(WHY_CARDS) + 1)
+                          if page and getattr(page, f'why_icon{n}')},
             'map_location': where,
             'map_embed': f'https://www.google.com/maps?q={q}&z=17&output=embed',
             'map_link': f'https://www.google.com/maps/dir/?api=1&destination={q}'}

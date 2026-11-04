@@ -20,6 +20,7 @@ from users.models import Subject
 
 _CLOCK_QR = '/settings/#clock-qr'
 _SLIDES = '/settings/#slides'
+_WHY = '/settings/#why-icons'
 
 
 @_require_admin
@@ -101,6 +102,26 @@ def school_settings(request):
                     return JsonResponse({'ok': False, 'message': str(problem)})
                 messages.error(request, str(problem))
             return redirect(_SLIDES)
+
+        # ── Pictures for the Why parents choose us cards ────────────────
+        elif action in ('why_icon', 'why_icon_remove'):
+            from saas_admin import services as site
+            try:
+                n = int(request.POST.get('card') or 0)
+            except ValueError:
+                n = 0
+            try:
+                if action == 'why_icon':
+                    if not request.FILES.get('icon'):
+                        raise site.PlatformError('Choose a picture first.')
+                    site.set_why_icon(tenant, n, request.FILES['icon'])
+                    messages.success(request, f'Picture saved for "{site.WHY_CARDS[n - 1]}".')
+                else:
+                    site.set_why_icon(tenant, n, None)
+                    messages.success(request, f'"{site.WHY_CARDS[n - 1]}" shows its built-in icon again.')
+            except site.PlatformError as problem:
+                messages.error(request, str(problem))
+            return redirect(_WHY)
 
         # ── Staff clock-in QR: on school grounds only, or a new code ────
         elif action == 'save_clock_qr':
@@ -245,7 +266,8 @@ def school_settings(request):
     from idcards.models import ReceptionStation
     from safety.services import settings_for
     from saas_admin.models import LandingSlide
-    from saas_admin.services import SLIDE_LIMIT
+    from saas_admin.services import SLIDE_LIMIT, WHY_CARDS, landing_content
+    landing = landing_content(tenant)
 
     return render(request, 'tenants/school/settings.html', {
         'tenant':          tenant,
@@ -258,6 +280,8 @@ def school_settings(request):
         'theme_choices':   ResultSheetSettings.THEME_CHOICES,
         'station':         ReceptionStation.get_or_create_default(tenant),
         'slides':          LandingSlide.objects.filter(tenant=tenant),
+        'why_cards':       [{'n': n, 'title': title, 'pic': landing.get('why_icons', {}).get(n)}
+                            for n, title in enumerate(WHY_CARDS, start=1)],
         'slide_limit':     SLIDE_LIMIT,
         'safety':          settings_for(tenant),
     })

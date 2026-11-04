@@ -212,3 +212,53 @@ class LiveNumbersTests(TenantTestCase):
         self.assertEqual(count(), 1)
         make_student(school, 'A2', 'Bola Ade', school_class=jss)
         self.assertEqual(count(), 2)
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class WhyCardPictureTests(TenantTestCase):
+    """Each Why parents choose us card shows an uploaded picture, or its built-in icon when there is none."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+        set_current_tenant(self.school)
+
+    def post(self, data, user=None):
+        self.client.force_login(user or self.admin)
+        return self.client.post('/settings/', data, HTTP_HOST=self.host(self.school), follow=True)
+
+    def home(self):
+        self.client.logout()
+        return self.client.get('/', HTTP_HOST=self.host(self.school)).content.decode()
+
+    def test_a_picture_replaces_the_icon_and_removing_it_brings_the_icon_back(self):
+        self.assertEqual(self.home().count('class="jelly has-pic"'), 0)
+        page = self.post({'action': 'why_icon', 'card': 3, 'icon': photo('mosque.jpg', size=(900, 700))})
+        self.assertContains(page, 'Picture saved for &quot;Darunnoor Islamiyya&quot;.')
+        from saas_admin.models import LandingPage
+        lp = LandingPage.objects.get(tenant=self.school)
+        with Image.open(lp.why_icon3.path) as img:
+            self.assertLessEqual(max(img.size), 256)
+            self.assertEqual(img.format, 'PNG')
+        html = self.home()
+        self.assertEqual(html.count('class="jelly has-pic"'), 1)
+        self.assertIn(f'<img src="{lp.why_icon3.url}"', html)
+        self.assertEqual(html.count('class="why-card"'), 6)
+        self.assertContains(self.post({'action': 'why_icon_remove', 'card': 3}), 'shows its built-in icon again')
+        self.assertEqual(self.home().count('class="jelly has-pic"'), 0)
+
+    def test_the_settings_card_lists_all_six(self):
+        self.client.force_login(self.admin)
+        page = self.client.get('/settings/', HTTP_HOST=self.host(self.school))
+        self.assertContains(page, 'Why Parents Choose Us: Card Pictures')
+        self.assertContains(page, 'Showing the built-in icon', count=6)
+
+    def test_bad_requests_are_refused(self):
+        fake = SimpleUploadedFile('x.png', b'not a picture', content_type='image/png')
+        self.assertContains(self.post({'action': 'why_icon', 'card': 1, 'icon': fake}), 'not a picture we can read')
+        self.assertContains(self.post({'action': 'why_icon', 'card': 9, 'icon': photo()}), 'Choose one of the six cards')
+        self.assertContains(self.post({'action': 'why_icon', 'card': 1}), 'Choose a picture first')
+        self.post({'action': 'why_icon', 'card': 1, 'icon': photo()}, user=make_teacher(self.school))
+        from saas_admin.models import LandingPage
+        self.assertFalse(LandingPage.objects.filter(tenant=self.school).exclude(why_icon1='').exclude(why_icon1=None).exists())

@@ -152,6 +152,20 @@
     html[data-theme="light"] .slide-img{background:#e3e8f2;}
     html[data-theme="light"] .mini-switch span{background:rgba(15,35,75,.18);}
 
+    /* Why parents choose us: card pictures */
+    .why-icons{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:.8rem;}
+    .why-row{display:flex;align-items:center;gap:.9rem;padding:.75rem .9rem;border:1px solid var(--border);border-radius:14px;}
+    .why-tile{width:52px;height:52px;flex-shrink:0;border-radius:15px;display:grid;place-items:center;color:#0a1f44;font-size:1.45rem;
+              background:linear-gradient(150deg,#ffe580,#f4d21f 55%,#c9a800);overflow:hidden;}
+    .why-tile svg{width:26px;height:26px;}
+    .why-tile.has-pic{background:#fff;}
+    .why-tile.has-pic img{width:100%;height:100%;object-fit:cover;}
+    .why-info{flex:1;min-width:0;}
+    .why-info b{display:block;font-size:.9rem;}
+    .why-info small{color:var(--muted);font-size:.76rem;}
+    .why-up{margin:0;}
+    .why-up label{cursor:pointer;white-space:nowrap;}
+
     /* Staff clock-in QR */
     .btn-ghost{background:rgba(255,255,255,.04);border:1px solid var(--border);color:var(--text);}
     .btn-ghost:hover{border-color:var(--gold);color:var(--gold-light);}
@@ -344,6 +358,34 @@
     {% else %}
     <div class="empty-note"><i class="bi bi-image"></i> No photos yet. Until you add some, the carousel shows the home page's built-in pictures.</div>
     {% endif %}
+  </div>
+
+  <!-- ═══════════════ WHY PARENTS CHOOSE US: CARD PICTURES ═══════════════ -->
+  <div class="card" id="why-icons">
+    <div class="section-title"><i class="bi bi-grid-3x2-gap"></i> Why Parents Choose Us: Card Pictures</div>
+    <div class="section-sub">Each card on the home page has an icon in a gold tile. Upload a picture or logo to show it there instead; remove it and the icon comes back. Square pictures look best.</div>
+    <div class="why-icons">
+      {% for c in why_cards %}
+      <div class="why-row">
+        <span class="why-tile{% if c.pic %} has-pic{% endif %}">{% if c.pic %}<img src="{{ c.pic }}" alt="">{% else %}{% include "landing/_why_icon.html" with n=c.n %}{% endif %}</span>
+        <div class="why-info">
+          <b>{{ c.title }}</b>
+          <small>{% if c.pic %}Showing your picture{% else %}Showing the built-in icon{% endif %}</small>
+        </div>
+        <form method="POST" enctype="multipart/form-data" class="why-up">
+          {% csrf_token %}<input type="hidden" name="action" value="why_icon"><input type="hidden" name="card" value="{{ c.n }}">
+          <label class="btn btn-ghost btn-sm"><i class="bi bi-upload"></i> {% if c.pic %}Replace{% else %}Upload picture{% endif %}
+            <input type="file" name="icon" accept="image/jpeg,image/png,image/webp" hidden onchange="this.form.submit()"></label>
+        </form>
+        {% if c.pic %}
+        <form method="POST" onsubmit="return confirm('Remove this picture? The built-in icon comes back.')">
+          {% csrf_token %}<input type="hidden" name="action" value="why_icon_remove"><input type="hidden" name="card" value="{{ c.n }}">
+          <button type="submit" class="icon-btn danger" title="Remove the picture" aria-label="Remove the picture"><i class="bi bi-trash3"></i></button>
+        </form>
+        {% endif %}
+      </div>
+      {% endfor %}
+    </div>
   </div>
 
   <!-- ═══════════════ STAFF CLOCK-IN QR ═══════════════ -->
