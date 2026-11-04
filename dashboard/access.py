@@ -17,7 +17,7 @@ CACHE_SECONDS = 120          # a new job (e.g. made a store keeper) shows in the
 # Links for administrators only: the page refuses everyone else
 ADMIN_ONLY = {
     'safety:staff_attendance', 'safety:staff_hours', 'idcards:reception_qr_page', 'idcards:staff_attendance_log',
-    'safety:settings', 'users:attendance_settings',
+    'safety:settings', 'users:attendance_settings', 'users:admission_numbers',
 }
 
 # Links opened by one of the staff member's permission switches

@@ -81,6 +81,11 @@ class StudentForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
         # Scope class_assigned to the current tenant only
         self.fields['class_assigned'].queryset = _tenant_classes()
+        # Left empty, the next number in the school's format is given (users/admission_numbers.py)
+        number = self.fields['admission_number']
+        number.required = False
+        number.widget.attrs.update({'placeholder': 'Leave empty for the next number, or type one',
+                                    'autocomplete': 'off'})
 
 
 # ─── Promote Student Form ─────────────────────────────────────────────────────

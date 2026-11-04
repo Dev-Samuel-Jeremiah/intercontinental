@@ -1,0 +1,31 @@
+{% extends "dashboard/base.html" %}
+{% block title %}New admission numbers{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>.an-num{font-family:ui-monospace,Menlo,monospace;font-size:.86rem}.an-new{color:var(--green);font-weight:700}
+@media print{.no-print{display:none!important}}</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Students</div>
+  <h1 class="fin-title">New admission <em>numbers</em></h1>
+  <p class="fin-sub">Give each family its new number. Students and parents sign in with it from now on; passwords have not changed.</p>
+</div>
+<div class="no-print" style="display:flex;gap:.6rem;flex-wrap:wrap">
+  <button class="fin-btn" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+  <button class="fin-btn" type="button" id="anCsv"><i class="bi bi-download"></i> Download CSV</button>
+  <a class="fin-btn fin-btn-gold" href="{% url 'users:admission_numbers' %}">Done</a>
+</div></div>
+<div class="panel"><table class="tbl" id="anDone"><thead><tr><th>Student</th><th>Class</th><th>Old number</th><th>New number</th></tr></thead><tbody>
+{% for s, old, new in done %}<tr><td class="name">{{ s.full_name }}</td><td>{{ s.class_assigned.name|default:"—" }}</td>
+  <td class="an-num">{{ old }}</td><td class="an-num an-new">{{ new }}</td></tr>{% endfor %}
+</tbody></table></div>
+<script>
+  document.getElementById('anCsv').addEventListener('click', function () {
+    var rows = Array.prototype.map.call(document.querySelectorAll('#anDone tr'), function (tr) {
+      return Array.prototype.map.call(tr.children, function (c) { return '"' + c.textContent.trim().replace(/"/g, '""') + '"'; }).join(',');
+    });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([rows.join('\r\n')], {type: 'text/csv'}));
+    a.download = 'new-admission-numbers.csv'; a.click();
+  });
+</script>
+{% endblock %}

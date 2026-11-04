@@ -712,6 +712,7 @@ body { background: var(--ink); color: var(--white); font-family: 'Outfit', sans-
               <span class="label-note">(auto if blank)</span>
             </label>
             {{ form.admission_number }}
+            <div class="an-gen"><button type="button" class="an-gen-btn" data-next="{% url 'users:next_admission_number' %}"><i class="bi bi-magic"></i> Generate</button><small class="an-gen-msg"></small></div>
           </div>
 
         </div>
@@ -1059,4 +1060,29 @@ document.getElementById('studentForm').addEventListener('submit', function(e) {
 });
 </script>
 
+
+<style>
+  .an-gen{display:flex;align-items:center;gap:.6rem;margin-top:.45rem;flex-wrap:wrap}
+  .an-gen-btn{display:inline-flex;align-items:center;gap:.4rem;padding:.42rem .85rem;border-radius:10px;cursor:pointer;font:inherit;font-size:.8rem;
+    font-weight:600;color:#0a1f44;background:linear-gradient(150deg,#ffe580,#f4d21f);border:0}
+  .an-gen-msg{font-size:.76rem;color:var(--slate2)}
+</style>
+<script>
+  // Generate: fill in the next admission number in the school's format (nothing is used up until saving)
+  document.querySelectorAll('.an-gen-btn').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var form = btn.closest('form'), box = form.querySelector('[name=admission_number]'),
+          cls = form.querySelector('[name=class_assigned]'), msg = btn.parentNode.querySelector('.an-gen-msg');
+      msg.textContent = 'Finding the next number…';
+      fetch(btn.dataset.next + (cls && cls.value ? '?class=' + encodeURIComponent(cls.value) : ''), {credentials: 'same-origin'})
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d.ok) throw new Error();
+          box.value = d.number; box.dispatchEvent(new Event('input', {bubbles: true}));
+          msg.textContent = 'The next number in the school\'s format. You can still change it.';
+        })
+        .catch(function () { msg.textContent = 'Could not get a number just now. Leave the box empty to get one on saving.'; });
+    });
+  });
+</script>
 {% endblock %}

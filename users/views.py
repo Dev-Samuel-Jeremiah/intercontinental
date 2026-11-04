@@ -620,8 +620,17 @@ def register_student(request):
                 pass  # ignore bad data — form will just have no passport
 
         form = StudentForm(request.POST, files)
+        from . import admission_numbers as numbers
         if form.is_valid():
-            admission_no = form.cleaned_data.get('admission_number') or f"STU{Student.objects.count()+1:04d}"
+            try:
+                typed = numbers.check_free(request.tenant, form.cleaned_data.get('admission_number'))
+            except numbers.NumberError as problem:
+                form.add_error('admission_number', str(problem))
+                messages.error(request, str(problem))
+        if form.is_valid():
+            school_class = form.cleaned_data.get('class_assigned')
+            admission_no = (numbers.claim(request.tenant, typed, school_class) if typed
+                            else numbers.reserve(request.tenant, school_class))
             student_password = generate_term_password()
             full_name = form.cleaned_data.get('full_name')
             first_name, last_name = (full_name.strip().split(' ', 1) + [""])[:2]
@@ -734,12 +743,23 @@ def edit_student(request, student_id):
             except Exception:
                 pass
         files_data = mutable_files if mutable_files else request.FILES
+        from . import admission_numbers as numbers
+        original_number = student.admission_number
         form = StudentForm(request.POST, files_data, instance=student)
-        
+        new_number = original_number
+        if form.is_valid():
+            try:
+                new_number = numbers.check_free(request.tenant, form.cleaned_data.get('admission_number'),
+                                                student=student) or original_number
+            except numbers.NumberError as problem:
+                form.add_error('admission_number', str(problem))
+                messages.error(request, str(problem))
+
         if form.is_valid():
             with transaction.atomic():
                 # Update student record
                 student = form.save(commit=False)
+                student.admission_number = original_number          # changed below, with the sign-in name
                 
                 # Update full name in user model
                 full_name = form.cleaned_data.get('full_name')
@@ -790,6 +810,10 @@ def edit_student(request, student_id):
                     student.parent_term_password = generate_term_password()
 
                 student.save()
+                if new_number != original_number:
+                    numbers.set_number(student, numbers.claim(request.tenant, new_number, student.class_assigned),
+                                       by=request.user, request=request)
+                    messages.info(request, f'{student.full_name} and their parents now sign in with {student.admission_number}.')
                 
                 messages.success(
                     request,

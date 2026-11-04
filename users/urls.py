@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_achievements, views_attendance, views_import, views_me, views_profile, views_records, views_roster
+from . import views, views_achievements, views_attendance, views_import, views_me, views_numbers, views_profile, views_records, views_roster
 from users.views import parent_login, parent_dashboard
 
 app_name = "users"
@@ -117,6 +117,8 @@ urlpatterns = [
     path('students/alumni/', views_profile.alumni_register, name='alumni_register'),
     path('students/alumni/export/', views_profile.alumni_export, name='alumni_export'),
     path('students/edit/<int:student_id>/', views.edit_student, name='edit_student'),
+    path('students/admission-numbers/', views_numbers.admission_numbers, name='admission_numbers'),
+    path('students/admission-numbers/next/', views_numbers.next_number, name='next_admission_number'),
     path('students/delete/<int:student_id>/', views.delete_student, name='delete_student'),
     path('students/reset-password/<int:student_id>/', views.reset_student_password, name='reset_student_password'),
 
