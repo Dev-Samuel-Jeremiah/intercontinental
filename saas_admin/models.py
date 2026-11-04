@@ -501,6 +501,11 @@ class LandingPage(models.Model):
     photo3 = models.ImageField(upload_to='landing/', blank=True, null=True)
     photo3_label = models.CharField(max_length=40, blank=True)
     photo3_title = models.CharField(max_length=60, blank=True)
+    # The welcome text at the top of the home page; empty means the built-in wording
+    hero_eyebrow = models.CharField(max_length=60, blank=True)
+    hero_title = models.CharField(max_length=120, blank=True,
+                                  help_text='Put *stars* around words to show them in gold italics')
+    hero_text = models.TextField(max_length=500, blank=True)
     # Pictures for the six "Why parents choose us" cards; an empty one keeps the built-in icon
     why_icon1 = models.ImageField(upload_to='landing/why/', blank=True, null=True)
     why_icon2 = models.ImageField(upload_to='landing/why/', blank=True, null=True)

@@ -276,6 +276,37 @@ def delete_slide(tenant, pk):
     slide.delete()
 
 
+HERO_DEFAULTS = {
+    'eyebrow': 'Welcome to',
+    'title': 'Intercontinental *Schools* Kano',
+    'text': 'From their first steps in early years to their final exams in secondary school, every child at '
+            'Intercontinental learns from dedicated teachers, grows in faith and character, and leaves ready to lead.',
+}
+
+
+def hero_title_html(title):
+    """The headline with *starred* words in gold italics; everything else is shown as plain text."""
+    from django.utils.html import escape
+    from django.utils.safestring import mark_safe
+    return mark_safe(re.sub(r'\*([^*\n]+)\*', r'<em>\1</em>', escape(title)))
+
+
+def save_hero_text(tenant, data):
+    """The welcome line, headline and paragraph at the top of the home page."""
+    from .models import LandingPage
+    title = ' '.join((data.get('hero_title') or '').split())
+    if not title.replace('*', '').strip():
+        raise PlatformError('Give the home page a headline, e.g. "Intercontinental *Schools* Kano".')
+    if title.count('*') % 2:
+        raise PlatformError('The headline has an odd number of * stars: put one before and one after the gold words.')
+    page, _ = LandingPage.objects.get_or_create(tenant=tenant)
+    page.hero_eyebrow = ' '.join((data.get('hero_eyebrow') or '').split())[:60]
+    page.hero_title = title[:120]
+    page.hero_text = (data.get('hero_text') or '').strip()[:500]
+    page.save(update_fields=['hero_eyebrow', 'hero_title', 'hero_text', 'updated_at'])
+    return page
+
+
 WHY_CARDS = ['Early Years & Preschool', 'Primary & Secondary Education', 'Darunnoor Islamiyya',
              'HI-Tech Academy', 'STEM & Innovation', 'Bus Service']
 WHY_ICON_SIDE = 256
@@ -341,6 +372,11 @@ def landing_content(tenant):
     hero_photos = [hero_image] + [s.image.url for s in slides if s.image.url != hero_image][:5]
     return {'hero_image': hero_image, 'hero_video': video, 'photos': photos, 'page': page, 'slides': slides,
             'hero_photos': hero_photos,
+            'hero_eyebrow': (page.hero_eyebrow if page else '') or HERO_DEFAULTS['eyebrow'],
+            'hero_title': hero_title_html((page.hero_title if page else '') or HERO_DEFAULTS['title']),
+            'hero_title_raw': (page.hero_title if page else '') or HERO_DEFAULTS['title'],
+            'hero_text': (page.hero_text if page else '') or (tenant.motto if tenant and tenant.motto else '')
+                         or HERO_DEFAULTS['text'],
             'why_icons': {n: getattr(page, f'why_icon{n}').url for n in range(1, len(WHY_CARDS) + 1)
                           if page and getattr(page, f'why_icon{n}')},
             'map_location': where,

@@ -262,3 +262,47 @@ class WhyCardPictureTests(TenantTestCase):
         self.post({'action': 'why_icon', 'card': 1, 'icon': photo()}, user=make_teacher(self.school))
         from saas_admin.models import LandingPage
         self.assertFalse(LandingPage.objects.filter(tenant=self.school).exclude(why_icon1='').exclude(why_icon1=None).exists())
+
+
+class HeroTextTests(TenantTestCase):
+    """The welcome text at the top of the home page is edited in General Settings."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+
+    def save(self, user=None, **data):
+        self.client.force_login(user or self.admin)
+        return self.client.post('/settings/', {'action': 'save_hero_text', **data}, HTTP_HOST=self.host(self.school),
+                                follow=True)
+
+    def home(self):
+        self.client.logout()
+        return self.client.get('/', HTTP_HOST=self.host(self.school))
+
+    def test_built_in_wording_until_changed(self):
+        page = self.home()
+        self.assertContains(page, '<div class="eyebrow">Welcome to</div>')
+        self.assertContains(page, '<h1>Intercontinental <em>Schools</em> Kano</h1>', html=False)
+
+    def test_change_all_three(self):
+        page = self.save(hero_eyebrow='Admissions open', hero_title='Learn, *grow* and lead',
+                         hero_text='A caring school in Kano.\nFour wings, one family.')
+        self.assertContains(page, 'Home page welcome text saved.')
+        home = self.home()
+        self.assertContains(home, '<div class="eyebrow">Admissions open</div>')
+        self.assertContains(home, '<h1>Learn, <em>grow</em> and lead</h1>')
+        self.assertContains(home, 'A caring school in Kano.<br>Four wings, one family.')
+
+    def test_the_headline_cannot_carry_html(self):
+        self.save(hero_title='<script>alert(1)</script> *Kano*', hero_text='x')
+        home = self.home()
+        self.assertNotContains(home, '<script>alert(1)</script>')
+        self.assertContains(home, '&lt;script&gt;alert(1)&lt;/script&gt; <em>Kano</em>')
+
+    def test_bad_headlines_and_teachers_are_refused(self):
+        self.assertContains(self.save(hero_title='  '), 'Give the home page a headline')
+        self.assertContains(self.save(hero_title='Odd *star'), 'odd number of * stars')
+        self.save(user=make_teacher(self.school), hero_title='Hacked')
+        self.assertNotContains(self.home(), 'Hacked')

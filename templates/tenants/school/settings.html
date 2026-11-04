@@ -152,6 +152,14 @@
     html[data-theme="light"] .slide-img{background:#e3e8f2;}
     html[data-theme="light"] .mini-switch span{background:rgba(15,35,75,.18);}
 
+    /* Home page welcome text: a live preview */
+    .hero-preview{text-align:center;padding:1.4rem 1rem;margin:.2rem 0 1.2rem;border-radius:14px;
+                  background:linear-gradient(135deg,#0b1e42,#13295a);color:#f2f5fb;}
+    .hero-preview small{display:block;font-size:.66rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#f4d21f;}
+    .hero-preview b{display:block;font-family:var(--serif);font-size:1.9rem;font-weight:600;line-height:1.15;margin:.35rem 0 .5rem;}
+    .hero-preview b em{color:#ffe580;font-style:italic;}
+    .hero-preview span{display:block;font-size:.88rem;color:rgba(242,245,251,.75);max-width:560px;margin:0 auto;white-space:pre-line;}
+
     /* Why parents choose us: card pictures */
     .why-icons{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:.8rem;}
     .why-row{display:flex;align-items:center;gap:.9rem;padding:.75rem .9rem;border:1px solid var(--border);border-radius:14px;}
@@ -358,6 +366,36 @@
     {% else %}
     <div class="empty-note"><i class="bi bi-image"></i> No photos yet. Until you add some, the carousel shows the home page's built-in pictures.</div>
     {% endif %}
+  </div>
+
+  <!-- ═══════════════ HOME PAGE WELCOME TEXT ═══════════════ -->
+  <div class="card" id="hero-text">
+    <div class="section-title"><i class="bi bi-fonts"></i> Home Page Welcome Text</div>
+    <div class="section-sub">The words over the big photo at the top of the school's home page.</div>
+    <form method="POST">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_hero_text">
+      <div class="field">
+        <label for="hero_eyebrow">Small line above the headline</label>
+        <input type="text" id="hero_eyebrow" name="hero_eyebrow" maxlength="60" value="{{ hero.page.hero_eyebrow|default:hero.hero_eyebrow }}" placeholder="Welcome to">
+      </div>
+      <div class="field">
+        <label for="hero_title">Headline</label>
+        <input type="text" id="hero_title" name="hero_title" maxlength="120" required value="{{ hero.hero_title_raw }}" placeholder="Intercontinental *Schools* Kano">
+        <div class="hint">Put <b>*stars*</b> around a word to show it in gold italics, e.g. Intercontinental *Schools* Kano.</div>
+      </div>
+      <div class="field">
+        <label for="hero_text">Paragraph under the headline</label>
+        <textarea id="hero_text" name="hero_text" maxlength="500" rows="3">{{ hero.hero_text }}</textarea>
+        <div class="hint">One or two sentences about the school. Up to 500 characters.</div>
+      </div>
+      <div class="hero-preview" aria-hidden="true">
+        <small id="pvEyebrow"></small>
+        <b id="pvTitle"></b>
+        <span id="pvText"></span>
+      </div>
+      <button type="submit" class="btn btn-gold"><i class="bi bi-check-lg"></i> Save Welcome Text</button>
+    </form>
   </div>
 
   <!-- ═══════════════ WHY PARENTS CHOOSE US: CARD PICTURES ═══════════════ -->
@@ -728,6 +766,19 @@
 
 </div>
 <script>
+  // Welcome text: preview it as it will look on the home page
+  (function () {
+    var e = document.getElementById('hero_eyebrow'), t = document.getElementById('hero_title'), p = document.getElementById('hero_text');
+    if (!t) return;
+    function esc(s) { return s.replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+    function show() {
+      document.getElementById('pvEyebrow').textContent = e.value || 'Welcome to';
+      document.getElementById('pvTitle').innerHTML = esc(t.value).replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+      document.getElementById('pvText').textContent = p.value;
+    }
+    [e, t, p].forEach(function (x) { x.addEventListener('input', show); });
+    show();
+  })();
   // Carousel photos: shrink big phone pictures in the browser, then upload them a few at a time with a progress bar
   (function () {
     var input = document.getElementById('slideFiles'), drop = document.getElementById('slideDrop'),

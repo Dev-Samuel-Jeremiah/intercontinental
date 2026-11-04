@@ -103,6 +103,16 @@ def school_settings(request):
                 messages.error(request, str(problem))
             return redirect(_SLIDES)
 
+        # ── The welcome text at the top of the home page ────────────────
+        elif action == 'save_hero_text':
+            from saas_admin import services as site
+            try:
+                site.save_hero_text(tenant, request.POST)
+                messages.success(request, 'Home page welcome text saved.')
+            except site.PlatformError as problem:
+                messages.error(request, str(problem))
+            return redirect('/settings/#hero-text')
+
         # ── Pictures for the Why parents choose us cards ────────────────
         elif action in ('why_icon', 'why_icon_remove'):
             from saas_admin import services as site
@@ -280,6 +290,7 @@ def school_settings(request):
         'theme_choices':   ResultSheetSettings.THEME_CHOICES,
         'station':         ReceptionStation.get_or_create_default(tenant),
         'slides':          LandingSlide.objects.filter(tenant=tenant),
+        'hero':            landing,
         'why_cards':       [{'n': n, 'title': title, 'pic': landing.get('why_icons', {}).get(n)}
                             for n, title in enumerate(WHY_CARDS, start=1)],
         'slide_limit':     SLIDE_LIMIT,
