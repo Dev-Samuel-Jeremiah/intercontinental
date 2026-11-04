@@ -101,6 +101,7 @@ INSTALLED_APPS = [
     'labs.apps.LabsConfig',
     'schoolai.apps.SchoolaiConfig',
     'mobileapp.apps.MobileappConfig',
+    'blog.apps.BlogConfig',
 ]
 
 MIDDLEWARE = [

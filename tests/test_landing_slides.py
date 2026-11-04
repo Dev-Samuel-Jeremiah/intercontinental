@@ -396,3 +396,103 @@ class SocialLinksTests(TenantTestCase):
         self.assertNotContains(self.home(), 'bi-facebook')
         self.save(user=make_teacher(self.school), instagram='@hacker')
         self.assertNotContains(self.home(), 'hacker')
+
+
+@override_settings(MEDIA_ROOT=MEDIA)
+class AboutSectionTests(TenantTestCase):
+    """The home page About section is edited in General Settings: words, points, badge and photos."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+
+    def save(self, user=None, **data):
+        self.client.force_login(user or self.admin)
+        return self.client.post('/settings/', {'action': 'save_about', **data}, HTTP_HOST=self.host(self.school),
+                                follow=True)
+
+    def home(self):
+        self.client.logout()
+        return self.client.get('/', HTTP_HOST=self.host(self.school))
+
+    def test_built_in_wording_until_changed(self):
+        page = self.home()
+        self.assertContains(page, '<h2>Room to learn, <em>grow and lead</em></h2>')
+        self.assertContains(page, 'Dedicated teachers who know every child by name')
+        self.assertContains(page, '<b>Four wings</b>')
+
+    def test_every_part_can_be_changed(self):
+        page = self.save(about_eyebrow='Our story', about_title='Since 1998, *excellence*',
+                         about_text='A family school in Kano.', about_points='Small classes\n\n  Caring staff  \nSafe campus',
+                         about_badge_title='25 years', about_badge_text='of teaching in Kano',
+                         about_photo1=photo('big.jpg'))
+        self.assertContains(page, 'Home page About section saved.')
+        home = self.home()
+        self.assertContains(home, '<div class="eyebrow">Our story</div>')
+        self.assertContains(home, '<h2>Since 1998, <em>excellence</em></h2>')
+        self.assertContains(home, 'A family school in Kano.')
+        for point in ('Small classes', 'Caring staff', 'Safe campus'):
+            self.assertContains(home, f'<i class="bi bi-check2-circle"></i><span>{point}</span></li>')
+        self.assertNotContains(home, 'Dedicated teachers who know every child by name')
+        self.assertContains(home, '<b>25 years</b><small>of teaching in Kano</small>')
+        from saas_admin.models import LandingPage
+        lp = LandingPage.objects.get(tenant=self.school)
+        self.assertContains(home, f'class="c1" src="{lp.about_photo1.url}"')
+        self.save(about_title='Since 1998, *excellence*', remove_about_photo1='1')     # back to the built-in photo
+        lp.refresh_from_db()
+        self.assertFalse(lp.about_photo1)
+
+    def test_the_settings_card_and_its_limits(self):
+        self.client.force_login(self.admin)
+        page = self.client.get('/settings/', HTTP_HOST=self.host(self.school))
+        self.assertContains(page, 'Home Page About Section')
+        self.assertContains(page, 'Dedicated teachers who know every child by name\nEnglish, Arabic')
+        self.assertContains(self.save(about_points='\n'.join(f'Point {i}' for i in range(7))), '6 points or fewer')
+        self.assertContains(self.save(about_title='Odd *star'), 'odd number of * stars')
+        self.save(about_title='<b>bold</b> *Kano*')
+        self.assertContains(self.home(), '&lt;b&gt;bold&lt;/b&gt; <em>Kano</em>')
+        self.save(user=make_teacher(self.school), about_eyebrow='Hacked')
+        self.assertNotContains(self.home(), 'Hacked')
+
+
+class AboutPointLengthTests(TenantTestCase):
+    def test_a_point_can_be_long(self):
+        school = make_school('alpha')
+        self.client.force_login(make_admin(school))
+        long_point = 'We teach ' + 'x' * 280
+        page = self.client.post('/settings/', {'action': 'save_about', 'about_points': long_point},
+                                HTTP_HOST=self.host(school), follow=True)
+        self.assertContains(page, 'Home page About section saved.')
+        page = self.client.post('/settings/', {'action': 'save_about', 'about_points': 'y' * 301},
+                                HTTP_HOST=self.host(school), follow=True)
+        self.assertContains(page, 'up to 300 characters')
+
+
+class AboutBulletTests(TenantTestCase):
+    def test_a_typed_tick_or_bullet_is_left_out(self):
+        school = make_school('alpha')
+        self.client.force_login(make_admin(school))
+        self.client.post('/settings/', {'action': 'save_about',
+                                        'about_points': '✓ Academic Excellence\n• Caring staff\n- Safe campus'},
+                         HTTP_HOST=self.host(school))
+        self.client.logout()
+        home = self.client.get('/', HTTP_HOST=self.host(school))
+        for point in ('Academic Excellence', 'Caring staff', 'Safe campus'):
+            self.assertContains(home, f'<span>{point}</span>')
+        self.assertNotContains(home, '<span>✓')
+
+
+class AdmissionsPopupTests(TenantTestCase):
+    """The glass Admissions open pop-up is on the home page only while admissions are open."""
+
+    def test_only_while_admissions_are_open(self):
+        from admissions.models import AdmissionSettings
+        school = make_school('alpha')
+        home = lambda: self.client.get('/', HTTP_HOST=self.host(school))
+        self.assertNotContains(home(), 'id="admModal"')
+        AdmissionSettings.objects.update_or_create(tenant=school, defaults={'applications_open': True})
+        page = home()
+        self.assertContains(page, 'id="admModal"')
+        self.assertContains(page, 'role="dialog" aria-modal="true"')
+        self.assertContains(page, 'id="admApply"')

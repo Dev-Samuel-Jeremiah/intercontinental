@@ -1,0 +1,97 @@
+{% extends "blog/base_public.html" %}
+{% block title %}Blog{% endblock %}
+{% block style %}
+<style>
+  .b-hero{padding:56px 0 30px;text-align:center}
+  .b-hero h1{font-size:clamp(2.4rem,6vw,3.8rem);font-weight:600;margin:.4rem 0 .6rem}
+  .b-hero p{color:var(--slate2);max-width:620px;margin:0 auto;text-align:justify;text-align-last:center}
+  .b-tools{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;justify-content:space-between;margin:10px 0 28px}
+  .chips{display:flex;gap:.45rem;flex-wrap:wrap}
+  .chip{padding:.42rem .9rem;border-radius:99px;font-size:.84rem;font-weight:600;color:var(--slate2);background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+  .chip:hover,.chip.on{color:#0a1f44;background:var(--jelly);box-shadow:none}
+  .b-search{display:flex;gap:.4rem;flex:0 1 320px}
+  .b-search input{flex:1;min-width:0;padding:.65rem .9rem;border-radius:12px;border:1px solid rgba(255,255,255,.14);background:rgba(0,0,0,.25);color:var(--white);font:inherit;font-size:.9rem;outline:none}
+  .b-search input:focus{border-color:var(--champagne)}
+  .feat{display:grid;grid-template-columns:1.25fr 1fr;border-radius:28px;overflow:hidden;background:var(--slab);box-shadow:var(--lift);margin-bottom:34px;transition:transform .3s}
+  .feat:hover{transform:translateY(-4px)}
+  .feat .img{min-height:340px;background:#0d1f45 center/cover no-repeat}
+  .feat .txt{padding:2.2rem 2rem;display:flex;flex-direction:column;justify-content:center;gap:.8rem}
+  .feat h2{font-size:clamp(1.8rem,3.4vw,2.5rem);font-weight:600}
+  .feat p{margin:0;color:var(--slate2);text-align:justify;hyphens:auto}
+  .meta{display:flex;gap:.9rem;flex-wrap:wrap;font-size:.8rem;color:var(--slate)}
+  .meta span{display:inline-flex;gap:.35rem;align-items:center}
+  .cat{display:inline-block;align-self:flex-start;padding:.25rem .7rem;border-radius:99px;font-size:.72rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#0a1f44;background:var(--jelly)}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
+  .card{display:flex;flex-direction:column;border-radius:24px;overflow:hidden;background:var(--slab);box-shadow:var(--lift);transition:transform .3s,box-shadow .3s}
+  .card:hover{transform:translateY(-6px);box-shadow:inset 0 0 0 1px rgba(244,210,31,.35),0 9px 0 var(--edge),0 30px 46px -20px rgba(0,0,0,.85)}
+  .card .img{aspect-ratio:16/10;background:#0d1f45 center/cover no-repeat;position:relative}
+  .card .img .cat{position:absolute;left:14px;top:14px}
+  .card .txt{padding:1.2rem 1.25rem 1.4rem;display:flex;flex-direction:column;gap:.55rem;flex:1}
+  .card h3{font-size:1.45rem;font-weight:600}
+  .card p{margin:0;color:var(--slate2);font-size:.9rem;text-align:justify;hyphens:auto;flex:1}
+  .more{display:inline-flex;gap:.4rem;align-items:center;color:var(--champagne-lt);font-weight:600;font-size:.88rem}
+  .noimg{display:grid;place-items:center;color:rgba(244,210,31,.5);font-size:2.6rem}
+  .empty{text-align:center;padding:60px 20px;border-radius:24px;background:rgba(255,255,255,.03);color:var(--slate2)}
+  .empty i{font-size:2.4rem;color:var(--champagne);display:block;margin-bottom:.6rem}
+  .pager{display:flex;justify-content:center;gap:.5rem;margin-top:34px}
+  @media(max-width:960px){.grid{grid-template-columns:1fr 1fr}.feat{grid-template-columns:1fr}.feat .img{min-height:240px}}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}.b-search{flex-basis:100%}}
+</style>
+{% endblock %}
+{% block content %}
+<section class="b-hero"><div class="wrap">
+  <div class="eyebrow">School blog</div>
+  <h1>News &amp; <em>stories</em></h1>
+  <p>What our pupils are learning, achieving and celebrating: events, achievements and life across our wings.</p>
+</div></section>
+<div class="wrap">
+  <div class="b-tools">
+    <div class="chips">
+      <a class="chip{% if not category %} on{% endif %}" href="{% url 'blog:list' %}">All</a>
+      {% for c in categories %}<a class="chip{% if c|lower == category|lower %} on{% endif %}" href="?category={{ c|urlencode }}">{{ c }}</a>{% endfor %}
+    </div>
+    <form class="b-search" method="get">{% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+      <input type="search" name="q" value="{{ q }}" placeholder="Search the blog" aria-label="Search the blog">
+      <button class="btn" type="submit" aria-label="Search"><i class="bi bi-search"></i></button></form>
+  </div>
+
+  {% if featured %}
+  <a class="feat" href="{% url 'blog:post' featured.slug %}">
+    <div class="img{% if not featured.cover %} noimg{% endif %}"{% if featured.cover %} style="background-image:url('{{ featured.cover.url }}')"{% endif %}>{% if not featured.cover %}<i class="bi bi-newspaper"></i>{% endif %}</div>
+    <div class="txt">
+      {% if featured.category %}<span class="cat">{{ featured.category }}</span>{% endif %}
+      <h2>{{ featured.title }}</h2>
+      <p>{{ featured.summary }}</p>
+      <div class="meta"><span><i class="bi bi-calendar3"></i> {{ featured.published_at|date:"j F Y" }}</span><span><i class="bi bi-clock"></i> {{ featured.reading_minutes }} min read</span><span><i class="bi bi-eye"></i> {{ featured.views }}</span><span><i class="bi bi-heart"></i> {{ featured.likes }}</span>{% if featured.author_name %}<span><i class="bi bi-person"></i> {{ featured.author_name }}</span>{% endif %}</div>
+      <span class="more">Read the story <i class="bi bi-arrow-right"></i></span>
+    </div>
+  </a>
+  {% endif %}
+
+  {% if items %}
+  <div class="grid">
+    {% for p in items %}
+    <a class="card" href="{% url 'blog:post' p.slug %}">
+      <div class="img{% if not p.cover %} noimg{% endif %}"{% if p.cover %} style="background-image:url('{{ p.cover.url }}')"{% endif %}>{% if not p.cover %}<i class="bi bi-newspaper"></i>{% endif %}{% if p.category %}<span class="cat">{{ p.category }}</span>{% endif %}</div>
+      <div class="txt">
+        <div class="meta"><span><i class="bi bi-calendar3"></i> {{ p.published_at|date:"j M Y" }}</span><span><i class="bi bi-clock"></i> {{ p.reading_minutes }} min</span><span title="Views"><i class="bi bi-eye"></i> {{ p.views }}</span><span title="Likes"><i class="bi bi-heart"></i> {{ p.likes }}</span></div>
+        <h3>{{ p.title }}</h3>
+        <p>{{ p.summary|truncatechars:170 }}</p>
+        <span class="more">Read more <i class="bi bi-arrow-right"></i></span>
+      </div>
+    </a>
+    {% endfor %}
+  </div>
+  {% elif not featured %}
+  <div class="empty"><i class="bi bi-journal-richtext"></i>{% if q or category %}No stories match. <a href="{% url 'blog:list' %}" style="color:var(--champagne-lt)">See all stories</a>{% else %}No stories yet. Check back soon.{% endif %}</div>
+  {% endif %}
+
+  {% if page.paginator.num_pages > 1 %}
+  <div class="pager">
+    {% if page.has_previous %}<a class="btn" href="?page={{ page.previous_page_number }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if category %}&amp;category={{ category|urlencode }}{% endif %}"><i class="bi bi-arrow-left"></i> Newer</a>{% endif %}
+    <span class="chip">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn" href="?page={{ page.next_page_number }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if category %}&amp;category={{ category|urlencode }}{% endif %}">Older <i class="bi bi-arrow-right"></i></a>{% endif %}
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

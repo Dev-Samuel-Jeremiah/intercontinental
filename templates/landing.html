@@ -210,7 +210,8 @@
   .stat span{display:block;margin-top:.5rem;font-weight:600;font-size:1.02rem}
   .stat small{display:block;color:var(--slate);font-size:.82rem;margin-top:.15rem}
   .ticks{list-style:none;padding:0;margin:1.3rem 0 0;display:grid;gap:.6rem}
-  .ticks li{display:flex;gap:.6rem;align-items:center;color:var(--slate2)}.ticks i{color:var(--champagne);font-size:1.1rem}
+  .ticks li{display:flex;gap:.6rem;align-items:flex-start;color:var(--slate2)}.ticks i{color:var(--champagne);font-size:1.1rem;line-height:1.6;flex-shrink:0}
+  .ticks li span{flex:1;min-width:0}
   .collage{position:relative;min-height:440px}
   .collage img{position:absolute;object-fit:cover;border-radius:24px;box-shadow:0 8px 0 var(--edge),0 30px 50px -20px rgba(0,0,0,.85)}
   .collage .c1{left:0;top:0;width:72%;height:78%}
@@ -348,6 +349,66 @@
     .cr-ctrl .cr-btn{display:none} .photos{padding:44px 0 24px}
     .lb .pv,.lb .nx{display:none} }
   @media (prefers-reduced-motion:reduce){ .cr-track{scroll-behavior:auto} .ph,.ph img{transition:none} }
+
+  /* Justified text: even edges on both sides, with hyphenation so lines don't open wide gaps.
+     Centred blocks keep their last line centred. Headings and short labels stay as they are. */
+  .lead,.portal span,.feature p,.event p,.step span,.cta p,.foot p,.why-card p,.ticks li span,.ph .cap span,.c-badge small{
+    text-align:justify;text-justify:inter-word;hyphens:auto;-webkit-hyphens:auto;overflow-wrap:break-word}
+  .hero .lead,.head.center .lead{text-align:justify;text-align-last:center}
+  @media (max-width:420px){ .portal span,.event p,.step span{text-align:left;hyphens:manual} }
+
+  /* Admissions pop-up: a see-through glass card over a softly blurred page */
+  .adm-modal{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:20px;
+    background:radial-gradient(circle at 50% 40%,rgba(8,26,58,.35),rgba(3,10,26,.72));backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+    opacity:0;visibility:hidden;transition:opacity .45s ease,visibility 0s linear .45s}
+  .adm-modal.show{opacity:1;visibility:visible;transition:opacity .45s ease}
+  .adm-card{position:relative;width:min(510px,100%);padding:2.4rem 2rem 1.6rem;border-radius:30px;text-align:center;overflow:hidden;
+    background:linear-gradient(150deg,rgba(255,255,255,.18) 0%,rgba(255,255,255,.07) 45%,rgba(255,255,255,.04) 100%);
+    backdrop-filter:blur(24px) saturate(170%);-webkit-backdrop-filter:blur(24px) saturate(170%);
+    border:1px solid rgba(255,255,255,.28);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.08),0 40px 90px -20px rgba(0,0,0,.75),0 0 0 1px rgba(244,210,31,.08);
+    transform:translateY(26px) scale(.94);transition:transform .6s cubic-bezier(.2,.9,.2,1.15)}
+  .adm-modal.show .adm-card{transform:none}
+  .adm-card::before{content:"";position:absolute;inset:-40% -20% auto auto;width:260px;height:260px;border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle,rgba(244,210,31,.38),transparent 65%);filter:blur(10px)}
+  .adm-card::after{content:"";position:absolute;inset:0;pointer-events:none;border-radius:inherit;
+    background:linear-gradient(115deg,rgba(255,255,255,.22) 0%,rgba(255,255,255,0) 32%)}
+  .adm-card > *{position:relative;z-index:1}
+  .adm-x{position:absolute;top:14px;right:14px;width:38px;height:38px;border-radius:50%;border:0;cursor:pointer;color:#fff;font-size:.95rem;
+    background:rgba(255,255,255,.12);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2);display:grid;place-items:center;transition:background .2s,transform .2s}
+  .adm-x:hover{background:rgba(255,255,255,.24);transform:rotate(90deg)}
+  .adm-badge{display:inline-flex;align-items:center;gap:.5rem;padding:.42rem .95rem;border-radius:99px;font-size:.78rem;font-weight:700;
+    letter-spacing:.4px;color:#eafff2;background:rgba(94,203,142,.16);box-shadow:inset 0 0 0 1px rgba(94,203,142,.45)}
+  .adm-crest{display:block;width:74px;height:74px;margin:1.1rem auto .2rem;border-radius:22px;overflow:hidden;background:#fff;
+    box-shadow:0 10px 26px -8px rgba(0,0,0,.6),0 0 0 4px rgba(255,255,255,.15)}
+  .adm-crest img{width:100%;height:100%;object-fit:cover}
+  .adm-card h2{font-size:clamp(1.7rem,4.5vw,2.25rem);margin:.9rem 0 .7rem;color:#fff;text-shadow:0 2px 14px rgba(0,0,0,.35)}
+  .adm-card h2 em{color:var(--champagne-lt);font-style:italic}
+  .adm-card p{margin:0 auto;max-width:380px;color:rgba(242,245,251,.85);font-size:.98rem;text-align:justify;text-align-last:center;hyphens:auto}
+  .adm-points{list-style:none;padding:0;margin:1.2rem 0 1.4rem;display:flex;justify-content:center;flex-wrap:wrap;gap:.5rem}
+  .adm-points li{display:inline-flex;align-items:center;gap:.4rem;padding:.4rem .75rem;border-radius:99px;font-size:.8rem;font-weight:600;
+    color:#fff;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16)}
+  .adm-points i{color:var(--champagne-lt)}
+  .adm-ctas{display:flex;gap:.7rem;justify-content:center;flex-wrap:wrap}
+  .adm-ctas .btn{flex:1 1 190px;justify-content:center;white-space:nowrap}
+  .adm-later{margin-top:.9rem;background:none;border:0;color:rgba(242,245,251,.7);font:inherit;font-size:.86rem;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+  .adm-later:hover{color:#fff}
+  @media (max-width:480px){ .adm-card{padding:2.2rem 1.3rem 1.3rem;border-radius:24px} .adm-points li{font-size:.74rem} }
+  @media (prefers-reduced-motion:reduce){ .adm-modal,.adm-card{transition:none} }
+
+  /* Latest from the school blog */
+  .blog-band{padding:70px 0 40px}
+  .blog-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+  .blog-card{display:flex;flex-direction:column;overflow:hidden}
+  .blog-img{position:relative;display:grid;place-items:center;aspect-ratio:16/10;background:#0d1f45 center/cover no-repeat;color:rgba(244,210,31,.5);font-size:2.2rem}
+  .blog-cat{position:absolute;left:14px;top:14px;padding:.25rem .7rem;border-radius:99px;font-size:.7rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#0a1f44;background:var(--jelly)}
+  .blog-txt{display:flex;flex-direction:column;gap:.5rem;padding:1.15rem 1.25rem 1.35rem;flex:1}
+  .blog-txt small{font-size:.78rem;color:var(--slate)}
+  .blog-txt b{font-family:var(--serif);font-size:1.4rem;font-weight:600;line-height:1.2}
+  .blog-sum{color:var(--slate2);font-size:.9rem;text-align:justify;hyphens:auto;flex:1}
+  .blog-more{color:var(--champagne-lt);font-weight:600;font-size:.86rem;display:inline-flex;gap:.4rem;align-items:center}
+  @media(max-width:960px){.blog-grid{grid-template-columns:1fr 1fr}}
+  @media(max-width:600px){.blog-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -373,6 +434,7 @@
       <a href="#wings">Our wings</a>
       <a href="#photos">Moments</a>
       {% if events %}<a href="#news">What's on</a>{% endif %}
+      <a href="{% url 'blog:list' %}">Blog</a>
       <a href="#admissions">Admissions</a>
       <a href="#contact">Contact</a>
       <a class="btn" href="#portal"><i class="bi bi-box-arrow-in-right"></i> Sign in</a>
@@ -483,23 +545,21 @@
   <section id="about">
     <div class="wrap about">
       <div>
-        <div class="eyebrow">About the school</div>
-        <h2>Room to learn, <em>grow and lead</em></h2>
-        <p class="lead">A calm campus set apart from the city, with the facilities pupils need to discover what they are capable of — in the classroom, the lab and on the sports field.</p>
-        <ul class="ticks">
-          <li><i class="bi bi-check2-circle"></i> Dedicated teachers who know every child by name</li>
-          <li><i class="bi bi-check2-circle"></i> English, Arabic and French throughout the school</li>
-          <li><i class="bi bi-check2-circle"></i> Results, attendance and fees online for every family</li>
-        </ul>
+        <div class="eyebrow">{{ home.about.eyebrow }}</div>
+        <h2>{{ home.about.title }}</h2>
+        <p class="lead">{{ home.about.text|linebreaksbr }}</p>
+        {% if home.about.points %}<ul class="ticks">
+          {% for p in home.about.points %}<li><i class="bi bi-check2-circle"></i><span>{{ p }}</span></li>{% endfor %}
+        </ul>{% endif %}
         <div class="ctas" style="display:flex;gap:.8rem;flex-wrap:wrap;margin-top:1.6rem">
           <a class="btn pri" href="#admissions"><i class="bi bi-arrow-down-circle"></i> How to join</a>
           <a class="btn" href="#photos"><i class="bi bi-images"></i> See our campus</a>
         </div>
       </div>
       <div class="collage">
-        <img class="c1" src="{{ home.photos.0.url }}" alt="{{ home.photos.0.title }}" loading="lazy">
-        <img class="c2" src="{{ home.photos.2.url }}" alt="{{ home.photos.2.title }}" loading="lazy">
-        <div class="c-badge card"><span class="jelly"><i class="bi bi-award"></i></span><span><b>Four wings</b><small>One standard of excellence</small></span></div>
+        <img class="c1" src="{{ home.about.photo1 }}" alt="" loading="lazy">
+        <img class="c2" src="{{ home.about.photo2 }}" alt="" loading="lazy">
+        <div class="c-badge card"><span class="jelly"><i class="bi bi-award"></i></span><span><b>{{ home.about.badge_title }}</b><small>{{ home.about.badge_text }}</small></span></div>
       </div>
     </div>
   </section>
@@ -545,6 +605,29 @@
             {% if e.description %}<p class="desc">{{ e.description|truncatechars:140 }}</p>{% endif %}
           </div>
         </article>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if blog_posts %}
+  <!-- Latest from the school blog -->
+  <section id="blog" class="blog-band">
+    <div class="wrap">
+      <div class="head"><div><div class="eyebrow">Latest news</div><h2>From <em>our blog</em></h2></div>
+        <a class="btn" href="{% url 'blog:list' %}"><i class="bi bi-journal-richtext"></i> All stories</a></div>
+      <div class="blog-grid">
+        {% for p in blog_posts %}
+        <a class="card blog-card" href="{% url 'blog:post' p.slug %}">
+          <span class="blog-img"{% if p.cover %} style="background-image:url('{{ p.cover.url }}')"{% endif %}>{% if not p.cover %}<i class="bi bi-newspaper"></i>{% endif %}{% if p.category %}<span class="blog-cat">{{ p.category }}</span>{% endif %}</span>
+          <span class="blog-txt">
+            <small><i class="bi bi-calendar3"></i> {{ p.published_at|date:"j M Y" }} · {{ p.reading_minutes }} min read · <i class="bi bi-eye"></i> {{ p.views }} · <i class="bi bi-heart"></i> {{ p.likes }}</small>
+            <b>{{ p.title }}</b>
+            <span class="blog-sum">{{ p.summary|truncatechars:140 }}</span>
+            <span class="blog-more">Read more <i class="bi bi-arrow-right"></i></span>
+          </span>
+        </a>
         {% endfor %}
       </div>
     </div>
@@ -653,6 +736,7 @@
           <li><a href="#wings">Our wings</a></li>
           <li><a href="#photos">Moments</a></li>
           {% if events %}<li><a href="#news">What's on</a></li>{% endif %}
+          <li><a href="{% url 'blog:list' %}">School blog</a></li>
           <li><a href="#visit">Find the school</a></li>
         </ul>
       </div>
@@ -684,6 +768,29 @@
 </footer>
 
 {% if whatsapp %}<a class="wa-float" href="https://wa.me/{{ whatsapp }}?text={{ 'Hello, I would like to ask about the school.'|urlencode }}" target="_blank" rel="noopener" aria-label="Chat with the school on WhatsApp"><i class="bi bi-whatsapp"></i><span>Chat with us</span></a>{% endif %}
+
+{% if admissions_open %}
+<!-- Admissions pop-up: a glass card that floats in every time the page loads -->
+<div class="adm-modal" id="admModal" role="dialog" aria-modal="true" aria-labelledby="admTitle" aria-describedby="admText">
+  <div class="adm-card">
+    <button type="button" class="adm-x" data-close aria-label="Close"><i class="bi bi-x-lg"></i></button>
+    <span class="adm-badge"><span class="pulse"></span> Admissions open</span>
+    {% if tenant.logo %}<span class="adm-crest"><img src="{{ tenant.logo.url }}" alt=""></span>{% endif %}
+    <h2 id="admTitle">Admissions for <em>{{ admissions_open }}</em> are now open</h2>
+    <p id="admText">Give your child a place at {{ tenant.name|default:"Intercontinental Schools Kano" }}. Apply online in a few minutes, then follow every step of the application from your phone.</p>
+    <ul class="adm-points">
+      <li><i class="bi bi-lightning-charge-fill"></i> Apply online</li>
+      <li><i class="bi bi-clipboard-check-fill"></i> Entrance assessment</li>
+      <li><i class="bi bi-hourglass-split"></i> Places are limited</li>
+    </ul>
+    <div class="adm-ctas">
+      <a class="btn pri" href="{% url 'apply' %}" id="admApply"><i class="bi bi-pencil-square"></i> Apply now</a>
+      <a class="btn" href="{% url 'apply_status' %}"><i class="bi bi-search"></i> Check my application</a>
+    </div>
+    <button type="button" class="adm-later" data-close>Maybe later</button>
+  </div>
+</div>
+{% endif %}
 
 <div class="scroller" aria-label="Scroll the page">
   <button type="button" id="to-top" class="gone" aria-label="Back to the top"><i class="bi bi-arrow-up"></i></button>
@@ -777,6 +884,33 @@
       if (Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1));
     }, {passive: true});
     progress(); plan();
+  })();
+
+  // Admissions pop-up: floats in shortly after the page loads, every time it loads
+  (function () {
+    var modal = document.getElementById('admModal');
+    if (!modal) return;
+    var opener = null;
+    function close() {
+      modal.classList.remove('show');
+      document.removeEventListener('keydown', onKey);
+      if (opener && opener.focus) opener.focus();
+    }
+    function onKey(e) {
+      if (e.key === 'Escape') close();
+      if (e.key === 'Tab') {                                   // keep the keyboard inside the card
+        var f = modal.querySelectorAll('a[href],button'), first = f[0], last = f[f.length - 1];
+        if (e.shiftKey && document.activeElement === first) { last.focus(); e.preventDefault(); }
+        else if (!e.shiftKey && document.activeElement === last) { first.focus(); e.preventDefault(); }
+      }
+    }
+    modal.addEventListener('click', function (e) { if (e.target === modal || e.target.closest('[data-close]')) close(); });
+    setTimeout(function () {
+      opener = document.activeElement;
+      modal.classList.add('show');
+      document.addEventListener('keydown', onKey);
+      setTimeout(function () { var a = document.getElementById('admApply'); if (a) a.focus({preventScroll: true}); }, 350);
+    }, 1200);
   })();
 
   // Hero: the school's photos cross-fade slowly behind the headline

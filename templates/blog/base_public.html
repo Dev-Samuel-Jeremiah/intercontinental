@@ -1,0 +1,67 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>{% block title %}Blog{% endblock %} | {{ tenant.name|default:"Intercontinental Schools Kano" }}</title>
+<meta name="description" content="{% block description %}News, events and stories from {{ tenant.name }}.{% endblock %}">
+{% block meta %}{% endblock %}
+<link rel="icon" href="{% if tenant.logo %}{{ tenant.logo.url }}{% else %}{% static 'images/logo.png' %}{% endif %}">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500;1,600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+  :root{--ink:#081a3a;--ink2:#0b1e42;--champagne:#f4d21f;--champagne-lt:#ffe580;--champagne-dk:#c9a800;
+    --slate:rgba(242,245,251,.55);--slate2:rgba(242,245,251,.75);--white:#f2f5fb;--edge:#06132c;--deep:#8a7300;
+    --slab:linear-gradient(165deg,#1b3768 0%,#12295a 42%,#0d1f45 100%);
+    --lift:inset 0 1px 0 rgba(255,255,255,.09),inset 0 -1px 0 rgba(0,0,0,.35),0 6px 0 var(--edge),0 22px 40px -16px rgba(0,0,0,.75);
+    --jelly:radial-gradient(120% 110% at 28% 18%,rgba(255,255,255,.62) 0,rgba(255,255,255,0) 40%),linear-gradient(150deg,var(--champagne-lt),var(--champagne) 55%,var(--champagne-dk));
+    --serif:"Cormorant Garamond",Georgia,serif;--sans:"Outfit",system-ui,-apple-system,sans-serif}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:var(--sans);color:var(--white);line-height:1.65;
+    background:radial-gradient(1200px 600px at 10% -10%,rgba(244,210,31,.06),transparent 60%),radial-gradient(900px 500px at 100% 20%,rgba(96,165,250,.07),transparent 60%),var(--ink)}
+  a{color:inherit;text-decoration:none} img{max-width:100%;display:block}
+  .wrap{width:min(1180px,100% - 32px);margin:0 auto}
+  h1,h2,h3{font-family:var(--serif);line-height:1.15;margin:0}
+  h1 em,h2 em{color:var(--champagne-lt);font-style:italic}
+  .eyebrow{font-size:.72rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:var(--champagne)}
+  .btn{display:inline-flex;align-items:center;gap:.5rem;padding:.75rem 1.2rem;border-radius:14px;font-weight:600;font-size:.92rem;border:0;cursor:pointer;
+    color:var(--white);background:linear-gradient(180deg,rgba(255,255,255,.11),rgba(255,255,255,.03)),#132b58;
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 4px 0 var(--edge),0 12px 18px -10px rgba(0,0,0,.7);transition:transform .12s}
+  .btn:hover{transform:translateY(-2px)}
+  .btn.pri{color:#0a1f44;background:radial-gradient(120% 140% at 25% 0%,rgba(255,255,255,.55) 0,rgba(255,255,255,0) 45%),linear-gradient(160deg,var(--champagne-lt),var(--champagne));
+    box-shadow:inset 0 2px 1px rgba(255,255,255,.55),0 4px 0 var(--deep),0 14px 22px -10px rgba(244,210,31,.6)}
+  .top{position:sticky;top:0;z-index:50;background:rgba(8,26,58,.86);backdrop-filter:blur(14px);box-shadow:0 1px 0 rgba(255,255,255,.06)}
+  .top .wrap{display:flex;align-items:center;justify-content:space-between;gap:16px;height:72px}
+  .brand{display:flex;align-items:center;gap:.75rem;min-width:0}
+  .brand .crest{width:42px;height:42px;border-radius:13px;overflow:hidden;flex-shrink:0;background:var(--jelly);display:grid;place-items:center;color:#0a1f44;font-weight:700}
+  .brand .crest img{width:100%;height:100%;object-fit:cover}
+  .brand b{display:block;font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .brand small{display:block;font-size:.62rem;letter-spacing:1.6px;text-transform:uppercase;color:var(--champagne)}
+  .nav{display:flex;align-items:center;gap:1.3rem;font-size:.9rem;color:var(--slate2)}
+  .nav a:hover,.nav a.on{color:var(--champagne-lt)}
+  .nav .btn{padding:.55rem 1rem;font-size:.86rem}
+  footer{margin-top:70px;padding:36px 0;background:var(--ink2);box-shadow:inset 0 1px 0 rgba(255,255,255,.06);color:var(--slate);font-size:.86rem}
+  footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+  footer a:hover{color:var(--champagne-lt)}
+  @media(max-width:760px){.nav a:not(.btn){display:none}}
+</style>
+{% block style %}{% endblock %}
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="brand" href="/"><span class="crest">{% if tenant.logo %}<img src="{{ tenant.logo.url }}" alt="">{% else %}IN{% endif %}</span>
+    <span><b>{{ tenant.name|default:"Intercontinental Schools Kano" }}</b><small>School Blog</small></span></a>
+  <nav class="nav">
+    <a href="/">Home</a><a href="/#photos">Moments</a><a href="{% url 'blog:list' %}" class="on">Blog</a><a href="/#admissions">Admissions</a>
+    <a class="btn pri" href="{% url 'apply' %}"><i class="bi bi-pencil-square"></i> Apply now</a>
+  </nav>
+</div></header>
+<main>{% block content %}{% endblock %}</main>
+<footer><div class="wrap">
+  <span>© {% now "Y" %} {{ tenant.name|default:"Intercontinental Schools Kano" }}</span>
+  <span><a href="/">Home</a> · <a href="{% url 'blog:list' %}">Blog</a> · <a href="{% url 'privacy_notice' %}">Privacy notice</a></span>
+</div></footer>
+{% block script %}{% endblock %}
+</body>
+</html>

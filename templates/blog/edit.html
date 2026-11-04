@@ -1,0 +1,152 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{% if post %}Edit post{% else %}New post{% endif %}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .be{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:1.2rem;align-items:start}
+  .be-field{margin-bottom:1rem}
+  .be-field label{display:block;font-size:.72rem;font-weight:700;letter-spacing:.5px;text-transform:uppercase;color:var(--slate2);margin-bottom:.4rem}
+  .be-field input[type=text],.be-field input[type=datetime-local],.be-field textarea{width:100%;padding:.75rem .9rem;border-radius:12px;
+    background:rgba(0,0,0,.22);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.92rem;outline:none}
+  .be-field input:focus,.be-field textarea:focus{border-color:var(--champagne)}
+  .be-title{font-family:var(--serif)!important;font-size:1.6rem!important;font-weight:600}
+  .be-tools{display:flex;gap:.3rem;flex-wrap:wrap;margin-bottom:.45rem}
+  .be-tools button{min-width:36px;height:34px;padding:0 .55rem;border-radius:9px;border:1px solid var(--rim2);background:rgba(255,255,255,.04);
+    color:var(--slate2);cursor:pointer;font:inherit;font-size:.85rem;font-weight:700}
+  .be-tools button:hover{color:var(--champagne-lt);border-color:var(--champagne-border)}
+  #body{min-height:420px;font-size:.95rem;line-height:1.7;resize:vertical;font-family:ui-monospace,Menlo,Consolas,monospace}
+  .be-hint{font-size:.74rem;color:var(--slate);margin-top:.35rem}
+  .be-side .panel{margin-bottom:1rem}
+  .be-cover{width:100%;aspect-ratio:16/9;border-radius:12px;background:var(--surface3) center/cover no-repeat;display:grid;place-items:center;color:var(--slate);font-size:2rem;margin-bottom:.6rem}
+  .be-check{display:flex;gap:.5rem;align-items:center;font-size:.86rem;color:var(--slate2);cursor:pointer;margin:.3rem 0}
+  .be-check input{width:16px;height:16px;accent-color:#f4d21f}
+  .be-acts{display:grid;gap:.5rem}
+  .be-acts .fin-btn{justify-content:center}
+  .be-preview{max-height:640px;overflow:auto;padding:1.2rem 1.3rem;border-radius:14px;background:linear-gradient(160deg,#0b1e42,#13295a);color:rgba(242,245,251,.88);font-size:.95rem;line-height:1.7}
+  .be-preview h2{font-family:var(--serif);font-size:1.6rem;color:#fff;margin:1.2rem 0 .5rem}
+  .be-preview h3{font-family:var(--serif);font-size:1.3rem;color:#fff;margin:1rem 0 .4rem}
+  .be-preview p,.be-preview li{text-align:justify}
+  .be-preview a{color:#ffe580}
+  .be-preview blockquote{margin:1rem 0;padding:.7rem 1rem;border-left:3px solid #f4d21f;background:rgba(244,210,31,.07);font-style:italic}
+  .be-preview hr{border:0;height:1px;background:rgba(255,255,255,.15)}
+  .be-state{display:inline-flex;gap:.35rem;align-items:center;font-size:.76rem;font-weight:700;padding:.25rem .65rem;border-radius:99px}
+  .be-state.live{color:var(--green);background:var(--green-dim)}.be-state.draft{color:var(--slate2);background:rgba(255,255,255,.06)}.be-state.soon{color:var(--amber);background:var(--amber-dim)}
+  @media(max-width:1000px){.be{grid-template-columns:1fr}}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow"><a href="{% url 'blog:manage' %}" style="color:inherit"><i class="bi bi-arrow-left"></i> School blog</a></div>
+  <h1 class="fin-title">{% if post %}Edit <em>post</em>{% else %}New <em>post</em>{% endif %}</h1>
+  {% if post %}<p class="fin-sub">{% if post.is_live %}<span class="be-state live"><i class="bi bi-globe2"></i> Published {{ post.published_at|date:"j F Y, g:i A" }}</span>
+    {% elif post.is_scheduled %}<span class="be-state soon"><i class="bi bi-clock"></i> Scheduled for {{ post.published_at|date:"j F Y, g:i A" }}</span>
+    {% else %}<span class="be-state draft"><i class="bi bi-pencil"></i> Draft: only administrators can see it</span>{% endif %}</p>{% endif %}
+</div>
+{% if post %}<a class="fin-btn" href="{% url 'blog:post' post.slug %}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> {% if post.is_live %}View on the blog{% else %}Preview the page{% endif %}</a>{% endif %}</div>
+
+<form method="post" enctype="multipart/form-data" id="postForm">{% csrf_token %}
+<div class="be">
+  <div>
+    <div class="panel"><div class="panel-b">
+      <div class="be-field"><label for="title">Title</label>
+        <input type="text" id="title" name="title" class="be-title" maxlength="160" required value="{% firstof data.title post.title %}" placeholder="e.g. Our pupils win the Kano State Science Fair"></div>
+      <div class="be-field"><label for="excerpt">Summary <span style="text-transform:none;font-weight:500">(shown on the cards; optional)</span></label>
+        <textarea id="excerpt" name="excerpt" rows="2" maxlength="300" placeholder="One or two sentences that make people want to read on">{% firstof data.excerpt post.excerpt %}</textarea></div>
+      <div class="be-field"><label for="body">Story</label>
+        <div class="be-tools" role="toolbar" aria-label="Formatting">
+          <button type="button" data-wrap="**" title="Bold"><i class="bi bi-type-bold"></i></button>
+          <button type="button" data-wrap="*" title="Italics"><i class="bi bi-type-italic"></i></button>
+          <button type="button" data-line="## " title="Heading">H2</button>
+          <button type="button" data-line="### " title="Smaller heading">H3</button>
+          <button type="button" data-line="- " title="List"><i class="bi bi-list-ul"></i></button>
+          <button type="button" data-line="1. " title="Numbered list"><i class="bi bi-list-ol"></i></button>
+          <button type="button" data-line="> " title="Quote"><i class="bi bi-quote"></i></button>
+          <button type="button" data-link title="Link"><i class="bi bi-link-45deg"></i></button>
+          <button type="button" data-insert="&#10;---&#10;" title="Divider"><i class="bi bi-hr"></i></button>
+        </div>
+        <textarea id="body" name="body" placeholder="Write the story here. Leave an empty line between paragraphs.">{% firstof data.body post.body %}</textarea>
+        <div class="be-hint">Empty line = new paragraph · <b>## Heading</b> · <b>**bold**</b> · <b>*italics*</b> · <b>- list</b> · <b>&gt; quote</b> · <b>[words](https://link)</b></div></div>
+    </div></div>
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-eye"></i> Preview</h3></div><div class="panel-b">
+      <div class="be-preview" id="preview"><span style="color:rgba(242,245,251,.5)">Start writing to see the story here.</span></div>
+    </div></div>
+  </div>
+
+  <div class="be-side">
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-send"></i> Publish</h3></div><div class="panel-b">
+      <div class="be-field"><label for="published_at">Publish on <span style="text-transform:none;font-weight:500">(optional)</span></label>
+        <input type="datetime-local" id="published_at" name="published_at" value="{% if data %}{{ data.published_at }}{% elif post.published_at %}{{ post.published_at|date:'Y-m-d\TH:i' }}{% endif %}">
+        <div class="be-hint">Leave empty to publish now. Pick a later date to schedule it.</div></div>
+      <label class="be-check"><input type="checkbox" name="featured" value="1"{% if data.featured or not data and post.featured %} checked{% endif %}> <i class="bi bi-star-fill" style="color:var(--gold-ink, var(--champagne))"></i> Feature at the top of the blog</label>
+      <div class="be-acts" style="margin-top:.9rem">
+        <button class="fin-btn fin-btn-gold" type="submit" name="do" value="publish"><i class="bi bi-globe2"></i> {% if post.is_live %}Update the published post{% else %}Publish{% endif %}</button>
+        <button class="fin-btn" type="submit" name="do" value="save"><i class="bi bi-save"></i> {% if post.is_live %}Save changes{% else %}Save as draft{% endif %}</button>
+        {% if post.is_live or post.is_scheduled %}<button class="fin-btn" type="submit" name="unpublish" value="1"><i class="bi bi-eye-slash"></i> Take it off the blog (draft)</button>{% endif %}
+      </div>
+    </div></div>
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-image"></i> Cover photo</h3></div><div class="panel-b">
+      <div class="be-cover" id="coverBox"{% if post.cover %} style="background-image:url('{{ post.cover.url }}')"{% endif %}>{% if not post.cover %}<i class="bi bi-image"></i>{% endif %}</div>
+      <label class="fin-btn fin-btn-sm" style="cursor:pointer"><i class="bi bi-upload"></i> {% if post.cover %}Replace photo{% else %}Choose a photo{% endif %}
+        <input type="file" name="cover" id="cover" accept="image/jpeg,image/png,image/webp" hidden></label>
+      {% if post.cover %}<label class="be-check"><input type="checkbox" name="remove_cover" value="1"> Remove the photo</label>{% endif %}
+      <div class="be-hint">A wide (landscape) photo looks best. Large photos are made smaller automatically.</div>
+    </div></div>
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-tags"></i> Details</h3></div><div class="panel-b">
+      <div class="be-field"><label for="category">Category</label>
+        <input type="text" id="category" name="category" maxlength="40" list="cats" value="{% firstof data.category post.category %}" placeholder="e.g. News, Events, Achievements">
+        <datalist id="cats">{% for c in categories %}<option value="{{ c }}">{% endfor %}<option value="News"><option value="Events"><option value="Achievements"><option value="Sports"></datalist></div>
+      <div class="be-field" style="margin-bottom:0"><label for="author_name">Written by</label>
+        <input type="text" id="author_name" name="author_name" maxlength="120" value="{% firstof data.author_name post.author_name request.user.display_name %}"></div>
+    </div></div>
+  </div>
+</div>
+</form>
+
+{% if post %}
+<form method="post" action="{% url 'blog:delete' post.pk %}" style="margin-top:1rem" onsubmit="return confirm('Delete this post for good?')">{% csrf_token %}
+  <button class="fin-btn fin-btn-sm" type="submit" style="color:var(--red)"><i class="bi bi-trash3"></i> Delete this post</button>
+</form>
+{% endif %}
+
+<script>
+  (function () {
+    var body = document.getElementById('body'), preview = document.getElementById('preview'), timer = null;
+    var token = document.querySelector('#postForm [name=csrfmiddlewaretoken]').value;
+    function refresh() {
+      var fd = new FormData(); fd.append('body', body.value); fd.append('csrfmiddlewaretoken', token);
+      fetch('{% url "blog:preview" %}', {method: 'POST', body: fd, credentials: 'same-origin'})
+        .then(function (r) { return r.json(); })
+        .then(function (d) { if (d.ok) preview.innerHTML = d.html || '<span style="color:rgba(242,245,251,.5)">Start writing to see the story here.</span>'; })
+        .catch(function () {});
+    }
+    body.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(refresh, 400); });
+    if (body.value.trim()) refresh();
+
+    function edit(fn) {
+      var s = body.selectionStart, e = body.selectionEnd, v = body.value, r = fn(v.slice(s, e));
+      body.setRangeText(r.text, s, e, 'end');
+      if (r.select) { body.selectionStart = s + r.select[0]; body.selectionEnd = s + r.select[1]; }
+      body.focus(); body.dispatchEvent(new Event('input'));
+    }
+    document.querySelectorAll('.be-tools button').forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.dataset.wrap) {
+          var w = b.dataset.wrap;
+          edit(function (t) { t = t || 'text'; return {text: w + t + w, select: [w.length, w.length + t.length]}; });
+        } else if (b.dataset.line) {
+          var start = body.value.lastIndexOf('\n', body.selectionStart - 1) + 1;
+          body.setRangeText(b.dataset.line, start, start, 'end'); body.focus(); body.dispatchEvent(new Event('input'));
+        } else if (b.hasAttribute('data-link')) {
+          var url = prompt('Link address (https://…)', 'https://');
+          if (url) edit(function (t) { t = t || 'link text'; return {text: '[' + t + '](' + url + ')', select: [1, 1 + t.length]}; });
+        } else if (b.dataset.insert) {
+          edit(function () { return {text: b.dataset.insert}; });
+        }
+      });
+    });
+    var cover = document.getElementById('cover'), box = document.getElementById('coverBox');
+    cover.addEventListener('change', function () {
+      if (!cover.files.length) return;
+      box.style.backgroundImage = 'url(' + URL.createObjectURL(cover.files[0]) + ')'; box.innerHTML = '';
+    });
+  })();
+</script>
+{% endblock %}

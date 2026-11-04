@@ -1,0 +1,55 @@
+{% extends "dashboard/base.html" %}
+{% block title %}School blog{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .bm-bar{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem}
+  .bm-bar .grow{flex:1}
+  .bm-bar input{padding:.55rem .8rem;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.85rem;min-width:220px}
+  .bm-post{display:flex;gap:1rem;align-items:center}
+  .bm-thumb{width:84px;height:56px;border-radius:10px;flex-shrink:0;background:var(--surface3) center/cover no-repeat;display:grid;place-items:center;color:var(--slate);font-size:1.3rem}
+  .bm-title{font-weight:600;color:var(--white)}
+  .bm-sub{font-size:.76rem;color:var(--slate)}
+  .st{display:inline-flex;gap:.35rem;align-items:center;font-size:.74rem;font-weight:700;padding:.2rem .6rem;border-radius:99px}
+  .st.live{color:var(--green);background:var(--green-dim)}.st.draft{color:var(--slate2);background:rgba(255,255,255,.06)}
+  .st.soon{color:var(--amber);background:var(--amber-dim)}
+  .bm-acts{display:flex;gap:.4rem;justify-content:flex-end;flex-wrap:wrap}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Messages</div>
+  <h1 class="fin-title">School <em>blog</em></h1>
+  <p class="fin-sub">News, events and stories for everyone who visits the school's website. Published posts appear at <a href="{% url 'blog:list' %}" target="_blank" style="color:var(--gold-ink, var(--champagne))">/blog/</a> and the newest three on the home page.</p>
+</div>
+<div style="display:flex;gap:.6rem;flex-wrap:wrap">
+  <a class="fin-btn" href="{% url 'blog:list' %}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> View the blog</a>
+  <a class="fin-btn fin-btn-gold" href="{% url 'blog:new' %}"><i class="bi bi-plus-lg"></i> New post</a>
+</div></div>
+
+<form class="bm-bar" method="get">
+  <a class="fin-btn fin-btn-sm{% if not status %} fin-btn-gold{% endif %}" href="?">All ({{ counts.all }})</a>
+  <a class="fin-btn fin-btn-sm{% if status == 'published' %} fin-btn-gold{% endif %}" href="?status=published">Published ({{ counts.published }})</a>
+  <a class="fin-btn fin-btn-sm{% if status == 'draft' %} fin-btn-gold{% endif %}" href="?status=draft">Drafts ({{ counts.draft }})</a>
+  <span class="grow"></span>
+  {% if status %}<input type="hidden" name="status" value="{{ status }}">{% endif %}
+  <input type="search" name="q" value="{{ q }}" placeholder="Search posts">
+</form>
+
+<div class="panel"><table class="tbl"><thead><tr><th>Post</th><th>Status</th><th>Views</th><th>Likes</th><th></th></tr></thead><tbody>
+{% for p in posts %}<tr>
+  <td><div class="bm-post">
+    <span class="bm-thumb"{% if p.cover %} style="background-image:url('{{ p.cover.url }}')"{% endif %}>{% if not p.cover %}<i class="bi bi-image"></i>{% endif %}</span>
+    <div><div class="bm-title">{{ p.title }}{% if p.featured %} <i class="bi bi-star-fill" style="color:var(--gold-ink, var(--champagne))" title="Featured"></i>{% endif %}</div>
+      <div class="bm-sub">{{ p.category|default:"No category" }} · {{ p.author_name|default:"School" }} · {{ p.reading_minutes }} min read</div></div>
+  </div></td>
+  <td>{% if p.is_live %}<span class="st live"><i class="bi bi-globe2"></i> Published {{ p.published_at|date:"j M Y" }}</span>
+      {% elif p.is_scheduled %}<span class="st soon"><i class="bi bi-clock"></i> Scheduled {{ p.published_at|date:"j M, g:i A" }}</span>
+      {% else %}<span class="st draft"><i class="bi bi-pencil"></i> Draft</span>{% endif %}</td>
+  <td>{{ p.views }}</td>
+  <td>{{ p.likes }}</td>
+  <td><div class="bm-acts">
+    <a class="fin-btn fin-btn-sm" href="{% url 'blog:post' p.slug %}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> {% if p.is_live %}View{% else %}Preview{% endif %}</a>
+    <a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'blog:edit' p.pk %}"><i class="bi bi-pencil-square"></i> Edit</a>
+  </div></td>
+</tr>{% empty %}<tr><td colspan="5" class="empty"><i class="bi bi-journal-richtext"></i>{% if q or status %}No posts match.{% else %}No posts yet. <a href="{% url 'blog:new' %}" style="color:var(--gold-ink, var(--champagne))">Write the first one</a>.{% endif %}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -103,6 +103,16 @@ def school_settings(request):
                 messages.error(request, str(problem))
             return redirect(_SLIDES)
 
+        # ── The About section of the home page ──────────────────────────
+        elif action == 'save_about':
+            from saas_admin import services as site
+            try:
+                site.save_about(tenant, request.POST, request.FILES)
+                messages.success(request, 'Home page About section saved.')
+            except site.PlatformError as problem:
+                messages.error(request, str(problem))
+            return redirect('/settings/#about-section')
+
         # ── The welcome text at the top of the home page ────────────────
         elif action == 'save_hero_text':
             from saas_admin import services as site
@@ -311,6 +321,7 @@ def school_settings(request):
         'station':         ReceptionStation.get_or_create_default(tenant),
         'slides':          LandingSlide.objects.filter(tenant=tenant),
         'hero':            landing,
+        'about_photos':    [(n, landing['about'][f'photo{n}'], landing['about'][f'own_photo{n}']) for n in (1, 2)],
         'numbers':         school_numbers(tenant),
         'why_cards':       [{'n': n, 'title': title, 'pic': landing.get('why_icons', {}).get(n)}
                             for n, title in enumerate(WHY_CARDS, start=1)],

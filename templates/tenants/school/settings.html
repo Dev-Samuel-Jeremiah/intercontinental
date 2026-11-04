@@ -164,6 +164,29 @@
     .social-field label{display:flex;align-items:center;gap:.45rem;}
     .social-field label i{font-size:1rem;color:var(--gold);}
 
+    /* Home page About section */
+    .about-grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:1.4rem;align-items:start;margin-bottom:1.2rem;}
+    .about-photos{display:grid;grid-template-columns:1fr 1fr;gap:.8rem;}
+    .about-photo{display:flex;gap:.7rem;align-items:flex-start;padding:.7rem;border:1px solid var(--border);border-radius:12px;}
+    .about-photo img{width:76px;height:76px;object-fit:cover;border-radius:10px;flex-shrink:0;}
+    .about-photo b{display:block;font-size:.86rem;}
+    .about-photo small{display:block;font-size:.74rem;color:var(--muted);margin:.1rem 0 .45rem;}
+    .about-photo label.btn{cursor:pointer;}
+    .mini-check{display:flex;gap:.35rem;align-items:center;font-size:.74rem;color:var(--muted);margin-top:.4rem;cursor:pointer;}
+    .about-picked{color:#5ecb8e!important;}
+    .about-preview{position:sticky;top:90px;padding:1.4rem;border-radius:14px;background:linear-gradient(135deg,#0b1e42,#13295a);color:#f2f5fb;}
+    .about-preview small#apEyebrow{display:block;font-size:.64rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#f4d21f;}
+    .about-preview > b{display:block;font-family:var(--serif);font-size:1.6rem;font-weight:600;line-height:1.15;margin:.35rem 0 .5rem;}
+    .about-preview > b em{color:#ffe580;font-style:italic;}
+    .about-preview > span{display:block;font-size:.84rem;color:rgba(242,245,251,.75);white-space:pre-line;}
+    .about-preview ul{list-style:none;padding:0;margin:.8rem 0 0;display:grid;gap:.35rem;}
+    .about-preview li{font-size:.82rem;color:rgba(242,245,251,.8);}
+    .about-preview li::before{content:"✓ ";color:#f4d21f;font-weight:700;}
+    .ap-badge{display:flex;gap:.6rem;align-items:center;margin-top:1rem;padding:.6rem .8rem;border-radius:12px;background:rgba(255,255,255,.06);}
+    .ap-badge i{color:#f4d21f;font-size:1.2rem;}
+    .ap-badge b{display:block;font-size:.85rem;}.ap-badge small{display:block;font-size:.72rem;color:rgba(242,245,251,.7);}
+    @media(max-width:900px){.about-grid{grid-template-columns:1fr}.about-preview{position:static}.about-photos{grid-template-columns:1fr}}
+
     /* Home page numbers */
     .num-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.8rem;margin-bottom:1.2rem;}
     .num-row{padding:.9rem;border:1px solid var(--border);border-radius:14px;display:grid;gap:.5rem;transition:opacity .2s;}
@@ -427,6 +450,59 @@
       <div class="field social-field"><label for="tiktok"><i class="bi bi-tiktok"></i> TikTok</label>
         <input type="text" id="tiktok" name="tiktok" value="{{ hero.page.tiktok_url|default:'' }}" placeholder="https://www.tiktok.com/@yourschool"></div>
       <button type="submit" class="btn btn-gold"><i class="bi bi-check-lg"></i> Save Links</button>
+    </form>
+  </div>
+
+  <!-- ═══════════════ HOME PAGE ABOUT SECTION ═══════════════ -->
+  <div class="card" id="about-section">
+    <div class="section-title"><i class="bi bi-info-circle"></i> Home Page About Section</div>
+    <div class="section-sub">The "About the school" part of the home page: the words on the left and the two photos on the right. Leave any box empty to keep the current wording.</div>
+    <form method="POST" enctype="multipart/form-data">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_about">
+      <div class="about-grid">
+        <div>
+          <div class="field"><label for="about_eyebrow">Small line above the headline</label>
+            <input type="text" id="about_eyebrow" name="about_eyebrow" maxlength="60" value="{{ hero.about.eyebrow }}" placeholder="About the school"></div>
+          <div class="field"><label for="about_title">Headline</label>
+            <input type="text" id="about_title" name="about_title" maxlength="120" value="{{ hero.about.title_raw }}" placeholder="Room to learn, *grow and lead*">
+            <div class="hint">Put <b>*stars*</b> around words to show them in gold italics.</div></div>
+          <div class="field"><label for="about_text">Paragraph</label>
+            <textarea id="about_text" name="about_text" maxlength="700" rows="4">{{ hero.about.text }}</textarea></div>
+          <div class="field"><label for="about_points">Points with a tick</label>
+            <textarea id="about_points" name="about_points" rows="4" placeholder="One point per line">{{ hero.about.points_text }}</textarea>
+            <div class="hint">One point per line, up to 6 points of up to 300 characters each. Leave it empty for the built-in points.</div></div>
+          <div class="geo-grid">
+            <div class="field"><label for="about_badge_title">Badge on the photos</label>
+              <input type="text" id="about_badge_title" name="about_badge_title" maxlength="40" value="{{ hero.about.badge_title }}" placeholder="Four wings"></div>
+            <div class="field"><label for="about_badge_text">Badge line</label>
+              <input type="text" id="about_badge_text" name="about_badge_text" maxlength="80" value="{{ hero.about.badge_text }}" placeholder="One standard of excellence"></div>
+          </div>
+          <div class="about-photos">
+            {% for n, url, own in about_photos %}
+            <div class="about-photo">
+              <img src="{{ url }}" alt="About photo {{ n }}">
+              <div>
+                <b>{% if n == 1 %}Large photo{% else %}Small photo{% endif %}</b>
+                <small>{% if own %}Your photo{% else %}Built-in photo{% endif %}</small>
+                <label class="btn btn-ghost btn-sm"><i class="bi bi-upload"></i> {% if own %}Replace{% else %}Upload{% endif %}
+                  <input type="file" name="about_photo{{ n }}" accept="image/jpeg,image/png,image/webp" hidden data-about-photo="{{ n }}"></label>
+                {% if own %}<label class="mini-check"><input type="checkbox" name="remove_about_photo{{ n }}" value="1"> Use the built-in photo again</label>{% endif %}
+                <small class="about-picked" id="aboutPicked{{ n }}"></small>
+              </div>
+            </div>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="about-preview" aria-hidden="true">
+          <small id="apEyebrow"></small>
+          <b id="apTitle"></b>
+          <span id="apText"></span>
+          <ul id="apPoints"></ul>
+          <div class="ap-badge"><i class="bi bi-award"></i><span><b id="apBadge"></b><small id="apBadgeText"></small></span></div>
+        </div>
+      </div>
+      <button type="submit" class="btn btn-gold"><i class="bi bi-check-lg"></i> Save About Section</button>
     </form>
   </div>
 
@@ -821,6 +897,32 @@
 
 </div>
 <script>
+  // About section: preview it as it will look on the home page, and name the photos picked
+  (function () {
+    var ids = ['about_eyebrow', 'about_title', 'about_text', 'about_points', 'about_badge_title', 'about_badge_text'];
+    var f = {}; ids.forEach(function (id) { f[id] = document.getElementById(id); });
+    if (!f.about_title) return;
+    function esc(s) { return s.replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+    function show() {
+      document.getElementById('apEyebrow').textContent = f.about_eyebrow.value || 'About the school';
+      document.getElementById('apTitle').innerHTML = esc(f.about_title.value).replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+      document.getElementById('apText').textContent = f.about_text.value;
+      var ul = document.getElementById('apPoints'); ul.innerHTML = '';
+      f.about_points.value.split('\n').filter(function (p) { return p.trim(); }).slice(0, 6).forEach(function (p) {
+        var li = document.createElement('li'); li.textContent = p.trim(); ul.appendChild(li);
+      });
+      document.getElementById('apBadge').textContent = f.about_badge_title.value;
+      document.getElementById('apBadgeText').textContent = f.about_badge_text.value;
+    }
+    ids.forEach(function (id) { f[id].addEventListener('input', show); });
+    show();
+    document.querySelectorAll('[data-about-photo]').forEach(function (input) {
+      input.addEventListener('change', function () {
+        var out = document.getElementById('aboutPicked' + input.dataset.aboutPhoto);
+        out.textContent = input.files.length ? 'Ready: ' + input.files[0].name + ' (press Save)' : '';
+      });
+    });
+  })();
   // Welcome text: preview it as it will look on the home page
   (function () {
     var e = document.getElementById('hero_eyebrow'), t = document.getElementById('hero_title'), p = document.getElementById('hero_text');

@@ -501,6 +501,15 @@ class LandingPage(models.Model):
     photo3 = models.ImageField(upload_to='landing/', blank=True, null=True)
     photo3_label = models.CharField(max_length=40, blank=True)
     photo3_title = models.CharField(max_length=60, blank=True)
+    # The About section of the home page; empty means the built-in wording and photos
+    about_eyebrow = models.CharField(max_length=60, blank=True)
+    about_title = models.CharField(max_length=120, blank=True)
+    about_text = models.TextField(max_length=700, blank=True)
+    about_points = models.TextField(blank=True, help_text='One point per line')
+    about_badge_title = models.CharField(max_length=40, blank=True)
+    about_badge_text = models.CharField(max_length=80, blank=True)
+    about_photo1 = models.ImageField(upload_to='landing/about/', blank=True, null=True)
+    about_photo2 = models.ImageField(upload_to='landing/about/', blank=True, null=True)
     # The welcome text at the top of the home page; empty means the built-in wording
     hero_eyebrow = models.CharField(max_length=60, blank=True)
     hero_title = models.CharField(max_length=120, blank=True,

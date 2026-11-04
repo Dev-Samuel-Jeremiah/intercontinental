@@ -65,7 +65,8 @@ urlpatterns = [
     path('apply/<str:reference>/fee/', admissions_views.pay_fee, name='pay_fee'),
     path('apply/<str:reference>/fee/callback/', admissions_views.fee_callback, name='fee_callback'),
     path('settings/', include('tenants.settings_urls', namespace='school_settings')),
-    path('app/', include('mobileapp.urls', namespace='mobileapp')),       # Android / iPhone app
+    path('app/', include('mobileapp.urls', namespace='mobileapp')),
+    path('blog/', include('blog.urls', namespace='blog')),                # the school's public blog       # Android / iPhone app
 ]
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

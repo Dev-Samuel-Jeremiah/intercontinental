@@ -146,7 +146,13 @@ def home(request):
                   .order_by('start_date', 'start_time')[:6]) if request.tenant else []
     return render(request, 'landing.html', {'events': events, 'current_year': today.year,
                                             'home': landing_content(request.tenant),
+                                            'blog_posts': _latest_posts(request.tenant),
                                             **_landing_facts(request.tenant)})
+
+
+def _latest_posts(tenant):
+    from blog.services import latest
+    return latest(tenant, 3)
 
 
 def _landing_facts(tenant):

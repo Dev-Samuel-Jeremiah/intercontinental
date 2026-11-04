@@ -307,6 +307,55 @@ def save_hero_text(tenant, data):
     return page
 
 
+ABOUT_DEFAULTS = {
+    'eyebrow': 'About the school',
+    'title': 'Room to learn, *grow and lead*',
+    'text': 'A calm campus set apart from the city, with the facilities pupils need to discover what they are '
+            'capable of — in the classroom, the lab and on the sports field.',
+    'points': ['Dedicated teachers who know every child by name', 'English, Arabic and French throughout the school',
+               'Results, attendance and fees online for every family'],
+    'badge_title': 'Four wings',
+    'badge_text': 'One standard of excellence',
+}
+ABOUT_POINTS_MAX = 6
+ABOUT_POINT_LENGTH = 300
+
+
+def save_about(tenant, data, files):
+    """The About section: label, headline (*stars* for gold words), paragraph, up to six points, the badge and
+    the two collage photos. Empty text keeps the built-in wording; a removed photo brings the built-in one back."""
+    from .models import LandingPage
+    title = ' '.join((data.get('about_title') or '').split())
+    if title.count('*') % 2:
+        raise PlatformError('The headline has an odd number of * stars: put one before and one after the gold words.')
+    # A tick, bullet or dash typed at the start is left out: the page draws its own tick
+    points = [' '.join(re.sub(r'^\s*[✓✔☑•·▪●*\-–—]+\s*', '', p).split()) for p in (data.get('about_points') or '').splitlines()]
+    points = [p for p in points if p]
+    if len(points) > ABOUT_POINTS_MAX:
+        raise PlatformError(f'Keep it to {ABOUT_POINTS_MAX} points or fewer, so the section stays easy to read.')
+    if any(len(p) > ABOUT_POINT_LENGTH for p in points):
+        raise PlatformError(f'Each point can have up to {ABOUT_POINT_LENGTH} characters.')
+    uploads = {n: files.get(f'about_photo{n}') for n in (1, 2)}
+    for n, upload in uploads.items():                      # check every photo before changing anything
+        if upload:
+            _check_image(upload, f'About photo {n}')
+    page, _ = LandingPage.objects.get_or_create(tenant=tenant)
+    page.about_eyebrow = ' '.join((data.get('about_eyebrow') or '').split())[:60]
+    page.about_title = title[:120]
+    page.about_text = (data.get('about_text') or '').strip()[:700]
+    page.about_points = '\n'.join(points)
+    page.about_badge_title = ' '.join((data.get('about_badge_title') or '').split())[:40]
+    page.about_badge_text = ' '.join((data.get('about_badge_text') or '').split())[:80]
+    for n, upload in uploads.items():
+        field = f'about_photo{n}'
+        if upload:
+            _replace(page, field, _slide_files(upload)[0])
+        elif data.get(f'remove_about_photo{n}') and getattr(page, field):
+            _replace(page, field, None)
+    page.save()
+    return page
+
+
 SOCIAL = [('facebook', 'Facebook', 'facebook.com'), ('instagram', 'Instagram', 'instagram.com'),
           ('tiktok', 'TikTok', 'tiktok.com')]
 
@@ -460,6 +509,21 @@ def landing_content(tenant):
     hero_photos = [hero_image] + [s.image.url for s in slides if s.image.url != hero_image][:5]
     return {'hero_image': hero_image, 'hero_video': video, 'photos': photos, 'page': page, 'slides': slides,
             'hero_photos': hero_photos,
+            'about': {
+                'eyebrow': (page.about_eyebrow if page else '') or ABOUT_DEFAULTS['eyebrow'],
+                'title': hero_title_html((page.about_title if page else '') or ABOUT_DEFAULTS['title']),
+                'title_raw': (page.about_title if page else '') or ABOUT_DEFAULTS['title'],
+                'text': (page.about_text if page else '') or ABOUT_DEFAULTS['text'],
+                'points': ([re.sub(r'^\s*[✓✔☑•·▪●*\-–—]+\s*', '', p) for p in page.about_points.splitlines() if p.strip()]
+                           if page and page.about_points else ABOUT_DEFAULTS['points']),
+                'points_text': '\n'.join([p for p in page.about_points.splitlines() if p.strip()]
+                                         if page and page.about_points else ABOUT_DEFAULTS['points']),
+                'badge_title': (page.about_badge_title if page else '') or ABOUT_DEFAULTS['badge_title'],
+                'badge_text': (page.about_badge_text if page else '') or ABOUT_DEFAULTS['badge_text'],
+                'photo1': page.about_photo1.url if page and page.about_photo1 else photos[0]['url'],
+                'photo2': page.about_photo2.url if page and page.about_photo2 else photos[2]['url'],
+                'own_photo1': bool(page and page.about_photo1), 'own_photo2': bool(page and page.about_photo2),
+            },
             'social': [{'name': n, 'label': label, 'url': getattr(page, f'{n}_url')}
                        for n, label, _ in SOCIAL if page and getattr(page, f'{n}_url')],
             'hero_eyebrow': (page.hero_eyebrow if page else '') or HERO_DEFAULTS['eyebrow'],

@@ -1,0 +1,159 @@
+{% extends "blog/base_public.html" %}
+{% block title %}{{ post.title }}{% endblock %}
+{% block description %}{{ post.summary|truncatechars:160 }}{% endblock %}
+{% block meta %}
+<meta property="og:type" content="article">
+<meta property="og:title" content="{{ post.title }}">
+<meta property="og:description" content="{{ post.summary|truncatechars:200 }}">
+<meta property="og:url" content="{{ share_url }}">
+<meta property="og:site_name" content="{{ tenant.name }}">
+{% if post.cover %}<meta property="og:image" content="{% if 'http' in post.cover.url|slice:':4' %}{{ post.cover.url }}{% else %}{{ request.scheme }}://{{ request.get_host }}{{ post.cover.url }}{% endif %}">{% endif %}
+<meta name="twitter:card" content="summary_large_image">
+{% endblock %}
+{% block style %}
+<style>
+  .p-head{padding:46px 0 26px;text-align:center}
+  .p-head .back{display:inline-flex;gap:.4rem;align-items:center;color:var(--slate2);font-size:.88rem;margin-bottom:1.2rem}
+  .p-head .back:hover{color:var(--champagne-lt)}
+  .cat{display:inline-block;padding:.3rem .8rem;border-radius:99px;font-size:.74rem;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:#0a1f44;background:var(--jelly)}
+  .p-head h1{font-size:clamp(2.2rem,5.5vw,3.6rem);font-weight:600;max-width:900px;margin:1rem auto .9rem}
+  .meta{display:flex;gap:1.1rem;flex-wrap:wrap;justify-content:center;font-size:.86rem;color:var(--slate)}
+  .meta span{display:inline-flex;gap:.4rem;align-items:center}
+  .cover{width:min(1060px,100% - 32px);margin:0 auto;border-radius:28px;overflow:hidden;box-shadow:var(--lift);aspect-ratio:16/8;background:#0d1f45 center/cover no-repeat}
+  .p-body{width:min(760px,100% - 32px);margin:44px auto 0;font-size:1.08rem;color:rgba(242,245,251,.88)}
+  .p-body > p:first-child{font-size:1.2rem;color:var(--white)}
+  .p-body p,.p-body li{text-align:justify;hyphens:auto}
+  .p-body h2{font-size:2rem;margin:2.2rem 0 .8rem;color:var(--white)}
+  .p-body h3{font-size:1.55rem;margin:1.8rem 0 .6rem;color:var(--white)}
+  .p-body a{color:var(--champagne-lt);text-decoration:underline;text-underline-offset:3px}
+  .p-body ul,.p-body ol{padding-left:1.4rem}.p-body li{margin:.35rem 0}.p-body li::marker{color:var(--champagne)}
+  .p-body blockquote{margin:1.8rem 0;padding:1.1rem 1.4rem;border-left:4px solid var(--champagne);border-radius:0 16px 16px 0;
+    background:rgba(244,210,31,.07);font-family:var(--serif);font-size:1.45rem;font-style:italic;color:var(--white)}
+  .p-body hr{border:0;height:1px;background:rgba(255,255,255,.12);margin:2.2rem 0}
+  .share{width:min(760px,100% - 32px);margin:38px auto 0;padding:1.2rem 1.4rem;border-radius:20px;background:rgba(255,255,255,.04);
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.08);display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;justify-content:space-between}
+  .share b{font-size:.95rem}
+  .share .icons{display:flex;gap:.5rem}
+  .share a,.share button{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:1.1rem;color:#0a1f44;background:var(--jelly);border:0;cursor:pointer;
+    box-shadow:inset 0 2px 1px rgba(255,255,255,.55),0 3px 0 var(--deep);transition:transform .15s}
+  .share a:hover,.share button:hover{transform:translateY(-3px)}
+  .copied{font-size:.8rem;color:#5ecb8e}
+  .react{width:min(760px,100% - 32px);margin:42px auto 0;display:flex;align-items:center;gap:1rem;flex-wrap:wrap}
+  .like{display:inline-flex;align-items:center;gap:.6rem;padding:.7rem 1.1rem .7rem 1rem;border-radius:999px;cursor:pointer;
+    font:600 .95rem var(--sans, inherit);color:var(--white);background:rgba(255,255,255,.06);border:0;
+    box-shadow:inset 0 0 0 1px rgba(255,255,255,.14);transition:background .2s,box-shadow .2s,transform .15s}
+  .like:hover{transform:translateY(-2px);box-shadow:inset 0 0 0 1px rgba(255,120,140,.55)}
+  .like i{font-size:1.25rem;color:#ff7a90;transition:transform .25s}
+  .like .n{min-width:1.6rem;padding:.1rem .55rem;border-radius:999px;background:rgba(255,255,255,.1);font-size:.85rem;text-align:center}
+  .like.on{background:linear-gradient(135deg,rgba(255,92,120,.28),rgba(255,92,120,.12));box-shadow:inset 0 0 0 1px rgba(255,120,140,.7)}
+  .like.on .n{background:#ff5c78;color:#fff}
+  .like.pop i{animation:likePop .45s ease}
+  @keyframes likePop{0%{transform:scale(1)}40%{transform:scale(1.45)}100%{transform:scale(1)}}
+  .like:disabled{opacity:.7;cursor:wait}
+  .react .views{font-size:.9rem;opacity:.75}
+  .like-msg{font-size:.8rem;color:#ffb3bf}
+  @media (prefers-reduced-motion:reduce){.like.pop i{animation:none}}
+  .preview-bar{position:sticky;top:72px;z-index:40;padding:.7rem 0;text-align:center;font-size:.88rem;font-weight:600;color:#0a1f44;background:var(--jelly)}
+  .preview-bar a{text-decoration:underline}
+  .rel{margin-top:64px}
+  .rel h2{font-size:2rem;text-align:center;margin-bottom:24px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:22px}
+  .card{display:flex;flex-direction:column;border-radius:22px;overflow:hidden;background:var(--slab);box-shadow:var(--lift);transition:transform .3s}
+  .card:hover{transform:translateY(-5px)}
+  .card .img{aspect-ratio:16/10;background:#0d1f45 center/cover no-repeat;display:grid;place-items:center;color:rgba(244,210,31,.5);font-size:2rem}
+  .card .txt{padding:1rem 1.15rem 1.2rem}
+  .card h3{font-size:1.3rem;font-weight:600;margin:.3rem 0 0}
+  .card small{color:var(--slate);font-size:.78rem}
+  @media(max-width:900px){.grid{grid-template-columns:1fr 1fr}.cover{aspect-ratio:16/10}}
+  @media(max-width:600px){.grid{grid-template-columns:1fr}.p-body{font-size:1.02rem}}
+</style>
+{% endblock %}
+{% block content %}
+{% if preview %}<div class="preview-bar"><i class="bi bi-eye"></i> {% if post.is_scheduled %}Scheduled for {{ post.published_at|date:"j F Y, g:i A" }}{% else %}Draft{% endif %}: only administrators can see this page. <a href="{% url 'blog:edit' post.pk %}">Back to editing</a></div>{% endif %}
+<article>
+  <header class="p-head"><div class="wrap">
+    <a class="back" href="{% url 'blog:list' %}"><i class="bi bi-arrow-left"></i> All stories</a><br>
+    {% if post.category %}<a class="cat" href="{% url 'blog:list' %}?category={{ post.category|urlencode }}">{{ post.category }}</a>{% endif %}
+    <h1>{{ post.title }}</h1>
+    <div class="meta">
+      {% if post.author_name %}<span><i class="bi bi-person-circle"></i> {{ post.author_name }}</span>{% endif %}
+      {% if post.published_at %}<span><i class="bi bi-calendar3"></i> {{ post.published_at|date:"j F Y" }}</span>{% endif %}
+      <span><i class="bi bi-clock"></i> {{ post.reading_minutes }} min read</span>
+      <span><i class="bi bi-eye"></i> {{ post.views }} view{{ post.views|pluralize }}</span>
+      <span><i class="bi bi-heart"></i> <span data-like-count>{{ post.likes }}</span> like<span data-like-s>{{ post.likes|pluralize }}</span></span>
+    </div>
+  </div></header>
+  {% if post.cover %}<div class="cover" role="img" aria-label="{{ post.title }}" style="background-image:url('{{ post.cover.url }}')"></div>{% endif %}
+  <div class="p-body">{{ body }}</div>
+  {% if not preview %}
+  <div class="react">
+    <button type="button" class="like{% if liked %} on{% endif %}" id="likeBtn" aria-pressed="{% if liked %}true{% else %}false{% endif %}"
+            data-url="{% url 'blog:like' post.slug %}">
+      <i class="bi bi-heart{% if liked %}-fill{% endif %}"></i>
+      <span class="lbl">{% if liked %}Liked{% else %}Like this story{% endif %}</span>
+      <span class="n" data-like-count>{{ post.likes }}</span>
+    </button>
+    <span class="views"><i class="bi bi-eye"></i> {{ post.views }} view{{ post.views|pluralize }}</span>
+    <span class="like-msg" id="likeMsg" aria-live="polite"></span>
+  </div>
+  {% endif %}
+  <div class="share">
+    <b>Share this story</b>
+    <div class="icons">
+      <a href="https://wa.me/?text={{ post.title|urlencode }}%20{{ share_url|urlencode }}" target="_blank" rel="noopener" aria-label="Share on WhatsApp"><i class="bi bi-whatsapp"></i></a>
+      <a href="https://www.facebook.com/sharer/sharer.php?u={{ share_url|urlencode }}" target="_blank" rel="noopener" aria-label="Share on Facebook"><i class="bi bi-facebook"></i></a>
+      <a href="https://twitter.com/intent/tweet?text={{ post.title|urlencode }}&amp;url={{ share_url|urlencode }}" target="_blank" rel="noopener" aria-label="Share on X"><i class="bi bi-twitter-x"></i></a>
+      <button type="button" id="copyLink" aria-label="Copy the link"><i class="bi bi-link-45deg"></i></button>
+    </div>
+    <span class="copied" id="copied" aria-live="polite"></span>
+  </div>
+</article>
+{% if related %}
+<section class="rel"><div class="wrap">
+  <h2>More <em>stories</em></h2>
+  <div class="grid">
+    {% for r in related %}
+    <a class="card" href="{% url 'blog:post' r.slug %}">
+      <div class="img"{% if r.cover %} style="background-image:url('{{ r.cover.url }}')"{% endif %}>{% if not r.cover %}<i class="bi bi-newspaper"></i>{% endif %}</div>
+      <div class="txt"><small>{{ r.published_at|date:"j M Y" }}{% if r.category %} · {{ r.category }}{% endif %}</small><h3>{{ r.title }}</h3></div>
+    </a>
+    {% endfor %}
+  </div>
+</div></section>
+{% endif %}
+{% endblock %}
+{% block script %}
+<script>
+  (function () {
+    var btn = document.getElementById('likeBtn');
+    if (!btn) return;
+    var cookie = function (name) {
+      var m = document.cookie.match('(?:^|; )' + name + '=([^;]*)');
+      return m ? decodeURIComponent(m[1]) : '';
+    };
+    btn.addEventListener('click', function () {
+      btn.disabled = true;
+      fetch(btn.dataset.url, {method: 'POST', credentials: 'same-origin',
+                              headers: {'X-CSRFToken': cookie('csrftoken'), 'X-Requested-With': 'fetch'}})
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (!d.ok) { document.getElementById('likeMsg').textContent = d.message || 'Could not like right now.'; return; }
+          document.getElementById('likeMsg').textContent = '';
+          btn.classList.toggle('on', d.liked);
+          btn.setAttribute('aria-pressed', d.liked ? 'true' : 'false');
+          btn.querySelector('i').className = 'bi bi-heart' + (d.liked ? '-fill' : '');
+          btn.querySelector('.lbl').textContent = d.liked ? 'Liked' : 'Like this story';
+          document.querySelectorAll('[data-like-count]').forEach(function (el) { el.textContent = d.likes; });
+          document.querySelectorAll('[data-like-s]').forEach(function (el) { el.textContent = d.likes === 1 ? '' : 's'; });
+          if (d.liked) { btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop'); }
+        })
+        .catch(function () { document.getElementById('likeMsg').textContent = 'No connection. Try again.'; })
+        .then(function () { btn.disabled = false; });
+    });
+  })();
+  document.getElementById('copyLink').addEventListener('click', function () {
+    var done = function () { document.getElementById('copied').textContent = 'Link copied'; };
+    if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(done, done); else done();
+  });
+</script>
+{% endblock %}
