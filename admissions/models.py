@@ -25,13 +25,13 @@ class AdmissionSettings(TenantModelMixin, models.Model):
         max_digits=10, decimal_places=2, default=0,
         help_text="Charged before an application is submitted. 0 means free.")
 
-    # Admission numbers, e.g. TIT/2026/0042
+    # Admission numbers, e.g. INT/0042
     number_format = models.CharField(
-        max_length=60, default='{prefix}/{year}/{seq:04d}',
+        max_length=60, default='{prefix}/{seq:04d}',
         help_text="Tokens: {prefix} {year} {short_year} {class} {seq}. "
-                  "Example: {prefix}/{year}/{seq:04d} → TIT/2026/0042")
+                  "Example: {prefix}/{seq:04d} → INT/0042, or {prefix}/{year}/{seq:04d} → INT/2026/0042")
     number_prefix = models.CharField(max_length=20, blank=True,
-                                     help_text="Leave blank to use the school's initials.")
+                                     help_text="Leave blank to use the first three letters of the school's name.")
     next_number = models.PositiveIntegerField(default=1)
 
     require_documents = models.BooleanField(

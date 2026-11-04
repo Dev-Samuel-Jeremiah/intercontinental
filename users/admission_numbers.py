@@ -132,3 +132,40 @@ def renumber(tenant, students, by=None, request=None):
             old = set_number(s, new, by=by, request=request)
             done.append((s, old, new))
     return done
+
+
+def renumber_all(tenant, by=None, request=None):
+    """Every student gets a new number in the school's format, from 1 upwards in the order they were
+    registered (INT/0001, INT/0002, …). Applicants admitted later carry on from the next number.
+    Returns [(student, old, new)]."""
+    from security import services as svc
+    from .models import User
+    settings_obj = _settings(tenant)
+    students = list(Student.objects.filter(tenant=tenant).select_related('class_assigned', 'user')
+                    .order_by('created_at', 'pk'))
+    if not students:
+        raise NumberError('There are no students yet.')
+    plan = []
+    for seq, s in enumerate(students, start=1):
+        plan.append((s, s.admission_number, _render(settings_obj, _values(tenant, settings_obj, s.class_assigned), seq)))
+    if len({new.lower() for _, _, new in plan}) != len(plan):
+        raise NumberError('The admission number format gives two students the same number. '
+                          'Add {seq} to the format under Admission settings.')
+    with transaction.atomic():
+        # First move everyone out of the way, so two students can swap numbers without a clash
+        for s, old, _ in plan:
+            Student.objects.filter(pk=s.pk).update(admission_number=f'~{s.pk}')
+            if s.user_id and s.user.username == old:
+                User.objects.filter(pk=s.user_id).update(username=f'~student-{s.pk}')
+        for s, old, new in plan:
+            Student.objects.filter(pk=s.pk).update(admission_number=new)
+            if s.user_id and s.user.username == old:
+                username = new if not User.objects.filter(username=new).exclude(pk=s.user_id).exists() else old
+                User.objects.filter(pk=s.user_id).update(username=username)
+            s.admission_number = new
+            if old != new:
+                svc.log_event('STUDENT', f'Admission number of {s.full_name} changed: {old} → {new}',
+                              request=request, user=by, obj=s, changes={'admission_number': [old, new]})
+        settings_obj.next_number = len(plan) + 1
+        settings_obj.save(update_fields=['next_number'])
+    return plan

@@ -1,0 +1,8 @@
+{# One button for administrators: every student gets a new admission number in the school's format #}
+{% if user.is_superuser or user.staff.role == 'ADMIN' %}
+<form method="post" action="{% url 'users:admission_numbers' %}" style="display:inline"
+      onsubmit="return confirm('Give EVERY student a new admission number in the school\'s format (e.g. INT/0001), in the order they were registered?\n\nStudents and parents will sign in with the new numbers. Passwords stay the same, but every family must be told its new number.')">
+  {% csrf_token %}<input type="hidden" name="scope" value="all"><input type="hidden" name="next" value="{{ next|default:'' }}">
+  <button type="submit" class="{{ button_class|default:'fin-btn fin-btn-gold' }}"><i class="bi bi-123"></i> <span>Generate Admission Numbers</span></button>
+</form>
+{% endif %}

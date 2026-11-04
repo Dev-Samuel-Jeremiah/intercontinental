@@ -238,9 +238,9 @@ class AdmissionNumberTests(TenantTestCase):
         self.jss1 = make_class(self.school, 'JSS 1')
         set_current_tenant(self.school)
 
-    def test_the_default_format_uses_the_school_initials(self):
+    def test_the_default_format_uses_the_start_of_the_school_name(self):
         number = build_admission_number(self.school, self.jss1)
-        self.assertEqual(number, f'RKS/{date.today().year}/0001')
+        self.assertEqual(number, 'ROY/0001')                    # Royal Kidies School → ROY/0001
 
     def test_numbers_increment(self):
         first = build_admission_number(self.school, self.jss1)
@@ -267,7 +267,7 @@ class AdmissionNumberTests(TenantTestCase):
         other = make_school('beta', name='Beta Academy')
         set_current_tenant(other)
         theirs = build_admission_number(other, None)
-        self.assertTrue(theirs.startswith('BA/'), theirs)
+        self.assertEqual(theirs, 'BET/0001')                      # Beta Academy → BET
 
 
 class QuotaAndSiblingTests(TenantTestCase):

@@ -38,6 +38,17 @@ def admission_numbers(request):
         s.in_format = numbers.in_format(tenant, s.admission_number, pattern)
     outside = sum(1 for s in students if not s.in_format)
 
+    if request.method == 'POST' and request.POST.get('scope') == 'all':
+        try:
+            done = numbers.renumber_all(tenant, by=request.user, request=request)
+        except numbers.NumberError as problem:
+            messages.error(request, str(problem))
+            back = request.POST.get('next') or ''
+            return redirect(back if back.startswith('/') and not back.startswith('//') else 'users:admission_numbers')
+        messages.success(request, f'All {len(done)} students now have new admission numbers, from {done[0][2]} to '
+                                  f'{done[-1][2]}. Give each family its new number: passwords have not changed.')
+        return render(request, 'students/admission_numbers_done.html', {'done': done})
+
     if request.method == 'POST':
         picked = [s for s in students if str(s.pk) in set(request.POST.getlist('pick'))]
         if not picked:

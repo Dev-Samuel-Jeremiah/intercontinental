@@ -102,3 +102,47 @@ class AdmissionNumberTests(TenantTestCase):
         self.post('/students/admission-numbers/', {'pick': [ada.pk]}, user=make_teacher(self.school))
         ada.refresh_from_db()
         self.assertEqual(ada.admission_number, 'STU0001')
+
+
+class RenumberAllTests(TenantTestCase):
+    """One button gives every student a number like INT/0001, in the order they were registered."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha', name='Intercontinental School Kano')
+        self.admin = make_admin(self.school)
+        set_current_tenant(self.school)
+        self.jss = make_class(self.school, 'JSS 1')
+
+    def test_the_default_is_INT_and_four_digits(self):
+        from users import admission_numbers as numbers
+        self.assertEqual(numbers.peek(self.school), 'INT/0001')
+
+    def test_every_student_in_registration_order_even_when_numbers_swap(self):
+        first = make_student(self.school, 'INT/0002', 'First Registered', school_class=self.jss)
+        second = make_student(self.school, 'INT/0001', 'Second Registered', school_class=self.jss)
+        third = make_student(self.school, 'OLD-9', 'Third Registered', school_class=self.jss)
+        self.client.force_login(self.admin)
+        page = self.client.post('/students/admission-numbers/', {'scope': 'all'}, HTTP_HOST=self.host(self.school))
+        self.assertContains(page, 'All 3 students now have new admission numbers, from INT/0001 to INT/0003.')
+        for s in (first, second, third):
+            s.refresh_from_db()
+            s.user.refresh_from_db()
+            self.assertEqual(s.user.username, s.admission_number)           # sign-in name follows
+        self.assertEqual([first.admission_number, second.admission_number, third.admission_number],
+                         ['INT/0001', 'INT/0002', 'INT/0003'])
+        from users import admission_numbers as numbers
+        self.assertEqual(numbers.peek(self.school), 'INT/0004')            # the next student carries on
+
+    def test_the_button_is_on_all_students_for_administrators_only(self):
+        make_student(self.school, 'A1', 'Ada Obi', school_class=self.jss)
+        self.client.force_login(self.admin)
+        page = self.client.get('/students/all/', HTTP_HOST=self.host(self.school))
+        self.assertContains(page, 'Generate Admission Numbers')
+        self.assertContains(page, 'name="scope" value="all"')
+        teacher = make_teacher(self.school)
+        self.client.force_login(teacher)
+        page = self.client.get('/students/all/', HTTP_HOST=self.host(self.school), follow=True)
+        self.assertNotContains(page, 'name="scope" value="all"')
+        self.client.post('/students/admission-numbers/', {'scope': 'all'}, HTTP_HOST=self.host(self.school))
+        self.assertTrue(Student.objects.filter(admission_number='A1').exists())

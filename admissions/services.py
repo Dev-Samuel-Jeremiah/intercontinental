@@ -6,6 +6,7 @@ detection and turning an accepted applicant into a real Student.
 """
 from users.models import ENROLLED_STATUSES
 import logging
+import re
 from datetime import date
 from decimal import Decimal
 
@@ -28,11 +29,11 @@ def get_settings(tenant):
 
 
 def _initials(name):
-    """'Royal Kidies School' → RKS, 'Intercontinental School Kano' → ISK."""
-    words = [w for w in (name or '').replace('-', ' ').split() if w]
-    joiners = {'of', 'the', 'and', 'for', 'de', 'la'}
-    letters = [w[0] for w in words if w.lower() not in joiners] or [w[0] for w in words]
-    return ''.join(letters[:3]).upper() or 'SCH'
+    """The admission number prefix from the school's name: its first three letters.
+    'Intercontinental School Kano' → INT, 'Royal Kidies School' → ROY, 'The Bright School' → BRI."""
+    words = [w for w in re.split(r'[^A-Za-z]+', name or '') if w]
+    words = [w for w in words if w.lower() not in {'the', 'a', 'an'}] or words
+    return (words[0][:3] if words else '').upper() or 'SCH'
 
 
 def generate_reference(tenant):
