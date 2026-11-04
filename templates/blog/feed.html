@@ -1,0 +1,71 @@
+{% extends "dashboard/base.html" %}
+{% block title %}School Blog{% endblock %}
+{% block breadcrumb %}School Blog{% endblock %}
+{% block content %}
+{% include "blog/_portal_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">News &amp; stories</div>
+  <h1 class="fin-title">School <em>blog</em></h1>
+  <p class="fin-sub">News, events and stories from the school. Tap the heart to like a story.</p>
+</div>
+{% if can_write %}<div style="display:flex;gap:.6rem;flex-wrap:wrap">
+  <a class="fin-btn" href="{% url 'blog:manage' %}"><i class="bi bi-list-ul"></i> Manage posts</a>
+  <a class="fin-btn fin-btn-gold" href="{% url 'blog:new' %}"><i class="bi bi-plus-lg"></i> New post</a>
+</div>{% endif %}</div>
+
+<form class="bf-bar" method="get">
+  <a class="fin-btn fin-btn-sm{% if not category %} fin-btn-gold{% endif %}" href="?{% if q %}q={{ q|urlencode }}{% endif %}">All</a>
+  {% for c in categories %}<a class="fin-btn fin-btn-sm{% if category|lower == c|lower %} fin-btn-gold{% endif %}" href="?category={{ c|urlencode }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}">{{ c }}</a>{% endfor %}
+  <span class="grow"></span>
+  {% if category %}<input type="hidden" name="category" value="{{ category }}">{% endif %}
+  <input type="search" name="q" value="{{ q }}" placeholder="Search stories" aria-label="Search stories">
+</form>
+
+{% if featured %}
+<article class="bf-feature">
+  <a class="go img" href="{% url 'blog:read' featured.slug %}"{% if featured.cover %} style="background-image:url('{{ featured.cover.url }}')"{% endif %} aria-label="{{ featured.title }}">{% if not featured.cover %}<i class="bi bi-newspaper"></i>{% endif %}</a>
+  <div class="txt">
+    {% if featured.category %}<span class="bf-cat">{{ featured.category }}</span>{% endif %}
+    <a class="go" href="{% url 'blog:read' featured.slug %}"><h2>{{ featured.title }}</h2></a>
+    <p>{{ featured.summary|truncatechars:240 }}</p>
+    <div class="bf-meta"><span><i class="bi bi-calendar3"></i> {{ featured.published_at|date:"j F Y" }}</span><span><i class="bi bi-clock"></i> {{ featured.reading_minutes }} min read</span><span><i class="bi bi-eye"></i> {{ featured.views }}</span></div>
+    <div style="display:flex;gap:.8rem;align-items:center;flex-wrap:wrap">
+      {% include "blog/_like_button.html" with p=featured %}
+      <a class="bf-read" href="{% url 'blog:read' featured.slug %}">Read the story <i class="bi bi-arrow-right"></i></a>
+    </div>
+  </div>
+</article>
+{% endif %}
+
+{% if items %}
+<div class="bf-grid">
+  {% for p in items %}
+  <article class="bf-card">
+    <a class="go img" href="{% url 'blog:read' p.slug %}"{% if p.cover %} style="background-image:url('{{ p.cover.url }}')"{% endif %} aria-label="{{ p.title }}">{% if not p.cover %}<i class="bi bi-newspaper"></i>{% endif %}</a>
+    <div class="txt">
+      {% if p.category %}<span class="bf-cat">{{ p.category }}</span>{% endif %}
+      <a class="go" href="{% url 'blog:read' p.slug %}"><h3>{{ p.title }}</h3></a>
+      <p>{{ p.summary|truncatechars:130 }}</p>
+      <div class="bf-meta"><span><i class="bi bi-calendar3"></i> {{ p.published_at|date:"j M Y" }}</span><span><i class="bi bi-eye"></i> {{ p.views }}</span></div>
+    </div>
+    <div class="bf-foot">
+      {% include "blog/_like_button.html" %}
+      <a class="bf-read" href="{% url 'blog:read' p.slug %}">Read <i class="bi bi-arrow-right"></i></a>
+    </div>
+  </article>
+  {% endfor %}
+</div>
+{% elif not featured %}
+<div class="panel bf-empty"><i class="bi bi-journal-richtext"></i>{% if q or category %}No stories match.{% else %}No stories yet. The school's news will appear here.{% endif %}</div>
+{% endif %}
+
+{% if page.has_other_pages %}
+<div class="bf-pager">
+  {% if page.has_previous %}<a class="fin-btn fin-btn-sm" href="?page={{ page.previous_page_number }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if category %}&amp;category={{ category|urlencode }}{% endif %}"><i class="bi bi-arrow-left"></i> Newer</a>{% endif %}
+  <span class="fin-btn fin-btn-sm" aria-current="page">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+  {% if page.has_next %}<a class="fin-btn fin-btn-sm" href="?page={{ page.next_page_number }}{% if q %}&amp;q={{ q|urlencode }}{% endif %}{% if category %}&amp;category={{ category|urlencode }}{% endif %}">Older <i class="bi bi-arrow-right"></i></a>{% endif %}
+</div>
+{% endif %}
+{% csrf_token %}
+{% include "blog/_like_script.html" %}
+{% endblock %}

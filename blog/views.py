@@ -115,6 +115,55 @@ def like(request, slug):
     return response
 
 
+# ── Inside the portal: staff, parents and students read and like ──────────────
+
+def _filtered(request, tenant):
+    q, category = request.GET.get('q', '').strip()[:80], request.GET.get('category', '').strip()[:40]
+    posts = svc.live(tenant)
+    if category:
+        posts = posts.filter(category__iexact=category)
+    if q:
+        for word in q.split()[:6]:
+            posts = posts.filter(Q(title__icontains=word) | Q(excerpt__icontains=word) | Q(body__icontains=word))
+    return posts, q, category
+
+
+@login_required
+@ensure_csrf_cookie
+def feed(request):
+    """The school blog inside everyone's dashboard, with likes. Only administrators write."""
+    tenant = request.tenant
+    posts, q, category = _filtered(request, tenant)
+    page = Paginator(posts, svc.PER_PAGE).get_page(request.GET.get('page'))
+    featured = None
+    if page.number == 1 and not q and not category:
+        featured = svc.live(tenant).filter(featured=True).first() or (page.object_list[0] if page.object_list else None)
+    items = [p for p in page.object_list if p != featured]
+    liked = svc.liked_ids([featured, *items] if featured else items, _visitor(request))
+    return render(request, 'blog/feed.html', {
+        'page': page, 'items': items, 'featured': featured, 'q': q, 'category': category,
+        'categories': svc.categories(tenant), 'liked': liked, 'can_write': can_write(request.user),
+    })
+
+
+@login_required
+@ensure_csrf_cookie
+def read(request, slug):
+    tenant = request.tenant
+    post = get_object_or_404(BlogPost, tenant=tenant, slug=slug)
+    writer = can_write(request.user)
+    if not post.is_live and not writer:
+        raise Http404
+    if post.is_live and not writer:
+        BlogPost.objects.filter(pk=post.pk).update(views=F('views') + 1)
+    post.refresh_from_db(fields=['views', 'likes'])
+    return render(request, 'blog/read.html', {
+        'post': post, 'body': svc.render(post.body), 'related': svc.related(post),
+        'liked': {post.pk} if svc.has_liked(post, _visitor(request)) else set(), 'can_write': writer,
+        'share_url': request.build_absolute_uri(f'/blog/{post.slug}/'),
+    })
+
+
 # ── Administrators ───────────────────────────────────────────────────────────
 
 @login_required

@@ -16,7 +16,7 @@ from PIL import Image
 from blog import services as svc
 from blog.models import BlogPost
 
-from .factories import TenantTestCase, make_admin, make_school, make_teacher
+from .factories import TenantTestCase, make_admin, make_school, make_student, make_teacher
 
 MEDIA = tempfile.mkdtemp()
 STORY = 'Our pupils did very well at the science fair this year.'
@@ -210,3 +210,66 @@ class LikeTests(TenantTestCase):
             cache.clear()
         self.assertEqual(refused.status_code, 429)
         self.assertIn('Too many likes', refused.json()['message'])
+
+
+class PortalBlogTests(TenantTestCase):
+    """The blog inside everyone's dashboard: staff, parents and students read and like; only
+    administrators write."""
+
+    def setUp(self):
+        super().setUp()
+        from users.models import User
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+        self.story = BlogPost.objects.create(tenant=self.school, title='Sports day', slug='sports-day', body=STORY,
+                                             status=BlogPost.PUBLISHED, published_at=timezone.now())
+        self.people = {
+            'teacher': make_teacher(self.school),
+            'student': make_student(self.school, 'INT/0001', 'ADA OBI').user,
+            'parent': User.objects.create_user(username='mum', password='x', tenant=self.school, is_parent=True,
+                                               email='mum@example.com'),
+        }
+
+    def get(self, path, user):
+        self.client.force_login(user)
+        return self.client.get(path, HTTP_HOST=self.host(self.school), follow=True)
+
+    def test_everyone_reads_and_likes_inside_their_dashboard(self):
+        for n, (who, user) in enumerate(self.people.items(), start=1):
+            with self.subTest(who):
+                feed = self.get('/blog/feed/', user)
+                self.assertContains(feed, 'Sports day')
+                self.assertContains(feed, 'href="/blog/feed/"')                 # in their sidebar
+                self.assertNotContains(feed, 'New post')                       # they cannot write
+                self.assertNotContains(feed, 'Manage Blog')
+                story = self.get('/blog/feed/sports-day/', user)
+                self.assertContains(story, STORY)
+                self.assertContains(story, 'data-like-url="/blog/sports-day/like/"')
+                liked = self.client.post('/blog/sports-day/like/', HTTP_HOST=self.host(self.school)).json()
+                self.assertEqual((liked['liked'], liked['likes']), (True, n))
+                self.assertContains(self.get('/blog/feed/', user), 'aria-pressed="true"')
+        self.story.refresh_from_db()
+        self.assertEqual((self.story.likes, self.story.views), (3, 3))
+
+    def test_others_cannot_write_or_see_drafts(self):
+        draft = BlogPost.objects.create(tenant=self.school, title='Secret plan', slug='secret-plan', body=STORY)
+        for who, user in self.people.items():
+            with self.subTest(who):
+                self.assertEqual(self.get('/blog/feed/secret-plan/', user).status_code, 404)
+                self.assertNotContains(self.get('/blog/feed/', user), 'Secret plan')
+                self.client.post('/blog/manage/new/', {'title': 'Sneaky', 'body': STORY, 'do': 'publish'},
+                                 HTTP_HOST=self.host(self.school))
+        self.assertFalse(BlogPost.objects.filter(title='Sneaky').exists())
+        page = self.get(f'/blog/feed/{draft.slug}/', self.admin)
+        self.assertContains(page, 'only administrators can see this story')
+        feed = self.get('/blog/feed/', self.admin)
+        self.assertContains(feed, 'New post')
+        self.assertContains(feed, 'Manage Blog')
+
+    def test_signed_out_people_are_sent_to_sign_in(self):
+        self.client.logout()
+        page = self.client.get('/blog/feed/', HTTP_HOST=self.host(self.school))
+        self.assertEqual(page.status_code, 302)
+
+    def test_a_post_cannot_take_the_feed_address(self):
+        self.assertEqual(svc._unique_slug(self.school, 'Feed'), 'feed-post')

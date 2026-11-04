@@ -1,0 +1,76 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ post.title }}{% endblock %}
+{% block breadcrumb %}School Blog{% endblock %}
+{% block content %}
+{% include "blog/_portal_styles.html" %}
+<style>
+  .br{max-width:820px;margin:0 auto}
+  .br .back{display:inline-flex;gap:.4rem;align-items:center;color:var(--slate2);font-size:.86rem;text-decoration:none;margin-bottom:1rem}
+  .br .back:hover{color:var(--gold-ink, var(--champagne))}
+  .br h1{font-family:var(--serif);font-size:clamp(1.7rem,4vw,2.6rem);line-height:1.18;margin:.6rem 0 .8rem;color:var(--white)}
+  .br .cover{border-radius:20px;aspect-ratio:16/8;background:var(--surface3) center/cover no-repeat;margin:1.3rem 0}
+  .br .body{font-size:1.02rem;line-height:1.75;color:var(--white);opacity:.92}
+  .br .body p,.br .body li{text-align:justify;hyphens:auto}
+  .br .body h2{font-family:var(--serif);font-size:1.6rem;margin:1.8rem 0 .6rem}
+  .br .body h3{font-family:var(--serif);font-size:1.3rem;margin:1.5rem 0 .5rem}
+  .br .body a{color:var(--gold-ink, var(--champagne));text-decoration:underline;text-underline-offset:3px}
+  .br .body ul,.br .body ol{padding-left:1.4rem}
+  .br .body blockquote{margin:1.5rem 0;padding:1rem 1.3rem;border-left:4px solid var(--champagne);border-radius:0 14px 14px 0;background:rgba(244,210,31,.07);font-family:var(--serif);font-style:italic;font-size:1.2rem}
+  .br .body hr{border:0;height:1px;background:var(--rim3);margin:2rem 0}
+  .br-react{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;margin:2rem 0 0;padding:1rem 1.2rem;border-radius:18px;background:var(--surface2);box-shadow:inset 0 0 0 1px var(--rim2)}
+  .br-react .share{display:flex;gap:.45rem;align-items:center}
+  .br-react .share a,.br-react .share button{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;border:0;cursor:pointer;color:var(--white);background:var(--surface3);text-decoration:none}
+  .br-react .share a:hover,.br-react .share button:hover{color:var(--gold-ink, var(--champagne))}
+  .br-note{margin-bottom:1rem;padding:.7rem 1rem;border-radius:12px;font-size:.85rem;color:var(--amber);background:var(--amber-dim)}
+  .br-more{margin-top:2.4rem}
+  .br-more h2{font-family:var(--serif);font-size:1.35rem;margin:0 0 .9rem}
+</style>
+<div class="br">
+  <a class="back" href="{% url 'blog:feed' %}"><i class="bi bi-arrow-left"></i> All stories</a>
+  {% if not post.is_live %}<div class="br-note"><i class="bi bi-eye-slash"></i> {% if post.is_scheduled %}Scheduled for {{ post.published_at|date:"j F Y, g:i A" }}{% else %}Draft{% endif %}: only administrators can see this story.</div>{% endif %}
+  {% if post.category %}<span class="bf-cat">{{ post.category }}</span>{% endif %}
+  <h1>{{ post.title }}</h1>
+  <div class="bf-meta">
+    {% if post.author_name %}<span><i class="bi bi-person-circle"></i> {{ post.author_name }}</span>{% endif %}
+    {% if post.published_at %}<span><i class="bi bi-calendar3"></i> {{ post.published_at|date:"j F Y" }}</span>{% endif %}
+    <span><i class="bi bi-clock"></i> {{ post.reading_minutes }} min read</span>
+    <span><i class="bi bi-eye"></i> {{ post.views }} view{{ post.views|pluralize }}</span>
+    <span><i class="bi bi-heart"></i> <span data-like-count="{{ post.slug }}">{{ post.likes }}</span> like<span data-like-s="{{ post.slug }}">{{ post.likes|pluralize }}</span></span>
+  </div>
+  {% if post.cover %}<div class="cover" role="img" aria-label="{{ post.title }}" style="background-image:url('{{ post.cover.url }}')"></div>{% endif %}
+  <div class="body">{{ body }}</div>
+
+  <div class="br-react">
+    {% if post.is_live %}{% include "blog/_like_button.html" with p=post big=True %}{% else %}<span class="bf-meta">Likes open once the story is published.</span>{% endif %}
+    <div class="share">
+      <a href="https://wa.me/?text={{ post.title|urlencode }}%20{{ share_url|urlencode }}" target="_blank" rel="noopener" aria-label="Share on WhatsApp"><i class="bi bi-whatsapp"></i></a>
+      <a href="https://www.facebook.com/sharer/sharer.php?u={{ share_url|urlencode }}" target="_blank" rel="noopener" aria-label="Share on Facebook"><i class="bi bi-facebook"></i></a>
+      <button type="button" id="copyLink" data-link="{{ share_url }}" aria-label="Copy the link"><i class="bi bi-link-45deg"></i></button>
+      {% if can_write %}<a href="{% url 'blog:edit' post.pk %}" aria-label="Edit this story" title="Edit"><i class="bi bi-pencil-square"></i></a>{% endif %}
+    </div>
+  </div>
+  <span class="bf-meta" id="copied" aria-live="polite"></span>
+
+  {% if related %}
+  <div class="br-more">
+    <h2>More stories</h2>
+    <div class="bf-grid">
+      {% for r in related %}
+      <article class="bf-card">
+        <a class="go img" href="{% url 'blog:read' r.slug %}"{% if r.cover %} style="background-image:url('{{ r.cover.url }}')"{% endif %} aria-label="{{ r.title }}">{% if not r.cover %}<i class="bi bi-newspaper"></i>{% endif %}</a>
+        <div class="txt"><a class="go" href="{% url 'blog:read' r.slug %}"><h3>{{ r.title }}</h3></a>
+          <div class="bf-meta"><span><i class="bi bi-calendar3"></i> {{ r.published_at|date:"j M Y" }}</span><span><i class="bi bi-eye"></i> {{ r.views }}</span><span><i class="bi bi-heart"></i> {{ r.likes }}</span></div></div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% include "blog/_like_script.html" %}
+<script>
+  document.getElementById('copyLink').addEventListener('click', function () {
+    var link = this.dataset.link, done = function () { document.getElementById('copied').textContent = 'Link copied'; };
+    if (navigator.clipboard) navigator.clipboard.writeText(link).then(done, done); else done();
+  });
+</script>
+{% endblock %}

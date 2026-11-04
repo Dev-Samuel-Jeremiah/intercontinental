@@ -80,7 +80,7 @@
       {% if post.published_at %}<span><i class="bi bi-calendar3"></i> {{ post.published_at|date:"j F Y" }}</span>{% endif %}
       <span><i class="bi bi-clock"></i> {{ post.reading_minutes }} min read</span>
       <span><i class="bi bi-eye"></i> {{ post.views }} view{{ post.views|pluralize }}</span>
-      <span><i class="bi bi-heart"></i> <span data-like-count>{{ post.likes }}</span> like<span data-like-s>{{ post.likes|pluralize }}</span></span>
+      <span><i class="bi bi-heart"></i> <span data-like-count="{{ post.slug }}">{{ post.likes }}</span> like<span data-like-s="{{ post.slug }}">{{ post.likes|pluralize }}</span></span>
     </div>
   </div></header>
   {% if post.cover %}<div class="cover" role="img" aria-label="{{ post.title }}" style="background-image:url('{{ post.cover.url }}')"></div>{% endif %}
@@ -88,13 +88,13 @@
   {% if not preview %}
   <div class="react">
     <button type="button" class="like{% if liked %} on{% endif %}" id="likeBtn" aria-pressed="{% if liked %}true{% else %}false{% endif %}"
-            data-url="{% url 'blog:like' post.slug %}">
+            data-like-url="{% url 'blog:like' post.slug %}" data-like-for="{{ post.slug }}" data-on="Liked" data-off="Like this story">
       <i class="bi bi-heart{% if liked %}-fill{% endif %}"></i>
       <span class="lbl">{% if liked %}Liked{% else %}Like this story{% endif %}</span>
-      <span class="n" data-like-count>{{ post.likes }}</span>
+      <span class="n" data-like-count="{{ post.slug }}">{{ post.likes }}</span>
     </button>
     <span class="views"><i class="bi bi-eye"></i> {{ post.views }} view{{ post.views|pluralize }}</span>
-    <span class="like-msg" id="likeMsg" aria-live="polite"></span>
+    <span class="like-msg" id="likeMsg" data-like-msg="{{ post.slug }}" aria-live="polite"></span>
   </div>
   {% endif %}
   <div class="share">
@@ -123,34 +123,8 @@
 {% endif %}
 {% endblock %}
 {% block script %}
+{% include "blog/_like_script.html" %}
 <script>
-  (function () {
-    var btn = document.getElementById('likeBtn');
-    if (!btn) return;
-    var cookie = function (name) {
-      var m = document.cookie.match('(?:^|; )' + name + '=([^;]*)');
-      return m ? decodeURIComponent(m[1]) : '';
-    };
-    btn.addEventListener('click', function () {
-      btn.disabled = true;
-      fetch(btn.dataset.url, {method: 'POST', credentials: 'same-origin',
-                              headers: {'X-CSRFToken': cookie('csrftoken'), 'X-Requested-With': 'fetch'}})
-        .then(function (r) { return r.json(); })
-        .then(function (d) {
-          if (!d.ok) { document.getElementById('likeMsg').textContent = d.message || 'Could not like right now.'; return; }
-          document.getElementById('likeMsg').textContent = '';
-          btn.classList.toggle('on', d.liked);
-          btn.setAttribute('aria-pressed', d.liked ? 'true' : 'false');
-          btn.querySelector('i').className = 'bi bi-heart' + (d.liked ? '-fill' : '');
-          btn.querySelector('.lbl').textContent = d.liked ? 'Liked' : 'Like this story';
-          document.querySelectorAll('[data-like-count]').forEach(function (el) { el.textContent = d.likes; });
-          document.querySelectorAll('[data-like-s]').forEach(function (el) { el.textContent = d.likes === 1 ? '' : 's'; });
-          if (d.liked) { btn.classList.remove('pop'); void btn.offsetWidth; btn.classList.add('pop'); }
-        })
-        .catch(function () { document.getElementById('likeMsg').textContent = 'No connection. Try again.'; })
-        .then(function () { btn.disabled = false; });
-    });
-  })();
   document.getElementById('copyLink').addEventListener('click', function () {
     var done = function () { document.getElementById('copied').textContent = 'Link copied'; };
     if (navigator.clipboard) navigator.clipboard.writeText(location.href).then(done, done); else done();

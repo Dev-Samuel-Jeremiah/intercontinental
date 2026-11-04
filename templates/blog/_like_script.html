@@ -1,0 +1,40 @@
+{# Like buttons: any element with data-like-url and data-like-for="<slug>". Counts update wherever data-like-count="<slug>" appears. #}
+<script>
+(function () {
+  if (window.__blogLikes) return;
+  window.__blogLikes = true;
+  var cookie = function (name) {
+    var m = document.cookie.match('(?:^|; )' + name + '=([^;]*)');
+    return m ? decodeURIComponent(m[1]) : '';
+  };
+  var each = function (sel, fn) { Array.prototype.forEach.call(document.querySelectorAll(sel), fn); };
+  document.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-like-url]');
+    if (!btn) return;
+    e.preventDefault();
+    if (btn.dataset.busy) return;
+    btn.dataset.busy = '1';
+    var slug = btn.dataset.likeFor, say = function (text) { each('[data-like-msg="' + slug + '"]', function (el) { el.textContent = text; }); };
+    fetch(btn.dataset.likeUrl, {method: 'POST', credentials: 'same-origin',
+                                headers: {'X-CSRFToken': cookie('csrftoken') || (document.querySelector('[name=csrfmiddlewaretoken]') || {}).value || '', 'X-Requested-With': 'fetch'}})
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) { say(d.message || 'Could not like right now.'); return; }
+        say('');
+        each('[data-like-url][data-like-for="' + slug + '"]', function (b) {
+          b.classList.toggle('on', d.liked);
+          b.setAttribute('aria-pressed', d.liked ? 'true' : 'false');
+          var icon = b.querySelector('i');
+          if (icon) icon.className = 'bi bi-heart' + (d.liked ? '-fill' : '');
+          var label = b.querySelector('.lbl');
+          if (label && b.dataset.on) label.textContent = d.liked ? b.dataset.on : b.dataset.off;
+          if (d.liked) { b.classList.remove('pop'); void b.offsetWidth; b.classList.add('pop'); }
+        });
+        each('[data-like-count="' + slug + '"]', function (el) { el.textContent = d.likes; });
+        each('[data-like-s="' + slug + '"]', function (el) { el.textContent = d.likes === 1 ? '' : 's'; });
+      })
+      .catch(function () { say('No connection. Try again.'); })
+      .then(function () { delete btn.dataset.busy; });
+  });
+})();
+</script>

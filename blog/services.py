@@ -105,8 +105,13 @@ def related(post, n=3):
 
 # ── Writing ──────────────────────────────────────────────────────────────────
 
+RESERVED_SLUGS = {'manage', 'feed'}
+
+
 def _unique_slug(tenant, title, post=None):
     base = slugify(title)[:150] or 'post'
+    if base in RESERVED_SLUGS:                       # these are pages of the blog itself
+        base = f'{base}-post'
     slug, n = base, 2
     while BlogPost.objects.filter(tenant=tenant, slug=slug).exclude(pk=getattr(post, 'pk', None)).exists():
         slug, n = f'{base}-{n}', n + 1
@@ -197,6 +202,14 @@ def toggle_like(post, visitor, ip=''):
         cache.set(key, cache.get(key, 0) + 1, 3600)
     post.refresh_from_db(fields=['likes'])
     return liked, post.likes
+
+
+def liked_ids(posts, visitor):
+    """Which of these posts this person or browser has liked."""
+    from .models import BlogLike
+    if not visitor or not posts:
+        return set()
+    return set(BlogLike.objects.filter(visitor=visitor, post__in=posts).values_list('post_id', flat=True))
 
 
 def has_liked(post, visitor):
