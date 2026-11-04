@@ -506,6 +506,8 @@ class LandingPage(models.Model):
     hero_title = models.CharField(max_length=120, blank=True,
                                   help_text='Put *stars* around words to show them in gold italics')
     hero_text = models.TextField(max_length=500, blank=True)
+    # Numbers that speak: per card {'show': bool, 'number': int or None (None = count from the records)}
+    numbers = models.JSONField(default=dict, blank=True)
     # Pictures for the six "Why parents choose us" cards; an empty one keeps the built-in icon
     why_icon1 = models.ImageField(upload_to='landing/why/', blank=True, null=True)
     why_icon2 = models.ImageField(upload_to='landing/why/', blank=True, null=True)

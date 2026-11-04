@@ -160,6 +160,17 @@
     .hero-preview b em{color:#ffe580;font-style:italic;}
     .hero-preview span{display:block;font-size:.88rem;color:rgba(242,245,251,.75);max-width:560px;margin:0 auto;white-space:pre-line;}
 
+    /* Home page numbers */
+    .num-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:.8rem;margin-bottom:1.2rem;}
+    .num-row{padding:.9rem;border:1px solid var(--border);border-radius:14px;display:grid;gap:.5rem;transition:opacity .2s;}
+    .num-row.off{opacity:.55;}
+    .num-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;}
+    .num-head b{font-size:.95rem;}
+    .num-row input[type=text]{width:100%;background:rgba(255,255,255,.03);border:1px solid var(--border);border-radius:10px;
+                               padding:.6rem .8rem;font-size:1.05rem;font-weight:600;color:var(--text);font-family:inherit;outline:none;}
+    .num-row input[type=text]:focus{border-color:var(--gold);}
+    .num-row small{font-size:.74rem;color:var(--muted);line-height:1.4;}
+
     /* Why parents choose us: card pictures */
     .why-icons{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:.8rem;}
     .why-row{display:flex;align-items:center;gap:.9rem;padding:.75rem .9rem;border:1px solid var(--border);border-radius:14px;}
@@ -395,6 +406,29 @@
         <span id="pvText"></span>
       </div>
       <button type="submit" class="btn btn-gold"><i class="bi bi-check-lg"></i> Save Welcome Text</button>
+    </form>
+  </div>
+
+  <!-- ═══════════════ HOME PAGE NUMBERS ═══════════════ -->
+  <div class="card" id="numbers">
+    <div class="section-title"><i class="bi bi-123"></i> Home Page Numbers</div>
+    <div class="section-sub">The "Numbers that speak" cards on the home page. Leave a number empty and the card counts from the school's records, so it stays up to date by itself. Type a number to show your own instead; add a + to show it as "900+". A card showing 0 is left out.</div>
+    <form method="POST">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="save_numbers">
+      <div class="num-grid">
+        {% for c in numbers %}
+        <div class="num-row{% if not c.show %} off{% endif %}">
+          <div class="num-head">
+            <b>{{ c.label }}</b>
+            <label class="mini-switch"><input type="checkbox" name="show_{{ c.key }}" value="1"{% if c.show %} checked{% endif %} onchange="this.closest('.num-row').classList.toggle('off', !this.checked)"><span></span> Show</label>
+          </div>
+          <input type="text" name="number_{{ c.key }}" value="{{ c.typed }}" placeholder="{{ c.live }} (from the records)" aria-label="Number for {{ c.label }}">
+          <small>{% if c.own is not None %}Showing your number. Empty the box to count from the records ({{ c.live }}).{% else %}Counting from the records: {{ c.live }} now.{% endif %}</small>
+        </div>
+        {% endfor %}
+      </div>
+      <button type="submit" class="btn btn-gold"><i class="bi bi-check-lg"></i> Save Numbers</button>
     </form>
   </div>
 

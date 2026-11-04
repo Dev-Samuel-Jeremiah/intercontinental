@@ -155,15 +155,10 @@ def _landing_facts(tenant):
         return {'stats': [], 'admissions_open': None, 'wings': [], 'whatsapp': ''}
     from admissions.models import AdmissionSettings
     from saas_admin.models import Campus
-    from .models import ENROLLED_STATUSES, Class, Staff, Student
-    teachers = Staff.objects.filter(tenant=tenant, role='TEACHER', user__is_active=True).count()
+    from saas_admin.services import school_numbers
     wings = list(Campus.objects.filter(tenant=tenant, active=True).values_list('name', flat=True))
-    stats = [(n, label, note) for n, label, note in (
-        (Student.objects.filter(tenant=tenant, status__in=ENROLLED_STATUSES).count(), 'Students', 'learning with us this session'),
-        (teachers, 'Teachers', 'dedicated to every child'),
-        (Class.objects.filter(tenant=tenant).count(), 'Classes', 'kept small on purpose'),
-        (len(wings), 'Sections', 'one standard across them all'),
-    ) if n]
+    # Counted from the records unless the school typed its own number; hidden cards and zeros are left out
+    stats = [(c['number'], c['label'], c['note'], c['plus']) for c in school_numbers(tenant) if c['show'] and c['number']]
     adm = AdmissionSettings.objects.filter(tenant=tenant).select_related('session').first()
     open_for = (adm.session.name if adm.session else 'the coming session') if adm and adm.applications_open else None
     from communications.connect import wa_number

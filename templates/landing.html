@@ -429,8 +429,8 @@
     <div class="wrap">
       <div class="head center"><div><div class="eyebrow">The school today</div><h2>Numbers that <em>speak</em></h2></div></div>
       <div class="stat-grid">
-        {% for n, label, note in stats %}
-        <div class="card stat"><b data-count="{{ n }}">{{ n }}</b><span>{{ label }}</span><small>{{ note }}</small></div>
+        {% for n, label, note, plus in stats %}
+        <div class="card stat"><b data-count="{{ n }}" data-suffix="{{ plus }}">{{ n }}{{ plus }}</b><span>{{ label }}</span><small>{{ note }}</small></div>
         {% endfor %}
       </div>
     </div>
@@ -789,14 +789,15 @@
       entries.forEach(function (e) {
         if (!e.isIntersecting) return;
         seen.unobserve(e.target);
-        var el = e.target, to = +el.getAttribute('data-count'), t0 = null;
+        var el = e.target, to = +el.getAttribute('data-count'), plus = el.getAttribute('data-suffix') || '', t0 = null;
         if (still) return;
         function tick(t) {
           if (!t0) t0 = t;
           var k = Math.min(1, (t - t0) / 1600), ease = 1 - Math.pow(1 - k, 3);
-          el.textContent = Math.round(to * ease).toLocaleString();
+          el.textContent = Math.round(to * ease).toLocaleString() + (k < 1 ? '' : plus);
           if (k < 1) requestAnimationFrame(tick);
         }
+        if (still) { el.textContent = to.toLocaleString() + plus; return; }
         el.textContent = '0'; requestAnimationFrame(tick);
       });
     }, {threshold: .4});

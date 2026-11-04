@@ -307,6 +307,58 @@ def save_hero_text(tenant, data):
     return page
 
 
+NUMBER_CARDS = [('students', 'Students', 'learning with us this session'),
+                ('teachers', 'Teachers', 'dedicated to every child'),
+                ('classes', 'Classes', 'kept small on purpose'),
+                ('sections', 'Sections', 'one standard across them all')]
+
+
+def school_numbers(tenant):
+    """The Numbers that speak cards: the live count from the records, the school's own number if it set
+    one (with a + after it if wanted, e.g. 900+), and whether the card is shown.
+    [{key, label, note, live, number, own, plus, typed, show}]"""
+    from users.models import ENROLLED_STATUSES, Class, Staff, Student
+    from .models import Campus, LandingPage
+    live = {
+        'students': Student.objects.filter(tenant=tenant, status__in=ENROLLED_STATUSES).count(),
+        'teachers': Staff.objects.filter(tenant=tenant, role='TEACHER', user__is_active=True).count(),
+        'classes': Class.objects.filter(tenant=tenant).count(),
+        'sections': Campus.objects.filter(tenant=tenant, active=True).count(),
+    }
+    page = LandingPage.objects.filter(tenant=tenant).first()
+    saved = (page.numbers if page else None) or {}
+    out = []
+    for key, label, note in NUMBER_CARDS:
+        cfg = saved.get(key) or {}
+        own = cfg.get('number')
+        plus = '+' if own is not None and cfg.get('plus') else ''
+        out.append({'key': key, 'label': label, 'note': note, 'live': live[key], 'own': own, 'plus': plus,
+                    'typed': f'{own:,}{plus}' if own is not None else '',
+                    'number': own if own is not None else live[key], 'show': cfg.get('show', True)})
+    return out
+
+
+def save_numbers(tenant, data):
+    """Show or hide each card, and an optional number of the school's own (empty = count from the records)."""
+    from .models import LandingPage
+    numbers = {}
+    for key, label, _ in NUMBER_CARDS:
+        raw = (data.get(f'number_{key}') or '').replace(',', '').replace(' ', '').strip()
+        plus = raw.endswith('+')
+        raw = raw.rstrip('+')
+        own = None
+        if raw:
+            if not raw.isdigit() or int(raw) > 1_000_000:
+                raise PlatformError(f'{label}: type a whole number such as 900 or 900+, or leave it empty to count '
+                                    f'from the records.')
+            own = int(raw)
+        numbers[key] = {'show': bool(data.get(f'show_{key}')), 'number': own, 'plus': plus and own is not None}
+    page, _ = LandingPage.objects.get_or_create(tenant=tenant)
+    page.numbers = numbers
+    page.save(update_fields=['numbers', 'updated_at'])
+    return page
+
+
 WHY_CARDS = ['Early Years & Preschool', 'Primary & Secondary Education', 'Darunnoor Islamiyya',
              'HI-Tech Academy', 'STEM & Innovation', 'Bus Service']
 WHY_ICON_SIDE = 256

@@ -113,6 +113,16 @@ def school_settings(request):
                 messages.error(request, str(problem))
             return redirect('/settings/#hero-text')
 
+        # ── Numbers that speak: show / hide and the school's own numbers ─
+        elif action == 'save_numbers':
+            from saas_admin import services as site
+            try:
+                site.save_numbers(tenant, request.POST)
+                messages.success(request, 'Home page numbers saved.')
+            except site.PlatformError as problem:
+                messages.error(request, str(problem))
+            return redirect('/settings/#numbers')
+
         # ── Pictures for the Why parents choose us cards ────────────────
         elif action in ('why_icon', 'why_icon_remove'):
             from saas_admin import services as site
@@ -276,7 +286,7 @@ def school_settings(request):
     from idcards.models import ReceptionStation
     from safety.services import settings_for
     from saas_admin.models import LandingSlide
-    from saas_admin.services import SLIDE_LIMIT, WHY_CARDS, landing_content
+    from saas_admin.services import SLIDE_LIMIT, WHY_CARDS, landing_content, school_numbers
     landing = landing_content(tenant)
 
     return render(request, 'tenants/school/settings.html', {
@@ -291,6 +301,7 @@ def school_settings(request):
         'station':         ReceptionStation.get_or_create_default(tenant),
         'slides':          LandingSlide.objects.filter(tenant=tenant),
         'hero':            landing,
+        'numbers':         school_numbers(tenant),
         'why_cards':       [{'n': n, 'title': title, 'pic': landing.get('why_icons', {}).get(n)}
                             for n, title in enumerate(WHY_CARDS, start=1)],
         'slide_limit':     SLIDE_LIMIT,

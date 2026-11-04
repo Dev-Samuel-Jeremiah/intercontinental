@@ -154,7 +154,7 @@ class FullerHomePageTests(TenantTestCase):
         for part in ('id="about"', 'The Intercontinental <em>difference</em>', 'id="wings"', 'id="photos"', 'id="visit"',
                      'Begin your child', 'id="contact"'):
             self.assertContains(page, part)
-        stats = dict((label, n) for n, label, _ in page.context['stats'])
+        stats = dict((label, n) for n, label, *_ in page.context['stats'])
         self.assertEqual((stats['Students'], stats['Teachers'], stats['Classes']), (1, 1, 1))
         self.assertNotIn('Sections', stats)                                   # nothing to count, so not shown
 
@@ -208,7 +208,7 @@ class LiveNumbersTests(TenantTestCase):
         set_current_tenant(school)
         jss = make_class(school, 'JSS 1')
         make_student(school, 'A1', 'Ada Obi', school_class=jss)
-        count = lambda: dict((l, n) for n, l, _ in self.client.get('/', HTTP_HOST=self.host(school)).context['stats'])['Students']
+        count = lambda: dict((l, n) for n, l, *_ in self.client.get('/', HTTP_HOST=self.host(school)).context['stats'])['Students']
         self.assertEqual(count(), 1)
         make_student(school, 'A2', 'Bola Ade', school_class=jss)
         self.assertEqual(count(), 2)
@@ -306,3 +306,56 @@ class HeroTextTests(TenantTestCase):
         self.assertContains(self.save(hero_title='Odd *star'), 'odd number of * stars')
         self.save(user=make_teacher(self.school), hero_title='Hacked')
         self.assertNotContains(self.home(), 'Hacked')
+
+
+class HomeNumbersTests(TenantTestCase):
+    """Numbers that speak: each card can be hidden, and can show the school's own number instead of the count."""
+
+    def setUp(self):
+        super().setUp()
+        from .factories import make_class, make_student
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+        set_current_tenant(self.school)
+        jss = make_class(self.school, 'JSS 1')
+        make_student(self.school, 'A1', 'Ada Obi', school_class=jss)
+        make_teacher(self.school)
+
+    def save(self, user=None, **data):
+        self.client.force_login(user or self.admin)
+        return self.client.post('/settings/', {'action': 'save_numbers', **data}, HTTP_HOST=self.host(self.school),
+                                follow=True)
+
+    def stats(self):
+        self.client.logout()
+        return {label: n for n, label, *_ in self.client.get('/', HTTP_HOST=self.host(self.school)).context['stats']}
+
+    def test_own_numbers_and_hidden_cards(self):
+        self.assertEqual(self.stats(), {'Students': 1, 'Teachers': 1, 'Classes': 1})
+        page = self.save(show_students='1', number_students='1,250', show_teachers='1', number_teachers='',
+                         number_classes='40', show_sections='1', number_sections='4')
+        self.assertContains(page, 'Home page numbers saved.')
+        self.assertEqual(self.stats(), {'Students': 1250, 'Teachers': 1, 'Sections': 4})   # classes hidden
+        self.save(show_students='1', show_teachers='1', show_classes='1', show_sections='1')  # all back to live
+        self.assertEqual(self.stats(), {'Students': 1, 'Teachers': 1, 'Classes': 1})
+
+    def test_a_plus_after_the_number(self):
+        page = self.save(show_students='1', number_students='900+', show_teachers='1', number_teachers='1,250 +')
+        self.assertContains(page, 'Home page numbers saved.')
+        self.client.logout()
+        home = self.client.get('/', HTTP_HOST=self.host(self.school))
+        self.assertContains(home, 'data-count="900" data-suffix="+">900+</b>')
+        self.assertContains(home, 'data-count="1250" data-suffix="+">1250+</b>')
+        self.client.force_login(self.admin)
+        self.assertContains(self.client.get('/settings/', HTTP_HOST=self.host(self.school)), 'value="900+"')
+
+    def test_the_settings_card_shows_the_live_counts(self):
+        self.client.force_login(self.admin)
+        page = self.client.get('/settings/', HTTP_HOST=self.host(self.school))
+        self.assertContains(page, 'Home Page Numbers')
+        self.assertContains(page, 'placeholder="1 (from the records)"')
+
+    def test_bad_numbers_and_teachers_are_refused(self):
+        self.assertContains(self.save(show_students='1', number_students='lots'), 'type a whole number')
+        self.save(user=make_teacher(self.school, username='t2'), number_students='999', show_students='1')
+        self.assertEqual(self.stats()['Students'], 1)
