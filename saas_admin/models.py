@@ -510,6 +510,10 @@ class LandingPage(models.Model):
     about_badge_text = models.CharField(max_length=80, blank=True)
     about_photo1 = models.ImageField(upload_to='landing/about/', blank=True, null=True)
     about_photo2 = models.ImageField(upload_to='landing/about/', blank=True, null=True)
+    # The heading of "Why parents choose us"; empty means the built-in wording
+    why_eyebrow = models.CharField(max_length=60, blank=True)
+    why_title = models.CharField(max_length=120, blank=True)
+    why_text = models.CharField(max_length=300, blank=True)
     # The welcome text at the top of the home page; empty means the built-in wording
     hero_eyebrow = models.CharField(max_length=60, blank=True)
     hero_title = models.CharField(max_length=120, blank=True,
@@ -519,6 +523,8 @@ class LandingPage(models.Model):
     facebook_url = models.URLField(blank=True)
     instagram_url = models.URLField(blank=True)
     tiktok_url = models.URLField(blank=True)
+    # The school's WhatsApp community or group: the "Join School Community" button on the home page
+    whatsapp_community_url = models.URLField(blank=True)
     # Numbers that speak: per card {'show': bool, 'number': int or None (None = count from the records)}
     numbers = models.JSONField(default=dict, blank=True)
     # Pictures for the six "Why parents choose us" cards; an empty one keeps the built-in icon

@@ -251,7 +251,8 @@ class WhyCardPictureTests(TenantTestCase):
     def test_the_settings_card_lists_all_six(self):
         self.client.force_login(self.admin)
         page = self.client.get('/settings/', HTTP_HOST=self.host(self.school))
-        self.assertContains(page, 'Why Parents Choose Us: Card Pictures')
+        self.assertContains(page, 'Why Parents Choose Us')
+        self.assertContains(page, 'Card Pictures')
         self.assertContains(page, 'Showing the built-in icon', count=6)
 
     def test_bad_requests_are_refused(self):
@@ -496,3 +497,83 @@ class AdmissionsPopupTests(TenantTestCase):
         self.assertContains(page, 'id="admModal"')
         self.assertContains(page, 'role="dialog" aria-modal="true"')
         self.assertContains(page, 'id="admApply"')
+
+
+class WhyHeadingTests(TenantTestCase):
+    """The heading of "Why parents choose us" is edited in General Settings."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+
+    def save(self, **data):
+        self.client.force_login(self.admin)
+        return self.client.post('/settings/', {'action': 'save_why_heading', **data},
+                                HTTP_HOST=self.host(self.school), follow=True)
+
+    def home(self):
+        self.client.logout()
+        return self.client.get('/', HTTP_HOST=self.host(self.school))
+
+    def test_built_in_wording_until_changed_and_back_when_emptied(self):
+        home = self.home()
+        self.assertContains(home, '<div class="eyebrow">Why parents choose us</div><h2>The Intercontinental <em>difference</em></h2>')
+        self.assertContains(home, 'grow in knowledge, faith and character, in one school.')
+        page = self.save(why_eyebrow='Our promise', why_title='A school *like no other*',
+                         why_text='Knowledge, faith  and character.')
+        self.assertContains(page, 'heading is saved')
+        self.assertContains(page, 'value="A school *like no other*"')
+        home = self.home()
+        self.assertContains(home, '<div class="eyebrow">Our promise</div><h2>A school <em>like no other</em></h2>')
+        self.assertContains(home, '<p class="lead">Knowledge, faith and character.</p>')
+        self.save(why_eyebrow='', why_title='', why_text='')
+        self.assertContains(self.home(), 'The Intercontinental <em>difference</em>')
+
+    def test_odd_stars_and_typed_html_are_handled(self):
+        self.assertContains(self.save(why_title='Bad *star'), 'odd number of * stars')
+        self.save(why_title='<script>x</script> *ok*')
+        home = self.home()
+        self.assertNotContains(home, '<script>x</script>')
+        self.assertContains(home, '&lt;script&gt;x&lt;/script&gt; <em>ok</em>')
+
+
+class WhatsAppCommunityTests(SocialLinksTests):
+    """The WhatsApp community invite link (General Settings → Social Media) turns the small green button
+    into "Join School Community"; without it the button opens a chat with the school."""
+
+    def test_the_join_button_follows_the_link(self):
+        self.school.phone = '0801 234 5678'
+        self.school.save()
+        self.assertContains(self.home(), '<span>Chat with us</span>')
+        page = self.save(whatsapp_community='chat.whatsapp.com/AbCdEf123')
+        self.assertContains(page, 'value="https://chat.whatsapp.com/AbCdEf123"')
+        home = self.home()
+        self.assertContains(home, '<a class="wa-float" href="https://chat.whatsapp.com/AbCdEf123"')
+        self.assertContains(home, '<span>Join School Community</span>')
+        self.assertNotContains(home, '<span>Chat with us</span>')
+        self.save(whatsapp_community='')
+        self.assertContains(self.home(), '<span>Chat with us</span>')
+
+    def test_only_whatsapp_links(self):
+        self.assertContains(self.save(whatsapp_community='https://evil.example.com/join'), 'paste the invite link from WhatsApp')
+        self.assertNotContains(self.home(), 'Join School Community')
+
+
+class CommunityInDashboardTests(SocialLinksTests):
+    """Once the community link is saved, every signed-in person's dashboard shows the Join button."""
+
+    def test_staff_parents_and_students_see_it(self):
+        from users.models import User
+        from .factories import make_student
+        people = [self.admin, make_teacher(self.school), make_student(self.school, 'INT/0001', 'ADA OBI').user,
+                  User.objects.create_user(username='mum', password='x', tenant=self.school, is_parent=True)]
+        self.client.force_login(self.admin)
+        self.assertNotContains(self.client.get('/blog/feed/', HTTP_HOST=self.host(self.school)), 'class="wa-join"')
+        self.save(whatsapp_community='https://chat.whatsapp.com/AbCdEf123')
+        for user in people:
+            with self.subTest(user=user.username):
+                self.client.force_login(user)
+                page = self.client.get('/blog/feed/', HTTP_HOST=self.host(self.school))
+                self.assertContains(page, '<a href="https://chat.whatsapp.com/AbCdEf123" class="wa-join"')
+                self.assertContains(page, 'Join School Community')

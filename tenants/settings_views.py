@@ -113,6 +113,16 @@ def school_settings(request):
                 messages.error(request, str(problem))
             return redirect('/settings/#about-section')
 
+        # ── The heading of "Why parents choose us" ──────────────────────
+        elif action == 'save_why_heading':
+            from saas_admin import services as site
+            try:
+                site.save_why_heading(tenant, request.POST)
+                messages.success(request, 'The "Why parents choose us" heading is saved.')
+            except site.PlatformError as problem:
+                messages.error(request, str(problem))
+            return redirect('/settings/#why-icons')
+
         # ── The welcome text at the top of the home page ────────────────
         elif action == 'save_hero_text':
             from saas_admin import services as site

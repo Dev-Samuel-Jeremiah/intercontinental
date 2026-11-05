@@ -198,6 +198,14 @@
     .num-row input[type=text]:focus{border-color:var(--gold);}
     .num-row small{font-size:.74rem;color:var(--muted);line-height:1.4;}
 
+    /* Why parents choose us: heading and live preview */
+    .why-head{margin-bottom:.4rem}
+    .why-preview{margin:.4rem 0 1rem;padding:1.4rem 1rem;border-radius:16px;text-align:center;display:flex;flex-direction:column;gap:.45rem;
+      background:linear-gradient(160deg,#0d2552,#081a3a);box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+    .why-preview .wp-eyebrow{font-size:.72rem;font-weight:700;letter-spacing:2px;text-transform:uppercase;color:#f4d21f}
+    .why-preview .wp-title{font-family:var(--serif, 'Cormorant Garamond', Georgia, serif);font-size:clamp(1.4rem,3vw,2rem);color:#f2f5fb;line-height:1.15}
+    .why-preview .wp-title em{color:#f4d21f;font-style:italic}
+    .why-preview .wp-text{font-size:.88rem;color:rgba(242,245,251,.75)}
     /* Why parents choose us: card pictures */
     .why-icons{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:.8rem;}
     .why-row{display:flex;align-items:center;gap:.9rem;padding:.75rem .9rem;border:1px solid var(--border);border-radius:14px;}
@@ -439,7 +447,7 @@
   <!-- ═══════════════ SOCIAL MEDIA ═══════════════ -->
   <div class="card" id="social">
     <div class="section-title"><i class="bi bi-share"></i> Social Media</div>
-    <div class="section-sub">Links to the school's pages, shown as icons at the top and bottom of the home page. Paste the page's address, or just its name (e.g. @intercontinentalkano). Leave one empty to hide it.</div>
+    <div class="section-sub">Links to the school's pages, shown as icons at the top and bottom of the home page, and the WhatsApp community button. Paste the page's address, or just its name (e.g. @intercontinentalkano). Leave one empty to hide it.</div>
     <form method="POST">
       {% csrf_token %}
       <input type="hidden" name="action" value="save_social">
@@ -449,6 +457,9 @@
         <input type="text" id="instagram" name="instagram" value="{{ hero.page.instagram_url|default:'' }}" placeholder="https://www.instagram.com/yourschool"></div>
       <div class="field social-field"><label for="tiktok"><i class="bi bi-tiktok"></i> TikTok</label>
         <input type="text" id="tiktok" name="tiktok" value="{{ hero.page.tiktok_url|default:'' }}" placeholder="https://www.tiktok.com/@yourschool"></div>
+      <div class="field social-field"><label for="whatsapp_community"><i class="bi bi-whatsapp"></i> WhatsApp community / group</label>
+        <input type="text" id="whatsapp_community" name="whatsapp_community" value="{{ hero.page.whatsapp_community_url|default:'' }}" placeholder="https://chat.whatsapp.com/…">
+        <div class="hint">The invite link (in WhatsApp: the community or group → Invite via link → Copy link). The green button on the home page then says "Join School Community". Leave it empty and the button opens a WhatsApp chat with the school instead.</div></div>
       <button type="submit" class="btn btn-gold"><i class="bi bi-check-lg"></i> Save Links</button>
     </form>
   </div>
@@ -531,7 +542,25 @@
 
   <!-- ═══════════════ WHY PARENTS CHOOSE US: CARD PICTURES ═══════════════ -->
   <div class="card" id="why-icons">
-    <div class="section-title"><i class="bi bi-grid-3x2-gap"></i> Why Parents Choose Us: Card Pictures</div>
+    <div class="section-title"><i class="bi bi-grid-3x2-gap"></i> Why Parents Choose Us</div>
+    <div class="section-sub">The heading above the six cards on the home page. Leave a box empty to keep the current wording.</div>
+    <form method="POST" class="why-head">
+      {% csrf_token %}<input type="hidden" name="action" value="save_why_heading">
+      <div class="field"><label for="why_eyebrow">Small line above the headline</label>
+        <input type="text" id="why_eyebrow" name="why_eyebrow" maxlength="60" value="{{ hero.why.eyebrow }}" placeholder="Why parents choose us"></div>
+      <div class="field"><label for="why_title">Headline</label>
+        <input type="text" id="why_title" name="why_title" maxlength="120" value="{{ hero.why.title_raw }}" placeholder="The Intercontinental *difference*">
+        <div class="hint">Put <b>*stars*</b> around words to show them in gold italics.</div></div>
+      <div class="field"><label for="why_text">Sentence under the headline</label>
+        <textarea id="why_text" name="why_text" maxlength="300" rows="2" placeholder="Everything a child needs to grow in knowledge, faith and character, in one school.">{{ hero.why.text }}</textarea></div>
+      <div class="why-preview" aria-hidden="true">
+        <span class="wp-eyebrow" id="wpEyebrow">{{ hero.why.eyebrow }}</span>
+        <span class="wp-title" id="wpTitle">{{ hero.why.title }}</span>
+        <span class="wp-text" id="wpText">{{ hero.why.text }}</span>
+      </div>
+      <button type="submit" class="btn btn-gold"><i class="bi bi-check-lg"></i> Save Heading</button>
+    </form>
+    <div class="section-title" style="margin-top:1.6rem;font-size:1rem"><i class="bi bi-image"></i> Card Pictures</div>
     <div class="section-sub">Each card on the home page has an icon in a gold tile. Upload a picture or logo to show it there instead; remove it and the icon comes back. Square pictures look best.</div>
     <div class="why-icons">
       {% for c in why_cards %}
@@ -896,6 +925,20 @@
   </div>
 
 </div>
+<script>
+  // "Why parents choose us" heading: preview it as it will look on the home page
+  (function () {
+    var e = document.getElementById('why_eyebrow'), t = document.getElementById('why_title'), x = document.getElementById('why_text');
+    if (!t) return;
+    function esc(s) { return s.replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+    function show() {
+      document.getElementById('wpEyebrow').textContent = e.value || e.placeholder;
+      document.getElementById('wpTitle').innerHTML = esc(t.value || t.placeholder).replace(/\*([^*\n]+)\*/g, '<em>$1</em>');
+      document.getElementById('wpText').textContent = x.value || x.placeholder;
+    }
+    [e, t, x].forEach(function (el) { el.addEventListener('input', show); });
+  })();
+</script>
 <script>
   // About section: preview it as it will look on the home page, and name the photos picked
   (function () {

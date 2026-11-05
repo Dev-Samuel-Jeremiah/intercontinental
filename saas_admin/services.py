@@ -307,6 +307,28 @@ def save_hero_text(tenant, data):
     return page
 
 
+WHY_DEFAULTS = {
+    'eyebrow': 'Why parents choose us',
+    'title': 'The Intercontinental *difference*',
+    'text': 'Everything a child needs to grow in knowledge, faith and character, in one school.',
+}
+
+
+def save_why_heading(tenant, data):
+    """The heading of the "Why parents choose us" section: small line, headline (*stars* for gold words) and
+    the sentence under it. Empty boxes keep the built-in wording."""
+    from .models import LandingPage
+    title = ' '.join((data.get('why_title') or '').split())
+    if title.count('*') % 2:
+        raise PlatformError('The headline has an odd number of * stars: put one before and one after the gold words.')
+    page, _ = LandingPage.objects.get_or_create(tenant=tenant)
+    page.why_eyebrow = ' '.join((data.get('why_eyebrow') or '').split())[:60]
+    page.why_title = title[:120]
+    page.why_text = ' '.join((data.get('why_text') or '').split())[:300]
+    page.save(update_fields=['why_eyebrow', 'why_title', 'why_text', 'updated_at'])
+    return page
+
+
 ABOUT_DEFAULTS = {
     'eyebrow': 'About the school',
     'title': 'Room to learn, *grow and lead*',
@@ -382,13 +404,38 @@ def _social_url(name, label, site, raw):
     return raw[:200]
 
 
+def _community_url(raw):
+    """The invite link of the school's WhatsApp community, group or channel."""
+    from django.core.exceptions import ValidationError
+    from django.core.validators import URLValidator
+    raw = (raw or '').strip()
+    if not raw:
+        return ''
+    if not raw.startswith(('http://', 'https://')):
+        raw = 'https://' + raw
+    try:
+        URLValidator(schemes=['http', 'https'])(raw)
+    except ValidationError:
+        raise PlatformError('WhatsApp community: that is not a web address. Paste the invite link from WhatsApp.')
+    host = raw.split('://', 1)[1].split('/', 1)[0].lower()
+    if host not in ('chat.whatsapp.com', 'whatsapp.com', 'www.whatsapp.com', 'wa.me'):
+        raise PlatformError('WhatsApp community: paste the invite link from WhatsApp, '
+                            'e.g. https://chat.whatsapp.com/AbCdEf123.')
+    return 'https://' + raw.split('://', 1)[1][:190]
+
+
 def save_social(tenant, data):
     from .models import LandingPage
     links = {name: _social_url(name, label, site, data.get(name)) for name, label, site in SOCIAL}
+    community = _community_url(data.get('whatsapp_community')) if 'whatsapp_community' in data else None
     page, _ = LandingPage.objects.get_or_create(tenant=tenant)
     for name, url in links.items():
         setattr(page, f'{name}_url', url)
-    page.save(update_fields=[f'{n}_url' for n, _, _ in SOCIAL] + ['updated_at'])
+    fields = [f'{n}_url' for n, _, _ in SOCIAL] + ['updated_at']
+    if community is not None:
+        page.whatsapp_community_url = community
+        fields.append('whatsapp_community_url')
+    page.save(update_fields=fields)
     return page
 
 
@@ -523,6 +570,13 @@ def landing_content(tenant):
                 'photo1': page.about_photo1.url if page and page.about_photo1 else photos[0]['url'],
                 'photo2': page.about_photo2.url if page and page.about_photo2 else photos[2]['url'],
                 'own_photo1': bool(page and page.about_photo1), 'own_photo2': bool(page and page.about_photo2),
+            },
+            'community': page.whatsapp_community_url if page else '',
+            'why': {
+                'eyebrow': (page.why_eyebrow if page else '') or WHY_DEFAULTS['eyebrow'],
+                'title': hero_title_html((page.why_title if page else '') or WHY_DEFAULTS['title']),
+                'title_raw': (page.why_title if page else '') or WHY_DEFAULTS['title'],
+                'text': (page.why_text if page else '') or WHY_DEFAULTS['text'],
             },
             'social': [{'name': n, 'label': label, 'url': getattr(page, f'{n}_url')}
                        for n, label, _ in SOCIAL if page and getattr(page, f'{n}_url')],
