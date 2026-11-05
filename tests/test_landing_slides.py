@@ -577,3 +577,19 @@ class CommunityInDashboardTests(SocialLinksTests):
                 page = self.client.get('/blog/feed/', HTTP_HOST=self.host(self.school))
                 self.assertContains(page, '<a href="https://chat.whatsapp.com/AbCdEf123" class="wa-join"')
                 self.assertContains(page, 'Join School Community')
+
+
+class WhyHeadingLengthTests(WhyHeadingTests):
+    """A long sentence under the headline (up to 1000 characters) is kept whole, never cut."""
+
+    def test_a_long_sentence_is_kept_whole(self):
+        words = ('At Intercontinental Group of Schools, we go beyond conventional education. We nurture confident, '
+                 'knowledgeable and responsible future leaders through a unique blend of academic excellence, '
+                 'Islamic values, technological innovation and character development. From early years to '
+                 'secondary education, we prepare every child for success in this world and the next.')
+        self.assertGreater(len(words), 300)
+        self.save(why_text=words)
+        self.assertContains(self.home(), f'<p class="lead">{words}</p>')
+        page = self.save(why_text='x' * 1001)
+        self.assertContains(page, 'up to 1000 characters')
+        self.assertContains(self.home(), 'prepare every child for success')       # the saved one stays

@@ -513,7 +513,7 @@ class LandingPage(models.Model):
     # The heading of "Why parents choose us"; empty means the built-in wording
     why_eyebrow = models.CharField(max_length=60, blank=True)
     why_title = models.CharField(max_length=120, blank=True)
-    why_text = models.CharField(max_length=300, blank=True)
+    why_text = models.TextField(max_length=1000, blank=True)
     # The welcome text at the top of the home page; empty means the built-in wording
     hero_eyebrow = models.CharField(max_length=60, blank=True)
     hero_title = models.CharField(max_length=120, blank=True,

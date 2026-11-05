@@ -314,6 +314,9 @@ WHY_DEFAULTS = {
 }
 
 
+WHY_TEXT_LENGTH = 1000
+
+
 def save_why_heading(tenant, data):
     """The heading of the "Why parents choose us" section: small line, headline (*stars* for gold words) and
     the sentence under it. Empty boxes keep the built-in wording."""
@@ -324,7 +327,11 @@ def save_why_heading(tenant, data):
     page, _ = LandingPage.objects.get_or_create(tenant=tenant)
     page.why_eyebrow = ' '.join((data.get('why_eyebrow') or '').split())[:60]
     page.why_title = title[:120]
-    page.why_text = ' '.join((data.get('why_text') or '').split())[:300]
+    text = ' '.join((data.get('why_text') or '').split())
+    if len(text) > WHY_TEXT_LENGTH:
+        raise PlatformError(f'The sentence under the headline can have up to {WHY_TEXT_LENGTH} characters '
+                            f'(this one has {len(text)}). Nothing was cut: shorten it a little and save again.')
+    page.why_text = text
     page.save(update_fields=['why_eyebrow', 'why_title', 'why_text', 'updated_at'])
     return page
 
