@@ -1,0 +1,86 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0a1f44">
+<title>Under maintenance | {{ tenant.name|default:"School portal" }}</title>
+<link rel="icon" href="{% static 'images/logo.png' %}" type="image/png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{--navy:#0a1f44;--deep:#061531;--gold:#f4d21f;--gold-lt:#ffe680;--white:#f2f5fb;--slate:rgba(242,245,251,.72)}
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:var(--deep);color:var(--white);font-family:Inter,system-ui,sans-serif}
+  body{min-height:100vh;min-height:100dvh;display:grid;place-items:center;padding:24px 16px;overflow-x:hidden;position:relative}
+  .bg{position:fixed;inset:0;background:url('{% static "images/login-bg.jpg" %}') center/cover no-repeat;filter:blur(6px) saturate(1.1);transform:scale(1.06)}
+  .bg::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at top,rgba(10,31,68,.55),rgba(6,21,49,.92) 70%)}
+  .glow{position:fixed;width:520px;height:520px;border-radius:50%;filter:blur(90px);opacity:.35;pointer-events:none}
+  .glow.a{background:#f4d21f;top:-180px;right:-140px}.glow.b{background:#2c6bff;bottom:-200px;left:-160px}
+  .overlay{position:fixed;inset:0;background:rgba(3,10,26,.35);backdrop-filter:blur(2px);-webkit-backdrop-filter:blur(2px)}
+  .card{position:relative;z-index:2;width:min(540px,100%);padding:38px 32px 30px;border-radius:28px;text-align:center;
+    background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.05));
+    border:1px solid rgba(255,255,255,.22);box-shadow:0 30px 80px -20px rgba(0,0,0,.65),inset 0 1px 0 rgba(255,255,255,.35);
+    backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);
+    animation:rise .6s cubic-bezier(.2,.8,.2,1) both}
+  @keyframes rise{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+  .crest{width:82px;height:82px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.2)}
+  .crest img{width:62px;height:62px;object-fit:contain}
+  .badge{display:inline-flex;align-items:center;gap:.5rem;padding:.38rem .9rem;border-radius:99px;font-size:.72rem;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;
+    color:var(--navy);background:linear-gradient(135deg,var(--gold-lt),var(--gold))}
+  .badge .dot{width:8px;height:8px;border-radius:50%;background:#c0392b;box-shadow:0 0 0 0 rgba(192,57,43,.6);animation:ping 1.6s infinite}
+  @keyframes ping{0%{box-shadow:0 0 0 0 rgba(192,57,43,.6)}80%,100%{box-shadow:0 0 0 9px rgba(192,57,43,0)}}
+  h1{font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:clamp(2rem,6vw,2.7rem);line-height:1.1;margin:.9rem 0 .7rem}
+  .school{font-size:.8rem;font-weight:600;letter-spacing:1.6px;text-transform:uppercase;color:var(--gold-lt);opacity:.9}
+  p.msg{margin:0 auto 1.4rem;max-width:440px;font-size:1rem;line-height:1.7;color:var(--slate);white-space:pre-line}
+  .gear{display:inline-block;animation:spin 6s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .contact{margin:0 0 1.4rem;padding:1rem 1.1rem;border-radius:18px;background:rgba(6,21,49,.45);box-shadow:inset 0 0 0 1px rgba(255,255,255,.12);text-align:left}
+  .contact b{display:block;font-size:.72rem;letter-spacing:1.2px;text-transform:uppercase;color:var(--gold-lt);margin-bottom:.55rem}
+  .contact .who{font-weight:600;margin-bottom:.5rem}
+  .links{display:flex;gap:.5rem;flex-wrap:wrap}
+  .links a{display:inline-flex;align-items:center;gap:.45rem;padding:.55rem .85rem;border-radius:12px;font-size:.86rem;font-weight:600;color:var(--white);text-decoration:none;
+    background:rgba(255,255,255,.1);box-shadow:inset 0 0 0 1px rgba(255,255,255,.16);transition:background .2s,transform .15s;overflow-wrap:anywhere}
+  .links a:hover{background:rgba(255,255,255,.18);transform:translateY(-1px)}
+  .links svg{width:16px;height:16px;flex-shrink:0}
+  .retry{display:inline-flex;align-items:center;gap:.5rem;padding:.85rem 1.6rem;border-radius:999px;border:0;cursor:pointer;font:700 .95rem Inter,sans-serif;color:var(--navy);
+    background:linear-gradient(135deg,var(--gold-lt),var(--gold));box-shadow:0 10px 24px -8px rgba(244,210,31,.6);transition:transform .15s}
+  .retry:hover{transform:translateY(-2px)}
+  .foot{margin-top:1.1rem;font-size:.74rem;color:rgba(242,245,251,.5)}
+  .preview{position:fixed;top:0;left:0;right:0;z-index:5;padding:.6rem 1rem;text-align:center;font-size:.85rem;font-weight:600;background:var(--gold);color:var(--navy)}
+  .preview a{color:var(--navy)}
+  @media (max-width:480px){.card{padding:30px 20px 24px;border-radius:24px}}
+  @media (prefers-reduced-motion:reduce){.card,.gear,.badge .dot{animation:none}}
+</style>
+</head>
+<body>
+{% if preview %}<div class="preview">Preview: this is what visitors see while maintenance mode is on. <a href="{% url 'admin:index' %}">Back to the admin</a></div>{% endif %}
+<div class="bg" aria-hidden="true"></div><div class="glow a" aria-hidden="true"></div><div class="glow b" aria-hidden="true"></div><div class="overlay" aria-hidden="true"></div>
+<main class="card" role="alertdialog" aria-modal="true" aria-labelledby="mTitle" aria-describedby="mMsg">
+  <div class="crest"><img src="{% static 'images/school-crest.png' %}" alt=""></div>
+  <div class="school">{{ tenant.name|default:"School portal" }}</div>
+  <h1 id="mTitle">{{ m.title }}</h1>
+  <span class="badge"><span class="dot"></span> Under maintenance <span class="gear" aria-hidden="true">⚙</span></span>
+  <p class="msg" id="mMsg" style="margin-top:1.1rem">{{ m.message }}</p>
+  {% if m.contact_phone or m.contact_email %}
+  <div class="contact">
+    <b>Contact the developer</b>
+    {% if m.contact_name %}<div class="who">{{ m.contact_name }}</div>{% endif %}
+    <div class="links">
+      {% if m.contact_phone %}
+      <a href="tel:{{ m.contact_phone|cut:' ' }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6.6 10.8a15.1 15.1 0 0 0 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11.4 11.4 0 0 0 3.6.57 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A17 17 0 0 1 3 4a1 1 0 0 1 1-1h3.5a1 1 0 0 1 1 1c0 1.25.2 2.45.57 3.57a1 1 0 0 1-.25 1z"/></svg>{{ m.contact_phone }}</a>
+      <a href="https://wa.me/{{ m.contact_phone|cut:' '|cut:'+'|cut:'-' }}" target="_blank" rel="noopener"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2zm5.3 14.1c-.2.6-1.3 1.2-1.8 1.2-.5.1-1 .2-3.3-.7-2.8-1.1-4.6-4-4.7-4.2-.1-.2-1.1-1.5-1.1-2.9s.7-2 1-2.3c.2-.3.5-.3.7-.3h.5c.2 0 .4 0 .6.5l.8 2c.1.2.1.3 0 .5l-.3.5-.4.4c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.6-.1l.9-1c.2-.3.4-.2.6-.1l1.9.9c.3.1.5.2.5.3.1.2.1.8-.1 1.4z"/></svg>WhatsApp</a>
+      {% endif %}
+      {% if m.contact_email %}
+      <a href="mailto:{{ m.contact_email }}"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5z"/></svg>{{ m.contact_email }}</a>
+      {% endif %}
+    </div>
+  </div>
+  {% endif %}
+  <button type="button" class="retry" onclick="location.reload()">↻ Try again</button>
+  <div class="foot">This page refreshes by itself every two minutes.</div>
+</main>
+{% if not preview %}<script>setTimeout(function () { location.reload(); }, 120000);</script>{% endif %}
+</body>
+</html>

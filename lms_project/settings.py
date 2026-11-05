@@ -102,6 +102,7 @@ INSTALLED_APPS = [
     'schoolai.apps.SchoolaiConfig',
     'mobileapp.apps.MobileappConfig',
     'blog.apps.BlogConfig',
+    'maintenance.apps.MaintenanceConfig',
 ]
 
 MIDDLEWARE = [
@@ -114,6 +115,8 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'tenants.middleware.TenantMiddleware',
+    # The superuser's maintenance switch (Django admin home page): closes the site to everyone else
+    'maintenance.middleware.MaintenanceModeMiddleware',
     'lms_project.middleware.OneSessionPerBrowserMiddleware',
     # Android / iPhone app: keeps app users signed in and adds the phone features to every page
     'mobileapp.middleware.MobileAppMiddleware',

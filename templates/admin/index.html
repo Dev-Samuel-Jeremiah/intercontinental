@@ -1,0 +1,61 @@
+{% extends "admin/index.html" %}
+{% load maintenance_tags %}
+{% block content %}
+{% if request.user.is_superuser and request.user.is_staff %}{% maintenance_state as m %}
+<style>
+  .mm{margin:0 0 24px;padding:20px 22px;border-radius:14px;border:1px solid var(--hairline-color);background:var(--body-bg);
+      box-shadow:0 6px 18px rgba(0,0,0,.06);max-width:900px}
+  .mm.on{border-color:#d9534f;background:linear-gradient(135deg,rgba(217,83,79,.10),rgba(217,83,79,.02))}
+  .mm-top{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  .mm-ic{width:48px;height:48px;border-radius:12px;display:grid;place-items:center;font-size:24px;background:rgba(121,174,200,.18)}
+  .mm.on .mm-ic{background:rgba(217,83,79,.18)}
+  .mm-txt{flex:1;min-width:220px}
+  .mm-txt h2{margin:0 0 4px;padding:0;font-size:1.05rem;background:none;color:var(--body-fg);text-transform:none;letter-spacing:0}
+  .mm-txt p{margin:0;color:var(--body-quiet-color);font-size:.85rem}
+  .mm-pill{display:inline-block;margin-left:8px;padding:2px 10px;border-radius:99px;font-size:.7rem;font-weight:700;letter-spacing:.8px;vertical-align:middle}
+  .mm-pill.on{background:#d9534f;color:#fff}.mm-pill.off{background:#3c9a5f;color:#fff}
+  .mm-btn{display:inline-flex;align-items:center;gap:8px;padding:12px 20px !important;border-radius:999px !important;border:0;cursor:pointer;font-weight:700 !important;font-size:.9rem !important;
+          color:#fff !important;background:#d9534f !important;box-shadow:0 6px 16px -6px rgba(217,83,79,.8)}
+  .mm-btn.off{background:#3c9a5f !important;box-shadow:0 6px 16px -6px rgba(60,154,95,.8)}
+  .mm-btn:hover{filter:brightness(1.08)}
+  .mm details{margin-top:14px}
+  .mm summary{cursor:pointer;font-size:.82rem;font-weight:600;color:var(--link-fg)}
+  .mm-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px 14px;margin-top:12px}
+  .mm-grid label{display:block;font-size:.75rem;font-weight:600;margin-bottom:4px;color:var(--body-quiet-color)}
+  .mm-grid input,.mm-grid textarea{width:100%;box-sizing:border-box}
+  .mm-grid .wide{grid-column:1/-1}
+  .mm-acts{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+  .mm-acts a{font-size:.82rem}
+  @media (max-width:700px){.mm-grid{grid-template-columns:1fr}}
+</style>
+<form class="mm{% if m.is_on %} on{% endif %}" method="post" action="{% url 'maintenance_toggle' %}" id="maintenanceSwitch"
+      onsubmit="return {% if m.is_on %}true{% else %}confirm('Turn ON maintenance mode?\n\nEveryone except super admins (including school administrators, staff, parents and students) will see the maintenance message until you turn it off.'){% endif %};">
+  {% csrf_token %}
+  <input type="hidden" name="state" value="{% if m.is_on %}off{% else %}on{% endif %}">
+  <div class="mm-top">
+    <div class="mm-ic" aria-hidden="true">{% if m.is_on %}🛠️{% else %}✅{% endif %}</div>
+    <div class="mm-txt">
+      <h2>Maintenance mode <span class="mm-pill {% if m.is_on %}on{% else %}off{% endif %}">{% if m.is_on %}ON{% else %}OFF{% endif %}</span></h2>
+      <p>{% if m.is_on %}The site is closed: everyone except super admins sees the maintenance message{% if m.turned_on_at %} (since {{ m.turned_on_at|date:"j M Y, g:i A" }}{% if m.changed_by %}, by {{ m.changed_by }}{% endif %}){% endif %}.
+         {% else %}The site is open to everyone. Turn this on while you work on the site; only super admins (who can open this page) will be able to use it.{% endif %}</p>
+    </div>
+    <div class="mm-acts">
+      <button type="submit" class="mm-btn{% if m.is_on %} off{% endif %}">{% if m.is_on %}⏻ Turn off and open the site{% else %}⏻ Turn on maintenance mode{% endif %}</button>
+      <a href="{% url 'maintenance_preview' %}" target="_blank" rel="noopener">Preview the message ↗</a>
+    </div>
+  </div>
+  <details>
+    <summary>Edit the message and the developer's contact details</summary>
+    <div class="mm-grid">
+      <div class="wide"><label for="mmTitle">Heading</label><input id="mmTitle" name="title" maxlength="120" value="{{ m.title }}"></div>
+      <div class="wide"><label for="mmMsg">Message</label><textarea id="mmMsg" name="message" rows="3">{{ m.message }}</textarea></div>
+      <div><label for="mmName">Developer's name</label><input id="mmName" name="contact_name" maxlength="120" value="{{ m.contact_name }}"></div>
+      <div><label for="mmPhone">Phone / WhatsApp</label><input id="mmPhone" name="contact_phone" maxlength="40" value="{{ m.contact_phone }}" placeholder="+234 …"></div>
+      <div class="wide"><label for="mmEmail">Email</label><input id="mmEmail" name="contact_email" type="email" value="{{ m.contact_email }}"></div>
+    </div>
+    <p style="font-size:.78rem;color:var(--body-quiet-color);margin:10px 0 0">The changes are saved when you press the button above.</p>
+  </details>
+</form>
+{% endif %}
+{{ block.super }}
+{% endblock %}
