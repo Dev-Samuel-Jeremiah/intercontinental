@@ -98,3 +98,32 @@ class MyClassesTests(TenantTestCase):
         self.assertNotContains(page, 'only for the subjects you teach')
         self.assertTrue(TermResult.objects.filter(class_assigned=self.jss2, subject=self.english).exists() or
                         not self.jss2.student_set.exists())
+
+
+class ParentResultsLinkTests(TenantTestCase):
+    """A parent's "View Results" opens their dashboard (with the child's report cards), never an error."""
+
+    def test_parent_results_go_to_the_dashboard(self):
+        from users.models import User
+        school = make_school('alpha')
+        set_current_tenant(school)
+        kid = make_student(school, 'STU9', full_name='KID ONE', school_class=make_class(school, 'JSS 1A'))
+        parent = User.objects.create_user(username=f'parent_{kid.pk}', password='x', tenant=school, is_parent=True,
+                                          email='someone-else@example.com')
+        self.client.force_login(parent)
+        r = self.client.get('/results/term/', HTTP_HOST=self.host(school), follow=True)
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.redirect_chain[-1][0], '/parent/dashboard/')
+        r = self.client.get(f'/results/dashboard/?student={kid.pk}', HTTP_HOST=self.host(school))
+        self.assertEqual(r['Location'], f'/parent/dashboard/?student={kid.pk}')
+
+
+class TeacherCbtScoresTests(MyClassesTests):
+    """CBT Scores, like score entry, opens for a teacher's own classes and subjects only."""
+
+    def test_cbt_scores_for_my_own_class(self):
+        page = self.get('/results/cbt-scores/')
+        self.assertContains(page, 'JSS 1A')
+        self.assertNotContains(page, 'JSS 2A')
+        page = self.get(f'/results/cbt-scores/?class={self.jss2.pk}&subject={self.maths.pk}&term={self.term.pk}')
+        self.assertContains(page, 'only for the subjects you teach')

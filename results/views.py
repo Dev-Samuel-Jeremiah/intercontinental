@@ -757,8 +757,10 @@ def cbt_scores_reference(request):
     Teachers use this to copy scores into manual_score_entry.
     Also provides a one-click "Import CBT → exam_score" action.
     """
-    # 🔐 PERMISSION CHECK
-    if not can_enter_for(request.user, request.GET.get('class'), request.GET.get('subject')):
+    # 🔐 PERMISSION CHECK: the score permission, or a teacher for their own classes and subjects
+    full_access = _can_enter_scores(request.user)
+    own_pairs = set() if full_access else _own_teaching_pairs(request)
+    if not full_access and not own_pairs:
         messages.error(request, "You do not have permission to view CBT scores.")
         return redirect('dashboard:router')
 
@@ -776,6 +778,14 @@ def cbt_scores_reference(request):
         subjects = Subject.objects.filter(
             classsubject__school_class_id=selected_class
         ).distinct()
+
+    if not full_access:
+        classes = classes.filter(pk__in={c for c, _ in own_pairs})
+        subjects = (Subject.objects.filter(pk__in={s for c, s in own_pairs if str(c) == str(selected_class)})
+                    if selected_class else Subject.objects.none())
+        if selected_class and selected_subject and not can_enter_for(request.user, selected_class, selected_subject):
+            messages.error(request, 'You can see CBT scores only for the subjects you teach in your own classes.')
+            return redirect('teaching:my_classes')
 
     rows = []
     session = active_session
@@ -1177,44 +1187,15 @@ def publish_results_page(request):
 @login_required
 def parent_view_results(request):
     """
-    Lists all published term results available to view for the parent's
-    linked student(s), grouped by session and term.
+    A parent's results: their dashboard lists each child's published report cards, so send them there
+    (for the child they chose). It finds the children the same way as the rest of the parent pages.
     """
     if not getattr(request.user, 'is_parent', False):
         return redirect('results:my_results' if getattr(request.user, 'student', None) else 'dashboard:router')
-    parent_email = getattr(request.user, 'email', None)
-    if not parent_email:
-        return render(request, 'parents/dashboard.html', {
-            'error': 'Your account does not have a valid email address.'
-        })
-
-    students = Student.objects.filter(parent_email=parent_email)
-    if not students.exists():
-        return render(request, 'parents/dashboard.html', {
-            'error': 'No student is linked to your parent account.'
-        })
-
-    selected_student_id = request.GET.get('student')
-    if selected_student_id:
-        student = get_object_or_404(students, id=selected_student_id)
-    else:
-        student = students.first()
-
-    # Build list of (session, term) pairs that have at least one published result
-    published_pairs = (
-        TermResult.objects
-        .filter(student=student, published=True)
-        .select_related('session', 'term')
-        .values('session__id', 'session__name', 'term__id', 'term__name')
-        .distinct()
-        .order_by('-session__name', 'term__name')
-    )
-
-    return render(request, 'parents/dashboard.html', {
-        'students':        students,
-        'student':         student,
-        'published_pairs': published_pairs,
-    })
+    from django.urls import reverse
+    url = reverse('users:parent_dashboard')
+    child = request.GET.get('student', '')
+    return redirect(f'{url}?student={child}' if child.isdigit() else url)
 
 
 # ---------------------------------------------------------------------------
