@@ -540,9 +540,12 @@ def staff_hours(request):
             messages.success(request, f'Saved. Staff are due by {sa.late_after(cfg, timezone.localdate()):%-I:%M %p} '
                                       f'and finish at {ends:%-I:%M %p}.')
             return redirect('safety:staff_hours')
+    from users.models import AttendanceSession, Staff
     return render(request, 'safety/staff_hours.html', {
         'cfg': cfg, 'days': [(str(i), name, str(i) in cfg.working_days) for i, name in enumerate(sa.DAY_NAMES)],
         'late_after': sa.late_after(cfg, timezone.localdate()),
+        'sessions': list(AttendanceSession.objects.filter(tenant=request.tenant)),
+        'staff': Staff.objects.filter(tenant=request.tenant).select_related('attendance_session').order_by('full_name'),
     })
 
 

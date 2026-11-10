@@ -10,6 +10,7 @@ from datetime import date, time, timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 
 from academics.utils import get_active_term
@@ -40,6 +41,33 @@ def attendance_settings(request):
     if not can_manage(request.user):
         return _deny(request, 'a school administrator can change attendance settings')
     cfg = att.settings_for(request.tenant)
+    from .models import AttendanceSession, Staff
+    action = request.POST.get('action', '') if request.method == 'POST' else ''
+    if action in ('add_session', 'edit_session', 'delete_session', 'assign_sessions'):
+        from lms_project.redirects import safe_redirect
+        home = reverse('users:attendance_settings') + '#sessions'
+        nxt = request.POST.get('next') or ''
+        back = safe_redirect(request, nxt + '#sessions', home) if nxt.startswith('/') else redirect(home)
+        try:
+            if action == 'add_session':
+                s = att.save_session(request.tenant, request.POST)
+                messages.success(request, f'{s.name} added: resumes {s.starts_at:%-I:%M %p}, closes {s.ends_at:%-I:%M %p}. '
+                                          f'Now choose which classes follow it.')
+            elif action == 'edit_session':
+                s = att.save_session(request.tenant, request.POST, get_object_or_404(
+                    AttendanceSession, pk=request.POST.get('session'), tenant=request.tenant))
+                messages.success(request, f'{s.name} saved.')
+            elif action == 'delete_session':
+                s = get_object_or_404(AttendanceSession, pk=request.POST.get('session'), tenant=request.tenant)
+                name = s.name
+                s.delete()
+                messages.success(request, f'{name} removed. Its classes and staff now use the main times.')
+            else:
+                n = att.assign_sessions(request.tenant, request.POST)
+                messages.success(request, f'Sessions saved ({n} change{"s" if n != 1 else ""}).')
+        except att.SessionError as problem:
+            messages.error(request, str(problem))
+        return back
     if request.method == 'POST':
         try:
             hh, mm = (int(x) for x in (request.POST.get('school_starts_at') or '08:00').split(':')[:2])
@@ -62,7 +90,12 @@ def attendance_settings(request):
         cfg.save()
         messages.success(request, 'Attendance settings saved.')
         return redirect('users:attendance_settings')
-    return render(request, 'attendance/settings.html', {'cfg': cfg})
+    sessions = list(AttendanceSession.objects.filter(tenant=request.tenant))
+    return render(request, 'attendance/settings.html', {
+        'cfg': cfg, 'sessions': sessions,
+        'classes': Class.objects.filter(tenant=request.tenant).order_by('name'),
+        'staff': Staff.objects.filter(tenant=request.tenant).order_by('full_name'),
+    })
 
 
 @login_required

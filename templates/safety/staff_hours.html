@@ -27,7 +27,7 @@
 </div>
 
 <div style="max-width:680px">
-  <div class="sh-sum" style="margin-bottom:1rem"><i class="bi bi-alarm"></i><span>Now: due by <b>{{ late_after|time:"g:i A" }}</b>{% if cfg.staff_late_grace_minutes %} (start {{ cfg.staff_starts_at|time:"g:i A" }} + {{ cfg.staff_late_grace_minutes }} min grace){% endif %}, closing time <b>{{ cfg.staff_ends_at|time:"g:i A" }}</b>.</span></div>
+  <div class="sh-sum" style="margin-bottom:1rem"><i class="bi bi-alarm"></i><span>Now: due by <b>{{ late_after|time:"g:i A" }}</b>{% if cfg.staff_late_grace_minutes %} (start {{ cfg.staff_starts_at|time:"g:i A" }} + {{ cfg.staff_late_grace_minutes }} min grace){% endif %}, closing time <b>{{ cfg.staff_ends_at|time:"g:i A" }}</b>. Staff given an attendance session below go by its times instead.</span></div>
   <div class="panel"><div class="panel-b">
     <form method="post" class="fin-form">{% csrf_token %}
       <div class="row2">
@@ -50,5 +50,9 @@
       <button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2"></i> Save</button>
     </form>
   </div></div>
+</div>
+<div style="max-width:980px;margin-top:1.4rem">
+  {% include "attendance/_sessions.html" with show_classes=False show_staff=True %}
+  <p class="hint" style="margin-top:.6rem">The same sessions are used for students: choose each class's session under <a href="{% url 'users:attendance_settings' %}#sessions" style="color:var(--gold-ink, var(--champagne))">Attendance settings</a>.</p>
 </div>
 {% endblock %}

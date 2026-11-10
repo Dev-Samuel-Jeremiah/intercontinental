@@ -86,10 +86,18 @@ def report_card_days(student, term, session):
 # Gate arrivals and lateness
 # ─────────────────────────────────────────────────────────────────────────────
 
-def minutes_late(tenant, moment):
+def session_of(student):
+    """The attendance session (morning, afternoon, Islamiyya…) a student follows, through their class."""
+    cls = getattr(student, 'class_assigned', None)
+    return cls.attendance_session if cls is not None and cls.attendance_session_id else None
+
+
+def minutes_late(tenant, moment, student=None):
+    """Minutes after the start of the student's session (or the school's start time), less the grace."""
     cfg = settings_for(tenant)
     local = timezone.localtime(moment)
-    start = datetime.combine(local.date(), cfg.school_starts_at)
+    session = session_of(student) if student is not None else None
+    start = datetime.combine(local.date(), session.starts_at if session else cfg.school_starts_at)
     if timezone.is_naive(start):
         start = timezone.make_aware(start, timezone.get_current_timezone())
     late = int((local - start).total_seconds() // 60) - cfg.late_grace_minutes
@@ -108,7 +116,7 @@ def record_arrival(student, moment=None):
     if not cfg.gate_marks_present or not student.class_assigned_id:
         return None
     today = timezone.localtime(moment).date()
-    late = minutes_late(student.tenant, moment)
+    late = minutes_late(student.tenant, moment, student)
     mark, created = Attendance.objects.get_or_create(
         tenant_id=student.tenant_id, student=student, school_class_id=student.class_assigned_id,
         subject=None, date=today,
@@ -391,3 +399,58 @@ def verify_certificate(reference, tenant):
     result = certificate(student, date.fromisoformat(data['a']), date.fromisoformat(data['b']))
     result['issued_on'] = date.fromisoformat(data['i'])
     return result
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Attendance sessions (morning, afternoon, Islamiyya…)
+# ─────────────────────────────────────────────────────────────────────────────
+
+class SessionError(ValueError):
+    pass
+
+
+def _clock(value, label):
+    from datetime import time as _time
+    try:
+        hh, mm = (int(x) for x in (value or '').split(':')[:2])
+        return _time(hh, mm)
+    except (TypeError, ValueError):
+        raise SessionError(f'Enter the {label} time like 07:40.')
+
+
+def save_session(tenant, data, session=None):
+    """Add a session, or change one. Returns it."""
+    from .models import AttendanceSession
+    name = ' '.join((data.get('name') or '').split())[:60]
+    if not name:
+        raise SessionError('Give the session a name, e.g. "Morning session".')
+    starts, ends = _clock(data.get('starts_at'), 'resumption'), _clock(data.get('ends_at'), 'closing')
+    if ends <= starts:
+        raise SessionError(f'{name}: the closing time must be after the resumption time.')
+    clash = AttendanceSession.objects.filter(tenant=tenant, name__iexact=name)
+    if session is not None:
+        clash = clash.exclude(pk=session.pk)
+    if clash.exists():
+        raise SessionError(f'There is already a session called "{name}".')
+    session = session or AttendanceSession(tenant=tenant,
+                                           order=AttendanceSession.objects.filter(tenant=tenant).count())
+    session.name, session.starts_at, session.ends_at = name, starts, ends
+    session.save()
+    return session
+
+
+def assign_sessions(tenant, data):
+    """Which session each class and each member of staff follows (from the settings form). Returns the count changed."""
+    from .models import AttendanceSession, Class, Staff
+    sessions = {str(s.pk): s for s in AttendanceSession.objects.filter(tenant=tenant)}
+    changed = 0
+    for model, prefix in ((Class, 'class_'), (Staff, 'staff_')):
+        for obj in model.objects.filter(tenant=tenant):
+            key = f'{prefix}{obj.pk}'
+            if key not in data:
+                continue
+            chosen = sessions.get(data.get(key) or '')
+            if obj.attendance_session_id != (chosen.pk if chosen else None):
+                model.objects.filter(pk=obj.pk).update(attendance_session=chosen)
+                changed += 1
+    return changed

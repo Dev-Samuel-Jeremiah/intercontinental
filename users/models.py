@@ -192,6 +192,9 @@ class Staff(TenantModelMixin, models.Model):
     can_send_messages     = models.BooleanField(default=False)
     can_mark_attendance   = models.BooleanField(default=False)
     can_access_inventory  = models.BooleanField(default=False)
+    # The attendance session this staff member works (empty = the school's staff working hours)
+    attendance_session = models.ForeignKey('AttendanceSession', on_delete=models.SET_NULL, null=True, blank=True,
+                                           related_name='staff_members')
     objects = TenantManager()
     class Meta:
         unique_together = ('tenant', 'user')
@@ -211,6 +214,9 @@ class Class(TenantModelMixin, models.Model):
     arm         = models.CharField(max_length=30, blank=True, help_text='e.g. "A", "Gold", "Bright Sparks".')
     form_teachers = models.ManyToManyField('Staff', blank=True, related_name='form_classes',
                                            help_text='A class can have more than one form teacher.')
+    # Morning, afternoon, Islamiyya…: when this class resumes and closes (empty = the school's main times)
+    attendance_session = models.ForeignKey('AttendanceSession', on_delete=models.SET_NULL, null=True, blank=True,
+                                           related_name='classes')
     objects = TenantManager()
     class Meta:
         unique_together = ('tenant', 'name')
@@ -914,3 +920,21 @@ class AttendanceSettings(TenantModelMixin, models.Model):
 
     def __str__(self):
         return f"Attendance settings — {self.tenant}"
+
+
+class AttendanceSession(TenantModelMixin, models.Model):
+    """A school day the school runs: e.g. Morning 7:40 am – 3:30 pm, Afternoon 11:40 am – 5:30 pm,
+    Islamiyya 7:10 am – 1:00 pm. Each class (and member of staff) follows one; lateness and leaving
+    early are measured against its times."""
+    name = models.CharField(max_length=60)
+    starts_at = models.TimeField('Resumes at')
+    ends_at = models.TimeField('Closes at')
+    order = models.PositiveSmallIntegerField(default=0)
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['order', 'starts_at', 'name']
+        constraints = [models.UniqueConstraint(fields=['tenant', 'name'], name='one_attendance_session_name')]
+
+    def __str__(self):
+        return f"{self.name} ({self.starts_at:%-I:%M %p} – {self.ends_at:%-I:%M %p})"

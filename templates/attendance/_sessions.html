@@ -1,0 +1,66 @@
+{# Attendance sessions (morning, afternoon, Islamiyya…): shown on Attendance settings and on Staff times. #}
+<style>
+  .as-wrap{max-width:980px;display:grid;gap:1.2rem}
+  .as-list{display:grid;gap:.7rem}
+  .as-item{display:grid;grid-template-columns:1.4fr 1fr 1fr auto auto;gap:.6rem;align-items:end;padding:.9rem 1rem;border-radius:14px;background:rgba(255,255,255,.03);border:1px solid var(--rim2)}
+  .as-item label{font-size:.7rem}
+  .as-item .uses{font-size:.74rem;color:var(--slate);grid-column:1/-1;margin-top:-.2rem}
+  .as-chip{display:inline-flex;gap:.35rem;align-items:center;padding:.3rem .7rem;border-radius:99px;font-size:.78rem;font-weight:600;background:rgba(244,210,31,.1);color:var(--gold-ink, var(--champagne));margin:0 .4rem .4rem 0}
+  .as-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:.55rem .9rem}
+  .as-grid label{display:flex;flex-direction:column;gap:.25rem;font-size:.78rem;font-weight:600;color:var(--white)}
+  .as-grid select{font-size:.82rem;padding:.45rem .6rem}
+  .as-sub{font-size:.72rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--slate);margin:1rem 0 .6rem}
+  .as-del{background:none;border:1px solid var(--rim2);color:var(--red, #ff6b6b);border-radius:10px;width:40px;height:40px;cursor:pointer}
+  @media (max-width:700px){.as-item{grid-template-columns:1fr 1fr}.as-item .wide{grid-column:1/-1}}
+</style>
+<div class="panel" id="sessions"><div class="panel-h"><h3><i class="bi bi-clock-history"></i> Attendance sessions</h3></div><div class="panel-b">
+  <p class="hint" style="margin-top:0">If the school runs more than one session (for example a morning session, an afternoon session and Islamiyya), add each one with its resumption and closing time, then choose which session each class and member of staff follows. Lateness and leaving early are measured against their own session. Classes without a session use the school's main start time, and staff without one use the staff working hours.</p>
+  {% if sessions %}
+  <div style="margin-bottom:.8rem">{% for s in sessions %}<span class="as-chip"><i class="bi bi-clock"></i> {{ s.name }}: {{ s.starts_at|time:"g:i A" }} – {{ s.ends_at|time:"g:i A" }}</span>{% endfor %}</div>
+  <div class="as-list">
+    {% for s in sessions %}
+    <form method="post" action="{% url 'users:attendance_settings' %}" class="as-item fin-form" style="margin:0">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+      <input type="hidden" name="action" value="edit_session"><input type="hidden" name="session" value="{{ s.pk }}">
+      <div class="wide"><label>Session name</label><input name="name" value="{{ s.name }}" maxlength="60" required></div>
+      <div><label>Resumes at</label><input type="time" name="starts_at" value="{{ s.starts_at|time:'H:i' }}" required></div>
+      <div><label>Closes at</label><input type="time" name="ends_at" value="{{ s.ends_at|time:'H:i' }}" required></div>
+      <button class="fin-btn fin-btn-sm" type="submit"><i class="bi bi-check2"></i> Save</button>
+      <button class="as-del" type="submit" name="action" value="delete_session" title="Remove this session" aria-label="Remove {{ s.name }}"
+              onclick="return confirm('Remove {{ s.name|escapejs }}? Its classes and staff will use the main times.')"><i class="bi bi-trash3"></i></button>
+      <div class="uses">{{ s.classes.count }} class{{ s.classes.count|pluralize:"es" }} · {{ s.staff_members.count }} staff</div>
+    </form>
+    {% endfor %}
+  </div>
+  {% endif %}
+  <form method="post" action="{% url 'users:attendance_settings' %}" class="as-item fin-form" style="margin-top:.8rem;border-style:dashed">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+    <input type="hidden" name="action" value="add_session">
+    <div class="wide"><label>New session name</label><input name="name" maxlength="60" placeholder="e.g. Morning session" required></div>
+    <div><label>Resumes at</label><input type="time" name="starts_at" required></div>
+    <div><label>Closes at</label><input type="time" name="ends_at" required></div>
+    <button class="fin-btn fin-btn-sm fin-btn-gold" type="submit" style="grid-column:span 2"><i class="bi bi-plus-lg"></i> Add session</button>
+  </form>
+
+  {% if sessions %}
+  <form method="post" action="{% url 'users:attendance_settings' %}" class="fin-form" style="margin-top:1.2rem">{% csrf_token %}<input type="hidden" name="next" value="{{ request.path }}">
+    <input type="hidden" name="action" value="assign_sessions">
+    {% if show_classes %}
+    <div class="as-sub">Which session each class follows</div>
+    <div class="as-grid">
+      {% for c in classes %}<label>{{ c.name }}
+        <select name="class_{{ c.pk }}"><option value="">Main times</option>{% for s in sessions %}<option value="{{ s.pk }}"{% if c.attendance_session_id == s.pk %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+      {% empty %}<p class="hint">No classes yet.</p>{% endfor %}
+    </div>
+    {% endif %}
+    {% if show_staff and staff %}
+    <div class="as-sub">Which session each member of staff works</div>
+    <div class="as-grid">
+      {% for p in staff %}<label>{{ p.full_name }}
+        <select name="staff_{{ p.pk }}"><option value="">Staff working hours</option>{% for s in sessions %}<option value="{{ s.pk }}"{% if p.attendance_session_id == s.pk %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></label>
+      {% endfor %}
+    </div>
+    {% endif %}
+    <button class="fin-btn fin-btn-gold" type="submit" style="margin-top:1rem"><i class="bi bi-check2"></i> Save {% if show_classes %}sessions for classes and staff{% else %}each staff member's session{% endif %}</button>
+  </form>
+  {% endif %}
+</div></div>
+

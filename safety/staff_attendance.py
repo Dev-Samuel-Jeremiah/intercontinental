@@ -63,8 +63,16 @@ def off_day(tenant, day):
     return '' if day.weekday() in _workdays(hours(tenant)) else 'Weekend'
 
 
-def late_after(cfg, day):
-    return (datetime.combine(day, cfg.staff_starts_at) + timedelta(minutes=cfg.staff_late_grace_minutes or 0)).time()
+def late_after(cfg, day, staff=None):
+    """When a staff member counts as late: the start of their attendance session (or the staff hours), plus grace."""
+    session = getattr(staff, 'attendance_session', None) if staff is not None and staff.attendance_session_id else None
+    starts = session.starts_at if session else cfg.staff_starts_at
+    return (datetime.combine(day, starts) + timedelta(minutes=cfg.staff_late_grace_minutes or 0)).time()
+
+
+def closing_time(cfg, staff=None):
+    session = getattr(staff, 'attendance_session', None) if staff is not None and staff.attendance_session_id else None
+    return session.ends_at if session else cfg.staff_ends_at
 
 
 def check_clock_in(staff, direction):
@@ -180,8 +188,9 @@ def day_report(tenant, day):
     scans_by_staff = _day_scans(tenant, day)
     now = timezone.now()
     rows = []
-    for s in Staff.objects.filter(tenant=tenant).order_by('full_name'):
+    for s in Staff.objects.filter(tenant=tenant).select_related('attendance_session').order_by('full_name'):
         scans = scans_by_staff.get(s.id, [])
+        mine_due_by = late_after(cfg, day, s)
         first_in = next((log for log in scans if log.direction == 'IN'), None)
         arrived = timezone.localtime(first_in.scanned_at) if first_in else None
         last = scans[-1] if scans else None
@@ -190,7 +199,7 @@ def day_report(tenant, day):
         if arrived and closed:
             state = 'visit'                       # came in on a weekend or holiday: a visit, not a working day
         elif arrived:
-            state = 'late' if arrived.time() > due_by else 'present'
+            state = 'late' if arrived.time() > mine_due_by else 'present'
         elif lv:
             state = 'leave'
         elif closed:
@@ -202,7 +211,8 @@ def day_report(tenant, day):
         still_in = bool(last and last.direction == 'IN')
         spent = _time_on_site(scans, until=now if day == today else None)
         rows.append({'staff': s, 'state': state, 'arrived': arrived, 'leave': lv, 'visit_kind': kind,
-                     'left': left, 'left_early': bool(left and not closed and left.time() < cfg.staff_ends_at),
+                     'left': left, 'left_early': bool(left and not closed and left.time() < closing_time(cfg, s)),
+                     'session': s.attendance_session,
                      'on_site': still_in and day == today,
                      'no_clock_out': still_in and day < today,
                      'hours': _hours_label(spent), 'scans': len(scans),

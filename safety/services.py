@@ -130,10 +130,13 @@ def check_code(student, code):
 # Release
 # ─────────────────────────────────────────────────────────────────────────────
 
-def is_early(tenant, moment=None):
+def is_early(tenant, moment=None, student=None):
+    """Before closing time: the student's own session's (morning, afternoon, Islamiyya…) or the school's."""
     cfg = settings_for(tenant)
     local = timezone.localtime(moment or timezone.now())
-    return local.time() < cfg.school_ends_at
+    from users.attendance import session_of
+    session = session_of(student) if student is not None else None
+    return local.time() < (session.ends_at if session else cfg.school_ends_at)
 
 
 @transaction.atomic
@@ -177,7 +180,7 @@ def release(student, user, *, collector='', code='', override_reason='', other_n
         raise SafetyError('Only an administrator can approve this release.')
 
     now = timezone.now()
-    early = is_early(student.tenant, now)
+    early = is_early(student.tenant, now, student)
     rel_obj = PickupRelease.objects.create(
         tenant_id=student.tenant_id, student=student, collector_name=name, relationship=rel,
         guardian=guardian, pickup_pass=pass_obj, checked_by=checked,

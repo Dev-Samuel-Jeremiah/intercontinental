@@ -7,10 +7,14 @@
   <h1 class="fin-title">Attendance <em>settings</em></h1>
   <p class="fin-sub">When school starts, when a child counts as late, telling parents about absences, and when to flag a child for follow-up.</p>
 </div></div>
-<div style="max-width:720px"><div class="panel"><div class="panel-b">
+<div class="as-wrap">
+
+{% include "attendance/_sessions.html" with show_classes=True show_staff=True %}
+
+<div class="panel"><div class="panel-h"><h3><i class="bi bi-sliders"></i> Main times, alerts and follow-up</h3></div><div class="panel-b">
   <form method="post" class="fin-form">{% csrf_token %}
     <div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem">
-      <div><label>School starts at</label><input type="time" name="school_starts_at" value="{{ cfg.school_starts_at|time:'H:i' }}" required></div>
+      <div><label>School starts at{% if sessions %} (classes with no session){% endif %}</label><input type="time" name="school_starts_at" value="{{ cfg.school_starts_at|time:'H:i' }}" required></div>
       <div><label>Grace before “late” (minutes)</label><input type="number" name="late_grace_minutes" min="0" max="120" value="{{ cfg.late_grace_minutes }}"></div>
     </div>
     <label style="display:flex;gap:.5rem;align-items:center;font-weight:500"><input type="checkbox" name="gate_marks_present" value="1" style="width:auto"{% if cfg.gate_marks_present %} checked{% endif %}> A gate arrival scan marks the student present, with any lateness</label>
@@ -23,5 +27,6 @@
     <button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2"></i> Save</button>
     <p class="hint">Alerts go to the main contact and any guardian who agreed to that channel. A child whose parent already gave a reason is not alerted.</p>
   </form>
-</div></div></div>
+</div></div>
+</div>
 {% endblock %}
