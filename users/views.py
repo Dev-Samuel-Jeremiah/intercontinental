@@ -578,6 +578,8 @@ def create_staff(request):
                 staff = staff_form.save(commit=False)
                 staff.user = user
                 staff.save()
+                from .staff_logins import remember
+                remember(user, user_form.cleaned_data['password'])   # shown on the Staff Logins page
 
             messages.success(request, f"Staff {user.username} created successfully!")
             return redirect('dashboard:router')

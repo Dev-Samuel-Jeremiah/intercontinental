@@ -130,6 +130,8 @@ def reset(req, actor, request=None):
         user.must_change_password = True
         user.save(update_fields=['password', 'must_change_password'])
         svc.remember_password(user, user.password)
+        from users.staff_logins import remember
+        remember(user, password)                             # shown on the Staff Logins page
         who = user.username
     elif req.kind == 'STUDENT':
         user = req.student.user

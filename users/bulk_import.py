@@ -511,6 +511,8 @@ def import_staff(tenant, checks):
             except IntegrityError:
                 raise ImportFileError(f'Row {c.number}: username {d["username"]} was taken meanwhile — '
                                       f'nothing was imported. Upload the file again.')
+            from .staff_logins import remember
+            remember(user, temp)                                   # shown on the Staff Logins page
             staff = Staff.objects.create(tenant=tenant, user=user, full_name=d['full_name'], role=d['role'],
                                          **ROLE_PERMISSIONS.get(d['role'], {}))
             if any(d.get(k) for k in ('phone', 'job_title', 'date_joined', 'date_of_birth')):

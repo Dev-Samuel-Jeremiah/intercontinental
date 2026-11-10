@@ -57,6 +57,9 @@ class User(AbstractUser):
     is_parent        = models.BooleanField(default=False)
     restricted       = models.BooleanField(default=False)
     term_password    = models.CharField(max_length=128, blank=True)
+    # Staff: the hash of the office-issued password above, so the Staff Logins page knows whether it still
+    # works (the staff member may have changed it to their own, which is never shown)
+    term_password_hash = models.CharField(max_length=128, blank=True)
     must_change_password = models.BooleanField(
         default=False,
         help_text="Forces the user to set a new password on next login. "

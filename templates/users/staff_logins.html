@@ -1,0 +1,139 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Staff Logins{% endblock %}
+{% block breadcrumb %}Staff Logins{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .sl-bar{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem}
+  .sl-bar .grow{flex:1}
+  .sl-bar input,.sl-bar select{padding:.55rem .8rem;border-radius:10px;background:var(--surface2);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.85rem}
+  .sl-bar input{min-width:240px;max-width:100%}
+  .sl-who{display:flex;gap:.75rem;align-items:center}
+  .sl-av{width:36px;height:36px;border-radius:10px;display:grid;place-items:center;font-weight:700;font-size:.8rem;color:#fff;flex-shrink:0;
+         background:linear-gradient(135deg,#7c5cff,#c13cff)}
+  .sl-name{font-weight:600;color:var(--white);line-height:1.25}
+  .sl-sub{font-size:.74rem;color:var(--slate)}
+  .sl-code{display:inline-flex;align-items:center;gap:.45rem;padding:.32rem .6rem;border-radius:8px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:.82rem;
+           color:var(--white);background:var(--surface3);border:1px solid var(--rim2);white-space:nowrap}
+  .sl-code button{border:0;background:none;color:var(--slate2);cursor:pointer;padding:0;font-size:.85rem;line-height:1}
+  .sl-code button:hover{color:var(--gold-ink, var(--champagne))}
+  .sl-user{color:var(--gold-ink, var(--champagne));font-weight:700}
+  .sl-none{font-size:.76rem;color:var(--slate);line-height:1.3;max-width:190px}
+  .sl-chip{display:inline-flex;gap:.3rem;align-items:center;font-size:.7rem;font-weight:700;padding:.18rem .55rem;border-radius:99px;white-space:nowrap}
+  .sl-chip.on{color:var(--green);background:var(--green-dim)}.sl-chip.off{color:var(--red, #ff6b6b);background:rgba(255,107,107,.12)}
+  .sl-chip.warn{color:var(--amber);background:var(--amber-dim)}
+  .sl-role{font-size:.72rem;font-weight:600;padding:.18rem .55rem;border-radius:99px;background:rgba(124,92,255,.15);color:#b9a8ff;white-space:nowrap}
+  td.sl-acts{text-align:right;padding-right:1rem}
+  .sl-new{width:36px;height:36px;border-radius:10px;display:inline-grid;place-items:center;cursor:pointer;font-size:1rem;
+          color:var(--gold-ink, var(--champagne));background:var(--surface3);border:1px solid var(--rim2);transition:border-color .2s,transform .2s}
+  .sl-new:hover{border-color:var(--champagne-border, rgba(244,210,31,.4));transform:rotate(90deg)}
+  .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+  .sl-bulk{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;padding:.9rem 1.1rem;border-top:1px solid var(--rim2)}
+  .sl-bulk label{display:inline-flex;gap:.45rem;align-items:center;font-size:.82rem;color:var(--slate2);cursor:pointer}
+  .sl-note{font-size:.8rem;color:var(--slate);margin:.2rem 0 1rem;display:flex;gap:.5rem;align-items:flex-start}
+  .sl-note i{color:var(--gold-ink, var(--champagne));margin-top:.1rem}
+  .tbl td{vertical-align:middle}
+  @media print{.sl-bar,.sl-bulk,.sl-acts,.fin-head .fin-btn,.sl-code button,.sl-pick{display:none!important}}
+</style>
+
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Staff</div>
+  <h1 class="fin-title">Staff <em>logins</em></h1>
+  <p class="fin-sub">Each staff member's username and the password the school gave them. Only school administrators can open this page.</p>
+</div>
+<div style="display:flex;gap:.6rem;flex-wrap:wrap">
+  <button type="button" class="fin-btn" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+  <a class="fin-btn fin-btn-gold" href="{% url 'users:create_staff' %}"><i class="bi bi-person-plus"></i> Create Staff Account</a>
+</div></div>
+
+<div class="fin-stats">
+  <div class="fin-stat"><small>Total staff</small><b>{{ counts.all }}</b></div>
+  <div class="fin-stat"><small>Password on record</small><b>{{ counts.on_record }}</b></div>
+  <div class="fin-stat"><small>Own or not on record</small><b>{{ counts.hidden }}</b></div>
+  <div class="fin-stat"><small>Never signed in</small><b>{{ counts.never }}</b></div>
+</div>
+
+<p class="sl-note"><i class="bi bi-shield-lock"></i><span>A password shows here only while it is still the one the school gave. If a staff member changes it to their own, it stays private. Press <b>New password</b> to give them one you can see. Staff sign in on the Staff sign-in page with the username and password.</span></p>
+
+<form class="sl-bar" method="get">
+  <select name="role" onchange="this.form.submit()" aria-label="Role">
+    <option value="">All roles</option>
+    {% for code, label in roles %}<option value="{{ code }}"{% if role == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+  </select>
+  <span class="grow"></span>
+  <input type="search" name="q" value="{{ q }}" placeholder="Search name, username or email" aria-label="Search staff">
+  <button class="fin-btn fin-btn-sm fin-btn-gold" type="submit"><i class="bi bi-search"></i> Search</button>
+</form>
+
+<form method="post" id="slForm" onsubmit="return slConfirm(this)">
+  {% csrf_token %}
+  <input type="hidden" name="back" value="{{ back }}">
+  <div class="panel">
+    <div style="overflow-x:auto">
+    <table class="tbl">
+      <thead><tr>
+        <th class="sl-pick"><input type="checkbox" id="slAll" aria-label="Choose all"></th>
+        <th>#</th><th>Staff member</th><th>Role</th><th>Username</th><th>Password</th><th>Phone</th><th>Status</th><th class="sl-acts"><span class="visually-hidden">Actions</span></th>
+      </tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td class="sl-pick">{% if not r.is_admin_account %}<input type="checkbox" name="pick" value="{{ r.staff.pk }}" aria-label="Choose {{ r.staff.full_name }}">{% endif %}</td>
+        <td>{{ forloop.counter }}</td>
+        <td><div class="sl-who"><span class="sl-av">{{ r.staff.full_name|slice:":2" }}</span>
+          <div><div class="sl-name">{{ r.staff.full_name }}</div>{% if r.user.email %}<div class="sl-sub">{{ r.user.email }}</div>{% endif %}</div></div></td>
+        <td><span class="sl-role">{{ r.staff.get_role_display }}</span></td>
+        <td><span class="sl-code"><span class="sl-user">{{ r.user.username }}</span><button type="button" data-copy="{{ r.user.username }}" aria-label="Copy the username"><i class="bi bi-copy"></i></button></span></td>
+        <td>{% if r.password %}<span class="sl-code">{{ r.password }}<button type="button" data-copy="{{ r.password }}" aria-label="Copy the password"><i class="bi bi-copy"></i></button></span>
+              {% if r.user.must_change_password %}<div class="sl-sub" style="margin-top:.3rem">Will choose their own at next sign-in</div>{% endif %}
+            {% elif r.is_admin_account %}<div class="sl-none"><i class="bi bi-person-badge"></i> Administrator account</div>
+            {% else %}<div class="sl-none"><i class="bi bi-eye-slash"></i> {% if r.user.last_login %}Their own password (private){% else %}Not on record{% endif %}</div>{% endif %}</td>
+        <td>{{ r.phone|default:"—" }}</td>
+        <td>{% if not r.user.is_active %}<span class="sl-chip off"><i class="bi bi-slash-circle"></i> Disabled</span>
+            {% elif r.user.restricted %}<span class="sl-chip warn"><i class="bi bi-lock"></i> Restricted</span>
+            {% else %}<span class="sl-chip on"><i class="bi bi-check-circle"></i> Active</span>{% endif %}
+            <div class="sl-sub" style="margin-top:.3rem;white-space:nowrap">{% if r.user.last_login %}Signed in {{ r.user.last_login|date:"j M Y" }}{% else %}Never signed in{% endif %}</div></td>
+        <td class="sl-acts">{% if not r.is_admin_account %}<button type="submit" class="sl-new" name="staff_id" value="{{ r.staff.pk }}" data-one="{{ r.staff.full_name }}" title="New password" aria-label="New password for {{ r.staff.full_name }}"><i class="bi bi-arrow-repeat"></i></button>{% endif %}</td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="9" class="empty"><i class="bi bi-people"></i>{% if q or role %}No staff match.{% else %}No staff accounts yet.{% endif %}</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+    </div>
+    {% if rows %}
+    <div class="sl-bulk">
+      <button type="submit" class="fin-btn fin-btn-sm fin-btn-gold" name="bulk" value="1"><i class="bi bi-key"></i> New passwords for the chosen staff</button>
+      <label><input type="checkbox" name="must_change" value="1"> Ask them to choose their own password when they sign in</label>
+    </div>
+    {% endif %}
+  </div>
+</form>
+<script>
+  (function () {
+    var all = document.getElementById('slAll');
+    if (all) all.addEventListener('change', function () {
+      document.querySelectorAll('input[name="pick"]').forEach(function (c) { c.checked = all.checked; });
+    });
+    var clicked = null;
+    document.querySelectorAll('#slForm button[type="submit"]').forEach(function (b) {
+      b.addEventListener('click', function () { clicked = b; });
+    });
+    window.slConfirm = function (form) {
+      if (clicked && clicked.dataset.one) {
+        form.querySelectorAll('input[name="pick"]').forEach(function (c) { c.checked = false; });
+        return confirm('Give ' + clicked.dataset.one + ' a new password? Their current password stops working.');
+      }
+      var n = form.querySelectorAll('input[name="pick"]:checked').length;
+      if (!n) { alert('Tick the staff who need a new password first.'); return false; }
+      return confirm('Give ' + n + ' staff new passwords? Their current passwords stop working.');
+    };
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-copy]');
+      if (!b) return;
+      var done = function () { var i = b.querySelector('i'); i.className = 'bi bi-check2'; setTimeout(function () { i.className = 'bi bi-copy'; }, 1200); };
+      if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, done); else done();
+    });
+  })();
+</script>
+{% endblock %}
