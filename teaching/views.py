@@ -88,6 +88,13 @@ def home(request):
 # ─────────────────────────────────────────────────────────────────────────────
 
 @_staff_only
+def my_classes(request):
+    """Every class I teach, with an Enter scores button for each subject."""
+    data = svc.my_classes_overview(request.me, request.tenant)
+    return render(request, 'teaching/my_classes.html', data)
+
+
+@_staff_only
 def class_dashboard(request, class_id=None):
     classes = Class.objects.filter(tenant=request.tenant, form_teachers=request.me) if not request.admin else \
         Class.objects.filter(tenant=request.tenant)

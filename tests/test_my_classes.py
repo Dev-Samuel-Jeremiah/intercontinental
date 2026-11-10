@@ -1,0 +1,100 @@
+"""
+My Classes: a teacher's dashboard card opens the list of the classes they teach, and each subject has
+an Enter scores button. A teacher can enter scores for their own subjects and classes without the
+"Enter scores" permission switch, but not for anyone else's.
+"""
+from datetime import timedelta
+
+from django.utils import timezone
+
+from academics.models import AcademicSession, Term
+from results.models import TermResult
+from tenants.middleware import set_current_tenant
+from users.models import ClassSubject, Staff, StaffSubjectClass, Subject
+
+from .factories import TenantTestCase, make_admin, make_class, make_school, make_student, make_teacher
+
+
+class MyClassesTests(TenantTestCase):
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+        self.user = make_teacher(self.school, username='t.musa', full_name='Musa Bello')
+        set_current_tenant(self.school)
+        self.teacher = Staff.objects.get(user=self.user)
+        self.assertFalse(self.teacher.can_enter_scores)                       # no special permission
+        today = timezone.localdate()
+        session = AcademicSession.objects.create(tenant=self.school, name='2026/2027',
+                                                 start_date=today - timedelta(days=60), is_active=True)
+        self.term = Term.objects.create(tenant=self.school, name='1st Term', session=session,
+                                        start_date=today - timedelta(days=30), end_date=today + timedelta(days=60),
+                                        is_active=True)
+        self.jss1, self.jss2 = make_class(self.school, 'JSS 1A'), make_class(self.school, 'JSS 2A')
+        self.maths = Subject.objects.create(tenant=self.school, name='Mathematics')
+        self.english = Subject.objects.create(tenant=self.school, name='English')
+        for c in (self.jss1, self.jss2):
+            for s in (self.maths, self.english):
+                ClassSubject.objects.create(tenant=self.school, school_class=c, subject=s)
+        StaffSubjectClass.objects.create(tenant=self.school, staff=self.teacher, subject=self.maths, school_class=self.jss1)
+        self.ada = make_student(self.school, 'STU001', full_name='ADA BELLO', school_class=self.jss1)
+        self.bola = make_student(self.school, 'STU002', full_name='BOLA ADE', school_class=self.jss1)
+
+    def get(self, path):
+        self.client.force_login(self.user)
+        return self.client.get(path, HTTP_HOST=self.host(self.school), follow=True)
+
+    def test_the_dashboard_card_opens_my_classes(self):
+        page = self.get('/dashboard/')
+        self.assertContains(page, 'href="/teaching/my-classes/"')
+        page = self.get('/teaching/my-classes/')
+        self.assertContains(page, 'JSS 1A')
+        self.assertNotContains(page, 'JSS 2A')                                 # not mine
+        self.assertContains(page, 'Mathematics')
+        self.assertContains(page, '0 of 2 scores entered')
+        self.assertContains(page, f'?class={self.jss1.pk}&amp;subject={self.maths.pk}&amp;term={self.term.pk}')
+
+    def test_a_teacher_enters_scores_for_their_own_class_without_the_permission(self):
+        url = f'/results/manual-scores/?class={self.jss1.pk}&subject={self.maths.pk}&term={self.term.pk}'
+        page = self.get(url)
+        self.assertContains(page, 'ADA BELLO')
+        tr = TermResult.objects.get(student=self.ada, subject=self.maths)
+        self.client.post('/results/manual-scores/', {'class': self.jss1.pk, 'subject': self.maths.pk,
+                                                     'term': self.term.pk, f'ca1_{tr.id}': 8, f'exam_{tr.id}': 50},
+                         HTTP_HOST=self.host(self.school))
+        tr.refresh_from_db()
+        self.assertEqual(tr.exam_score, 50)
+        self.assertContains(self.get('/teaching/my-classes/'), '1 of 2 scores entered')
+
+    def test_only_their_own_classes_and_subjects(self):
+        page = self.get('/results/manual-scores/')
+        self.assertContains(page, 'JSS 1A')
+        self.assertNotContains(page, 'JSS 2A')
+        page = self.get(f'/results/manual-scores/?class={self.jss1.pk}&subject={self.english.pk}&term={self.term.pk}')
+        self.assertContains(page, 'only for the subjects you teach in your own classes')
+        self.assertFalse(TermResult.objects.filter(subject=self.english).exists())
+        self.get(f'/results/manual-scores/?class={self.jss2.pk}&subject={self.maths.pk}&term={self.term.pk}')
+        self.assertFalse(TermResult.objects.filter(class_assigned=self.jss2).exists())
+        sheet = self.get(f'/results/scores/sheet/?class={self.jss2.pk}&subject={self.maths.pk}&term={self.term.pk}')
+        self.assertNotEqual(sheet.get('Content-Type', ''),
+                            'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+        own = self.get(f'/results/scores/sheet/?class={self.jss1.pk}&subject={self.maths.pk}&term={self.term.pk}')
+        self.assertIn('spreadsheetml', own.get('Content-Type', ''))
+
+    def test_a_teacher_with_no_subjects_is_still_refused(self):
+        make_teacher(self.school, username='t.none', full_name='No Subjects')
+        from users.models import User
+        self.client.force_login(User.objects.get(username='t.none'))
+        page = self.client.get('/results/manual-scores/', HTTP_HOST=self.host(self.school), follow=True)
+        self.assertContains(page, 'You do not have permission to enter scores.')
+        self.assertContains(self.client.get('/teaching/my-classes/', HTTP_HOST=self.host(self.school), follow=True),
+                            'No classes are assigned to you yet')
+
+    def test_administrators_still_enter_any_scores(self):
+        self.client.force_login(self.admin)
+        page = self.client.get(f'/results/manual-scores/?class={self.jss2.pk}&subject={self.english.pk}&term={self.term.pk}',
+                               HTTP_HOST=self.host(self.school), follow=True)
+        self.assertNotContains(page, 'only for the subjects you teach')
+        self.assertTrue(TermResult.objects.filter(class_assigned=self.jss2, subject=self.english).exists() or
+                        not self.jss2.student_set.exists())

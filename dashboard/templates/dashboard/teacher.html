@@ -24,7 +24,7 @@
   <div class="db-kpis">
     <a class="db-kpi" href="{% url 'timetable:my_lessons' %}"><span class="ic"><i class="bi bi-easel2-fill"></i></span><div class="v">{{ ins.day.rows|length }}</div><div class="l">Lessons today</div><div class="s">{% if ins.day.next %}next at {{ ins.day.next.slot.time_slot.start_time|time:"g:i A" }}{% elif ins.day.rows %}all done for today{% else %}none on the timetable{% endif %}</div></a>
     <a class="db-kpi" href="{% url 'teaching:home' %}"><span class="ic"><i class="bi bi-inbox-fill"></i></span><div class="v" style="{% if ins.queue.total %}color:var(--amber){% endif %}">{{ ins.queue.total|default:0 }}</div><div class="l">To mark</div><div class="s">{{ ins.queue.submissions|default:0 }} submissions · {{ ins.queue.notes|default:0 }} notes</div></a>
-    <div class="db-kpi"><span class="ic"><i class="bi bi-people-fill"></i></span><div class="v">{{ ins.classes|length }}</div><div class="l">My classes</div><div class="s">{{ assignments.count }} subject{{ assignments.count|pluralize }} taught</div></div>
+    <a class="db-kpi" href="{% url 'teaching:my_classes' %}"><span class="ic"><i class="bi bi-people-fill"></i></span><div class="v">{{ ins.classes|length }}</div><div class="l">My classes</div><div class="s">{{ assignments.count }} subject{{ assignments.count|pluralize }} taught · enter scores</div></a>
     <div class="db-kpi"><span class="ic"><i class="bi bi-hourglass-split"></i></span><div class="v" style="{% if ins.deadline and ins.deadline.days <= 7 %}color:var(--red){% endif %}">{% if ins.deadline %}{% if ins.deadline.locked %}<i class="bi bi-lock"></i>{% else %}{{ ins.deadline.days }}{% endif %}{% else %}—{% endif %}</div><div class="l">Days to enter scores</div><div class="s">{% if ins.deadline %}{% if ins.deadline.locked %}entry closed{% else %}closes {{ ins.deadline.date|date:"j M" }}{% endif %}{% else %}no deadline set{% endif %}</div></div>
     <a class="db-kpi" href="{% url 'staffchat:home' %}"><span class="ic"><i class="bi bi-chat-square-heart-fill"></i></span><div class="v">{{ ins.chat_unread|default:0 }}</div><div class="l">Unread messages</div><div class="s">Staff Chat</div></a>
   </div>
@@ -49,10 +49,10 @@
     {% endif %}
 
     {% if 'teacher:classes' not in menu_hidden %}
-    <div class="db-card c7"><div class="db-card-h"><h3><i class="bi bi-people"></i> My classes today</h3><a href="{% url 'users:select_class_mark' %}">Registers →</a></div>
+    <div class="db-card c7"><div class="db-card-h"><h3><i class="bi bi-people"></i> My classes today</h3><a href="{% url 'teaching:my_classes' %}">All my classes →</a></div>
       <div class="db-card-b">{% if ins.classes %}<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:.85rem">{% for c in ins.classes %}
         <div class="db-tile{% if c.form %} on{% endif %}">
-          <div style="display:flex;justify-content:space-between;align-items:center"><b style="color:var(--white)">{{ c.cls.name }}</b>{% if c.form %}<span class="db-tag acc">Form</span>{% endif %}</div>
+          <div style="display:flex;justify-content:space-between;align-items:center"><a href="{% url 'teaching:my_classes' %}#class-{{ c.cls.pk }}" style="color:var(--white);font-weight:700;text-decoration:none">{{ c.cls.name }}</a>{% if c.form %}<span class="db-tag acc">Form</span>{% endif %}</div>
           <div class="hint" style="margin:.25rem 0 .45rem">{{ c.roll }} student{{ c.roll|pluralize }}</div>
           {% if c.marked %}<span class="db-tag green"><i class="bi bi-check2"></i> {{ c.present }} present</span>{% elif c.form %}<a class="db-tag amber" href="{% url 'users:select_class_mark' %}" style="text-decoration:none">Register not taken</a>{% else %}<span class="db-tag">No register yet</span>{% endif %}</div>{% endfor %}</div>
       {% else %}<p class="hint" style="margin:0">No classes assigned to you yet.</p>{% endif %}</div></div>

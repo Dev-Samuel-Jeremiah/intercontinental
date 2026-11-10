@@ -39,8 +39,8 @@ def sheet_action(request):
     action = request.POST.get('action')
     try:
         if action == 'submit':
-            from .views import _can_enter_scores
-            if not _can_enter_scores(request.user):
+            from .views import can_enter_for
+            if not can_enter_for(request.user, school_class.pk, subject.pk):
                 raise release.ReleaseError('You are not allowed to enter scores.')
             release.submit_sheet(sheet, request.user)
             messages.success(request, f'{subject.name} for {school_class.name} sent for review.')

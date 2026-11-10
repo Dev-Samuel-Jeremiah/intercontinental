@@ -1,0 +1,86 @@
+{% extends "dashboard/base.html" %}
+{% block title %}My Classes{% endblock %}
+{% block breadcrumb %}My Classes{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .mc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:1.1rem}
+  .mc-card{border-radius:20px;background:var(--surface2);box-shadow:inset 0 0 0 1px var(--rim2);overflow:hidden;scroll-margin-top:90px;display:flex;flex-direction:column}
+  .mc-card:target{box-shadow:inset 0 0 0 2px var(--champagne)}
+  .mc-head{display:flex;align-items:center;gap:.9rem;padding:1.1rem 1.2rem;border-bottom:1px solid var(--rim2)}
+  .mc-badge{width:46px;height:46px;border-radius:14px;display:grid;place-items:center;font-weight:800;font-size:.95rem;color:#0a1f44;flex-shrink:0;
+            background:linear-gradient(135deg,var(--champagne-lt, #ffe680),var(--champagne))}
+  .mc-name{font-family:var(--serif);font-size:1.35rem;font-weight:700;color:var(--white);line-height:1.1}
+  .mc-meta{display:flex;gap:.7rem;flex-wrap:wrap;font-size:.76rem;color:var(--slate);margin-top:.25rem}
+  .mc-meta span{display:inline-flex;gap:.3rem;align-items:center}
+  .mc-tag{font-size:.68rem;font-weight:700;padding:.15rem .55rem;border-radius:99px;color:var(--gold-ink, var(--champagne));background:rgba(244,210,31,.12)}
+  .mc-subj{display:flex;align-items:center;gap:.9rem;padding:.85rem 1.2rem;border-bottom:1px solid var(--rim)}
+  .mc-subj:last-child{border-bottom:0}
+  .mc-subj .info{flex:1;min-width:0}
+  .mc-subj b{display:block;color:var(--white);font-size:.92rem;margin-bottom:.35rem}
+  .mc-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden}
+  .mc-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#f4d21f,#ffe066)}
+  .mc-bar.done i{background:linear-gradient(90deg,#2ecc71,#5ee09a)}
+  .mc-count{font-size:.72rem;color:var(--slate);margin-top:.3rem}
+  .mc-go{display:inline-flex;align-items:center;gap:.4rem;padding:.55rem .9rem;border-radius:12px;font-size:.82rem;font-weight:700;white-space:nowrap;text-decoration:none;
+         color:#0a1f44;background:var(--champagne);transition:transform .15s,filter .2s}
+  .mc-go:hover{transform:translateY(-1px);filter:brightness(1.05);color:#0a1f44}
+  .mc-go.done{color:var(--white);background:var(--surface3);box-shadow:inset 0 0 0 1px var(--rim2)}
+  .mc-foot{display:flex;gap:.5rem;flex-wrap:wrap;padding:.9rem 1.2rem;margin-top:auto;border-top:1px solid var(--rim2);background:rgba(255,255,255,.02)}
+  .mc-none{padding:1rem 1.2rem;font-size:.84rem;color:var(--slate)}
+  @media (max-width:420px){.mc-grid{grid-template-columns:1fr}.mc-subj{flex-wrap:wrap}.mc-go{width:100%;justify-content:center}}
+</style>
+
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">My work</div>
+  <h1 class="fin-title">My <em>classes</em></h1>
+  <p class="fin-sub">Every class you teach{% if term %}, with this term's scores ({{ term.name }}){% endif %}. Press <b>Enter scores</b> to open the score sheet for that class and subject straight away.</p>
+</div>
+<div style="display:flex;gap:.6rem;flex-wrap:wrap">
+  <a class="fin-btn" href="{% url 'teaching:gradebooks' %}"><i class="bi bi-journal-bookmark"></i> Gradebook</a>
+  <a class="fin-btn" href="{% url 'users:select_class_mark' %}"><i class="bi bi-clipboard-check"></i> Registers</a>
+</div></div>
+
+{% if classes %}
+<div class="mc-grid">
+  {% for c in classes %}
+  <section class="mc-card" id="class-{{ c.cls.pk }}">
+    <div class="mc-head">
+      <span class="mc-badge">{{ c.short }}</span>
+      <div style="flex:1;min-width:0">
+        <div class="mc-name">{{ c.cls.name }}</div>
+        <div class="mc-meta">
+          <span><i class="bi bi-people"></i> {{ c.roll }} student{{ c.roll|pluralize }}</span>
+          <span>{% if c.register_taken %}<i class="bi bi-check2-circle" style="color:var(--green)"></i> {{ c.present }} present today{% else %}<i class="bi bi-clipboard"></i> No register today{% endif %}</span>
+        </div>
+      </div>
+      {% if c.form %}<span class="mc-tag">Form class</span>{% endif %}
+    </div>
+    {% for s in c.subjects %}
+    <div class="mc-subj">
+      <div class="info">
+        <b>{{ s.subject.name }}</b>
+        <div class="mc-bar{% if s.complete %} done{% endif %}"><i style="width:{{ s.percent }}%"></i></div>
+        <div class="mc-count">{% if s.complete %}All {{ s.roll }} scores entered{% else %}{{ s.done }} of {{ s.roll }} scores entered{% endif %}</div>
+      </div>
+      {% if term %}<a class="mc-go{% if s.complete %} done{% endif %}" href="{% url 'results:manual_score_entry' %}?class={{ c.cls.pk }}&amp;subject={{ s.subject.pk }}&amp;term={{ term.pk }}">
+        <i class="bi bi-{% if s.complete %}pencil-square{% else %}123{% endif %}"></i> {% if s.complete %}Review scores{% else %}Enter scores{% endif %}</a>{% endif %}
+    </div>
+    {% empty %}
+    <div class="mc-none"><i class="bi bi-info-circle"></i> You are the form teacher here but no subject in this class is assigned to you.</div>
+    {% endfor %}
+    <div class="mc-foot">
+      <a class="fin-btn fin-btn-sm" href="{% url 'users:mark_attendance' c.cls.pk %}"><i class="bi bi-clipboard-check"></i> Take register</a>
+      {% if c.form %}<a class="fin-btn fin-btn-sm" href="{% url 'teaching:class_dashboard_for' c.cls.pk %}"><i class="bi bi-grid"></i> Form class page</a>{% endif %}
+    </div>
+  </section>
+  {% endfor %}
+</div>
+{% if not term %}<p class="hint" style="margin-top:1rem">Scores open once the school sets the current term.</p>{% endif %}
+{% else %}
+<div class="panel" style="text-align:center;padding:3rem 1rem;color:var(--slate)">
+  <i class="bi bi-people" style="font-size:2.4rem;display:block;margin-bottom:.6rem;color:var(--gold-ink, var(--champagne))"></i>
+  No classes are assigned to you yet. Ask the school administrator to assign your subjects and classes.
+</div>
+{% endif %}
+{% endblock %}

@@ -598,3 +598,52 @@ def class_dashboard(cls):
         'homework': list(Homework.objects.filter(school_class=cls, due_on__range=(today, week_end))
                          .select_related('subject')),
     }
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# My Classes: every class a teacher teaches, with score progress per subject
+# ─────────────────────────────────────────────────────────────────────────────
+
+def teaching_pairs(staff):
+    """(class id, subject id) pairs this staff member is assigned to teach."""
+    return set(StaffSubjectClass.objects.filter(staff=staff).values_list('school_class_id', 'subject_id'))
+
+
+def my_classes_overview(staff, tenant, all_classes=False):
+    """One entry per class: roll, today's register, and each subject taught there with how many scores are in."""
+    from django.db.models import Count, Q
+    from results.models import TermResult
+    from users.models import Attendance, ENROLLED_STATUSES, Class, Student
+    term = current_term(tenant)
+    pairs = StaffSubjectClass.objects.filter(tenant=tenant).select_related('school_class', 'subject')
+    if not all_classes:
+        pairs = pairs.filter(staff=staff)
+    by_class = {}
+    for p in pairs.order_by('school_class__name', 'subject__name'):
+        by_class.setdefault(p.school_class_id, {'cls': p.school_class, 'subjects': []})['subjects'].append(p.subject)
+    if not all_classes:
+        for c in Class.objects.filter(tenant=tenant, form_teachers=staff):
+            by_class.setdefault(c.pk, {'cls': c, 'subjects': []})
+    today = timezone.localdate()
+    out = []
+    for cid, entry in sorted(by_class.items(), key=lambda kv: kv[1]['cls'].name):
+        cls = entry['cls']
+        roll = Student.objects.filter(tenant=tenant, class_assigned=cls, status__in=ENROLLED_STATUSES).count()
+        marks = Attendance.objects.filter(tenant=tenant, school_class=cls, date=today, subject__isnull=True)
+        filled = {}
+        if term and entry['subjects']:
+            filled = dict(TermResult.objects.filter(
+                tenant=tenant, class_assigned=cls, term=term, subject__in=entry['subjects'],
+                student__status__in=ENROLLED_STATUSES)
+                .filter(Q(total_score__gt=0) | Q(is_not_offering=True))
+                .values('subject_id').annotate(n=Count('id')).values_list('subject_id', 'n'))
+        subjects = []
+        for s in entry['subjects']:
+            done = min(filled.get(s.pk, 0), roll)
+            subjects.append({'subject': s, 'done': done, 'roll': roll,
+                             'percent': round(done * 100 / roll) if roll else 0, 'complete': roll and done >= roll})
+        short = ''.join(w[0] if w[0].isalpha() else w for w in cls.name.split())[:3] or cls.name[:2]
+        out.append({'cls': cls, 'short': short.upper(), 'roll': roll, 'form': cls.has_form_teacher(staff) if staff else False,
+                    'register_taken': marks.exists(), 'present': marks.filter(status='P').count(),
+                    'subjects': subjects})
+    return {'term': term, 'classes': out}

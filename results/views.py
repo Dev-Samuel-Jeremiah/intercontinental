@@ -59,6 +59,27 @@ def _is_staff_member(user):
     """School staff (or the school admin): the only people who may open any student's results."""
     return user.is_superuser or getattr(user, 'staff', None) is not None
 
+def _own_teaching_pairs(request):
+    """(class id, subject id) pairs the signed-in teacher is assigned to teach."""
+    staff = getattr(request.user, 'staff', None)
+    if staff is None:
+        return set()
+    from teaching.services import teaching_pairs
+    return teaching_pairs(staff)
+
+
+def can_enter_for(user, class_id, subject_id):
+    """May this person enter scores for this class and subject? Yes with the score permission, and yes for a
+    teacher assigned to teach that subject in that class."""
+    if _can_enter_scores(user):
+        return True
+    staff = getattr(user, 'staff', None)
+    if staff is None or not str(class_id).isdigit() or not str(subject_id).isdigit():
+        return False
+    from teaching.services import teaching_pairs
+    return (int(class_id), int(subject_id)) in teaching_pairs(staff)
+
+
 def _can_enter_scores(user):
     if _is_admin_or_super(user):
         return True
@@ -547,8 +568,11 @@ def manual_score_entry(request):
     - No essay column (as per school config).
     - Accurate class statistics only count offering students.
     """
-    # 🔐 PERMISSION CHECK
-    if not _can_enter_scores(request.user):
+    # 🔐 PERMISSION CHECK: everyone with the score permission, and every teacher for the classes and
+    # subjects assigned to them (so a subject teacher never has to ask for access to their own class)
+    full_access = _can_enter_scores(request.user)
+    own_pairs = _own_teaching_pairs(request)
+    if not full_access and not own_pairs:
         messages.error(request, "You do not have permission to enter scores.")
         return redirect('dashboard:router')
 
@@ -561,11 +585,27 @@ def manual_score_entry(request):
     selected_class   = request.POST.get('class')   or request.GET.get('class')
     selected_subject = request.POST.get('subject') or request.GET.get('subject')
     selected_term    = request.POST.get('term')    or request.GET.get('term')
+    if not selected_term:
+        current = Term.objects.filter(is_active=True).first()
+        selected_term = str(current.pk) if current else selected_term
 
     if selected_class:
         subjects = Subject.objects.filter(
             classsubject__school_class_id=selected_class
         ).distinct().order_by('name')
+
+    if not full_access:
+        # Only my own classes, and in each class only the subjects I teach there
+        classes = classes.filter(pk__in={c for c, _ in own_pairs})
+        if selected_class and str(selected_class).isdigit():
+            subjects = Subject.objects.filter(pk__in={s for c, s in own_pairs if c == int(selected_class)}).order_by('name')
+        else:
+            subjects = Subject.objects.none()
+        if selected_class and selected_subject and (
+                not (str(selected_class).isdigit() and str(selected_subject).isdigit())
+                or (int(selected_class), int(selected_subject)) not in own_pairs):
+            messages.error(request, 'You can enter scores only for the subjects you teach in your own classes.')
+            return redirect('teaching:my_classes')
 
     rows = []
 
@@ -718,7 +758,7 @@ def cbt_scores_reference(request):
     Also provides a one-click "Import CBT → exam_score" action.
     """
     # 🔐 PERMISSION CHECK
-    if not _can_enter_scores(request.user):
+    if not can_enter_for(request.user, request.GET.get('class'), request.GET.get('subject')):
         messages.error(request, "You do not have permission to view CBT scores.")
         return redirect('dashboard:router')
 

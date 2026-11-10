@@ -108,7 +108,8 @@ def _sheet_target(request, data):
 @login_required
 def score_sheet(request):
     """A pre-filled Excel sheet for one class, subject and term."""
-    if not _can_enter(request.user):
+    from .views import can_enter_for
+    if not can_enter_for(request.user, request.GET.get('class'), request.GET.get('subject')):
         return _deny(request, 'staff allowed to enter scores')
     from openpyxl import Workbook
     from openpyxl.styles import Font, PatternFill, Protection
@@ -228,7 +229,8 @@ def save_sheet(rows, school_class, subject, term, scheme):
 
 @login_required
 def score_upload(request):
-    if not _can_enter(request.user):
+    from .views import can_enter_for
+    if not can_enter_for(request.user, request.POST.get('class'), request.POST.get('subject')):
         return _deny(request, 'staff allowed to enter scores')
     school_class, subject, term = _sheet_target(request, request.POST)
     back = f"{reverse('results:manual_score_entry')}?class={school_class.id}&subject={subject.id}&term={term.id}"
