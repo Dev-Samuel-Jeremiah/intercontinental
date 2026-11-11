@@ -2,7 +2,7 @@
 import io
 
 
-def qr_png_bytes(data: str, box_size: int = 10, border: int = 2) -> bytes:
+def qr_png_bytes(data: str, box_size: int = 10, border: int = 2, fill: str = 'black', strong: bool = False) -> bytes:
     """Render `data` as a QR code and return raw PNG bytes.
 
     Imports the `qrcode` package lazily. If it isn't installed, this raises
@@ -11,17 +11,18 @@ def qr_png_bytes(data: str, box_size: int = 10, border: int = 2) -> bytes:
     URLconf on every request.
     """
     import qrcode
-    from qrcode.constants import ERROR_CORRECT_M
+    from qrcode.constants import ERROR_CORRECT_H, ERROR_CORRECT_M
 
     qr = qrcode.QRCode(
         version=None,
-        error_correction=ERROR_CORRECT_M,
+        # strong: still scans with a logo covering its middle (posters)
+        error_correction=ERROR_CORRECT_H if strong else ERROR_CORRECT_M,
         box_size=box_size,
         border=border,
     )
     qr.add_data(data)
     qr.make(fit=True)
-    img = qr.make_image(fill_color="black", back_color="white")
+    img = qr.make_image(fill_color=fill, back_color="white")
     buf = io.BytesIO()
     img.save(buf, format='PNG')
     return buf.getvalue()

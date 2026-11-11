@@ -74,7 +74,10 @@ def reception_qr_image(request, uid):
     station = get_object_or_404(ReceptionStation, station_uid=uid)
     scan_url = request.build_absolute_uri(reverse('idcards:reception_clock', kwargs={'uid': station.station_uid}))
     try:
-        png = qr_png_bytes(scan_url, box_size=14)
+        if request.GET.get('style') == 'poster':          # navy, with room for the school crest in the middle
+            png = qr_png_bytes(scan_url, box_size=20, border=0, fill='#0c1236', strong=True)
+        else:
+            png = qr_png_bytes(scan_url, box_size=14)
     except Exception:
         logger.exception("QR generation failed for reception station %s", uid)
         png = placeholder_png_bytes()
@@ -370,8 +373,18 @@ def reception_qr_page(request):
     tenant = get_current_tenant()
     station = ReceptionStation.get_or_create_default(tenant)
     from safety.services import settings_for
+    name = (getattr(tenant, 'name', '') or 'Our school').upper()
+    poster_defaults = {
+        'heading': 'SCAN ME!', 'sub': 'Kindly scan me for your attendance',
+        'pillIn': 'CLOCK IN  |  ARRIVAL', 'pillOut': 'CLOCK OUT  |  DEPARTURE',
+        'line1': 'Scan at the start AND end of every school day.',
+        'line2': 'Punctual teachers build brilliant minds.',
+        'foot1': (getattr(tenant, 'motto', '') or 'First among equals').upper(),
+        'foot2': 'INTERCONTINENTAL SCHOOLS  |  ESTD 1997' if 'INTERCONTINENTAL' in name else name,
+    }
     return render(request, 'idcards/reception_qr_page.html', {'station': station, 'tenant': tenant,
-                                                              'on_premises': settings_for(tenant).qr_on_premises})
+                                                              'on_premises': settings_for(tenant).qr_on_premises,
+                                                              'poster_defaults': poster_defaults})
 
 
 @login_required

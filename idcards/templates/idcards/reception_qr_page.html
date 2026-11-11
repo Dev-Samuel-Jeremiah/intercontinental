@@ -1,60 +1,238 @@
 {% extends "dashboard/base.html" %}
 {% load static %}
-
 {% block title %}Reception Clock-In QR{% endblock %}
-
 {% block content %}
+<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
-/* design tokens come from dashboard/base.html */
-.rq-toolbar{ display:flex; align-items:center; justify-content:space-between; margin-bottom:24px; flex-wrap:wrap; gap:12px; }
-.rq-toolbar h2{ color:var(--white); font-weight:600; margin:0; font-size:1.15rem; }
-.idc-btn{ background:var(--champagne); color:#112850; border:none; padding:10px 18px;
-  border-radius:8px; font-weight:600; cursor:pointer; text-decoration:none; display:inline-block; white-space:nowrap; }
-.rq-wrap{ display:flex; justify-content:center; padding:20px 0; }
-.rq-poster{ width:min(420px, 94vw); text-align:center; padding:36px 30px; border-radius:20px;
-  background:linear-gradient(160deg,var(--surface2),#112850); border:1px solid var(--rim);
-  color:var(--white); font-family:'Outfit',Arial,sans-serif; }
-.rq-poster .school{ font-weight:700; font-size:1.2rem; }
-.rq-poster .title{ font-size:1rem; color:var(--gold-ink-lt, var(--champagne-lt)); margin:6px 0 20px; text-transform:uppercase; letter-spacing:.06em; }
-.rq-poster img{ width:min(240px, 60vw); height:min(240px, 60vw); background:#fff; padding:14px; border-radius:14px; }
-.rq-poster .instr{ margin-top:20px; font-size:.9rem; color:var(--slate); line-height:1.5; }
-.rq-note{ text-align:center; margin-top:14px; font-size:.8rem; color:var(--slate); }
-
-@media print{
-  body *{ visibility:hidden; }
-  .rq-toolbar{ display:none !important; }
-  .rq-wrap, .rq-wrap *{ visibility:visible; }
-  .rq-wrap{ position:absolute; left:0; top:0; width:100%; }
-  .rq-poster{ border:none; width:100%; }
-}
-@media(max-width:480px){
-  .rq-toolbar{ flex-direction:column; align-items:stretch; }
-  .rq-toolbar .idc-btn{ width:100%; text-align:center; }
-  .rq-poster{ padding:28px 20px; }
-}
+  .rq-head{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:20px}
+  .rq-eyebrow{font-size:.7rem;font-weight:700;letter-spacing:1.8px;text-transform:uppercase;color:var(--gold-ink, var(--champagne))}
+  .rq-title{font-family:var(--serif);font-size:2rem;margin:.2rem 0 .3rem;color:var(--white)}
+  .rq-sub{margin:0;color:var(--slate2);font-size:.88rem;max-width:620px}
+  .rq-btns{display:flex;gap:.55rem;flex-wrap:wrap}
+  .rq-btn{display:inline-flex;align-items:center;gap:.45rem;padding:.65rem 1.05rem;border-radius:12px;border:1px solid var(--rim2);
+          background:var(--surface2);color:var(--white);font:600 .86rem inherit;text-decoration:none;cursor:pointer}
+  .rq-btn.gold{background:var(--champagne);color:#0a1f44;border-color:transparent}
+  .rq-btn:hover{filter:brightness(1.08)}
+  .rq-layout{display:grid;grid-template-columns:minmax(0,560px) minmax(260px,1fr);gap:24px;align-items:start}
+  .rq-poster{width:100%;aspect-ratio:1413/2000;border-radius:14px;overflow:hidden;box-shadow:0 18px 50px -12px rgba(0,0,0,.6);background:#0c1236}
+  .rq-poster svg{display:block;width:100%;height:100%}
+  .rq-panel{border-radius:18px;padding:1.2rem;background:var(--surface2);box-shadow:inset 0 0 0 1px var(--rim2)}
+  .rq-panel h3{margin:0 0 .8rem;font-size:.95rem;color:var(--white);display:flex;gap:.5rem;align-items:center}
+  .rq-panel label{display:block;font-size:.72rem;font-weight:600;color:var(--slate);margin:.7rem 0 .25rem}
+  .rq-panel input{width:100%;box-sizing:border-box;padding:.55rem .7rem;border-radius:10px;background:rgba(0,0,0,.2);
+                  border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.86rem}
+  .rq-panel .hint{font-size:.76rem;color:var(--slate);margin:.8rem 0 0;line-height:1.5}
+  .rq-reset{background:none;border:0;color:var(--gold-ink, var(--champagne));font:600 .8rem inherit;cursor:pointer;padding:0;margin-top:.8rem}
+  .rq-note{margin-top:.9rem;font-size:.82rem;color:var(--slate2);line-height:1.55}
+  .rq-note b{color:var(--white)}
+  @media (max-width:900px){.rq-layout{grid-template-columns:1fr}.rq-poster{max-width:560px;margin:0 auto}}
+  @media print{ .rq-head, .rq-layout > div:last-child{display:none} }
 </style>
-{% include 'idcards/_brand.html' %}
 
-<div class="rq-toolbar">
-  <div class="idc-heading"><div class="idc-eyebrow">ID Cards &amp; Attendance</div><h2 class="idc-title"><i class="bi bi-qr-code"></i> Reception Clock-In QR</h2></div>
-  <div style="display:flex;gap:.6rem;flex-wrap:wrap">
-    <a class="idc-btn" style="background:transparent;color:var(--white);border:1px solid var(--rim2)" href="{% url 'school_settings:home' %}#clock-qr"><i class="bi bi-gear"></i> Clock-in settings</a>
-    <button class="idc-btn" onclick="window.print()"><i class="bi bi-printer-fill"></i> Print Poster</button>
+<div class="rq-head">
+  <div>
+    <div class="rq-eyebrow">Staff attendance</div>
+    <h1 class="rq-title">Reception clock-in poster</h1>
+    <p class="rq-sub">Print this poster on A4 and put it up at the reception. Staff scan it with their phone when they arrive and when they leave.</p>
+  </div>
+  <div class="rq-btns">
+    <a class="rq-btn" href="{% url 'school_settings:home' %}#clock-qr"><i class="bi bi-gear"></i> Clock-in settings</a>
+    <button class="rq-btn" type="button" id="rqDownload"><i class="bi bi-download"></i> Download poster</button>
+    <button class="rq-btn gold" type="button" id="rqPrintBtn"><i class="bi bi-printer-fill"></i> Print poster</button>
   </div>
 </div>
 
-<div class="rq-wrap">
-  <div class="rq-poster">
-    <div class="school">{{ tenant.name|default:"School" }}</div>
-    <div class="title">Staff Clock In / Out</div>
-    <img src="{% url 'idcards:reception_qr_image' uid=station.station_uid %}" alt="Reception QR">
-    <div class="instr">
-      Scan this code with your phone when you arrive and when you leave.<br>
-      Your first scan of the day clocks you <strong>IN</strong> — your next scan clocks you <strong>OUT</strong>.
-      You must be logged in to your staff account for it to work.{% if on_premises %}<br>
-      <strong>Works only on school grounds</strong> — allow location when your phone asks.{% endif %}
+<div class="rq-layout">
+  <div class="rq-poster" id="rqPrint" aria-label="Reception clock-in poster"></div>
+  <div>
+    <div class="rq-panel">
+      <h3><i class="bi bi-pencil-square"></i> Wording on the poster</h3>
+      <label for="t_heading">Heading</label><input id="t_heading" data-key="heading" maxlength="20">
+      <label for="t_sub">Line under the heading</label><input id="t_sub" data-key="sub" maxlength="48">
+      <label for="t_in">Left button</label><input id="t_in" data-key="pillIn" maxlength="28">
+      <label for="t_out">Right button</label><input id="t_out" data-key="pillOut" maxlength="28">
+      <label for="t_l1">First line at the bottom</label><input id="t_l1" data-key="line1" maxlength="56">
+      <label for="t_l2">Second line (in colour)</label><input id="t_l2" data-key="line2" maxlength="56">
+      <label for="t_f1">Footer: motto</label><input id="t_f1" data-key="foot1" maxlength="34">
+      <label for="t_f2">Footer: school name and year</label><input id="t_f2" data-key="foot2" maxlength="48">
+      <label for="rqLogo">Sharper logo (optional)</label>
+      <input id="rqLogo" type="file" accept="image/png,image/jpeg,image/webp">
+      <p class="hint" style="margin-top:.35rem">The portal's crest is small, so it can look soft when printed big. Choose a clear copy of the crest from your computer and the poster uses it, at the top and in the middle of the code.</p>
+      <button type="button" class="rq-reset" id="rqReset"><i class="bi bi-arrow-counterclockwise"></i> Back to the original wording and logo</button>
+      <p class="hint">Changes show on the poster straight away and are remembered on this computer.</p>
     </div>
+    <p class="rq-note"><b>How it works:</b> one code for every member of staff. The first scan of the day clocks a person <b>in</b>, the next scan clocks them <b>out</b>. They must be signed in to their staff account on their phone.{% if on_premises %} The code only works on school grounds: phones ask to share their location.{% endif %} If the code is ever copied or misused, press <b>Replace code</b> in Clock-in settings and print a new poster.</p>
   </div>
 </div>
-<p class="rq-note">Print this page and post it at the reception desk. One QR code covers every staff member — nobody needs their own.</p>
+
+{{ poster_defaults|json_script:"rqDefaults" }}
+<script>
+(function () {
+  var QR = "{% url 'idcards:reception_qr_image' uid=station.station_uid %}?style=poster";
+  var CREST_DEFAULT = "{% static 'images/school-crest.png' %}", CREST = CREST_DEFAULT;
+  try { CREST = localStorage.getItem('rq_poster_logo_v1') || CREST_DEFAULT; } catch (e) {}
+  var W = 1413, H = 2000;
+  var NAVY = '#0c1236', LIME = '#c8d32f', WHITE = '#ffffff';
+  var defaults = JSON.parse(document.getElementById('rqDefaults').textContent);
+  var KEY = 'rq_poster_text_v1';
+  var text = Object.assign({}, defaults);
+  try { Object.assign(text, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+
+  // The layout, in the units of a 1413 x 2000 poster (A4 proportions)
+  var L = {
+    crestBox: {x: 410, y: 57, w: 525, h: 490, r: 32},
+    heading: {y: 728, size: 128},
+    sub: {y: 803, size: 46},
+    rule: {x: 616, y: 842, w: 182, h: 8},
+    qrOuter: {x: 368, y: 862, w: 678, h: 678, r: 46},
+    qrInner: 15, qrPad: 38,
+    badge: {r: 102},
+    pillIn: {x: 171, y: 1582, w: 502, h: 86},
+    pillOut: {x: 740, y: 1582, w: 502, h: 86},
+    pillSize: 32,
+    line1: {y: 1738, size: 34}, line2: {y: 1792, size: 34},
+    band: {y: 1830, h: 170},
+    foot1: {y: 1912, size: 48}, foot2: {y: 1968, size: 32}
+  };
+  var FONT = "'Poppins', 'Outfit', Arial, sans-serif";
+
+  function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+
+  // ── On screen and for printing: an SVG ──
+  function svg() {
+    var o = L.qrOuter, i = L.qrInner, qx = o.x + i + L.qrPad, qy = o.y + i + L.qrPad, qs = o.w - 2 * (i + L.qrPad);
+    var cx = o.x + o.w / 2, cy = o.y + o.h / 2;
+    function t(y, size, weight, fill, s) {
+      return '<text x="' + (W / 2) + '" y="' + y + '" text-anchor="middle" font-family="' + FONT.replace(/"/g, '') + '" font-size="' + size +
+             '" font-weight="' + weight + '" fill="' + fill + '">' + esc(s) + '</text>';
+    }
+    function pill(p, bg, s) {
+      return '<rect x="' + p.x + '" y="' + p.y + '" width="' + p.w + '" height="' + p.h + '" rx="' + (p.h / 2) + '" fill="' + bg + '"/>' +
+             '<text x="' + (p.x + p.w / 2) + '" y="' + (p.y + p.h / 2 + L.pillSize * 0.36) + '" text-anchor="middle" font-family="' + FONT.replace(/"/g, '') +
+             '" font-size="' + L.pillSize + '" font-weight="700" fill="' + NAVY + '">' + esc(s) + '</text>';
+    }
+    var c = L.crestBox;
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" preserveAspectRatio="xMidYMid meet">' +
+      '<rect width="' + W + '" height="' + H + '" fill="' + NAVY + '"/>' +
+      '<rect x="' + c.x + '" y="' + c.y + '" width="' + c.w + '" height="' + c.h + '" rx="' + c.r + '" fill="' + WHITE + '"/>' +
+      '<image href="' + CREST + '" x="' + (c.x + 40) + '" y="' + (c.y + 30) + '" width="' + (c.w - 80) + '" height="' + (c.h - 60) + '" preserveAspectRatio="xMidYMid meet"/>' +
+      t(L.heading.y, L.heading.size, 800, LIME, text.heading) +
+      t(L.sub.y, L.sub.size, 700, WHITE, text.sub) +
+      '<rect x="' + L.rule.x + '" y="' + L.rule.y + '" width="' + L.rule.w + '" height="' + L.rule.h + '" rx="4" fill="' + LIME + '"/>' +
+      '<rect x="' + o.x + '" y="' + o.y + '" width="' + o.w + '" height="' + o.h + '" rx="' + o.r + '" fill="' + LIME + '"/>' +
+      '<rect x="' + (o.x + i) + '" y="' + (o.y + i) + '" width="' + (o.w - 2 * i) + '" height="' + (o.h - 2 * i) + '" rx="' + (o.r - 12) + '" fill="' + WHITE + '"/>' +
+      '<image href="' + QR + '" x="' + qx + '" y="' + qy + '" width="' + qs + '" height="' + qs + '" style="image-rendering:pixelated"/>' +
+      '<circle cx="' + cx + '" cy="' + cy + '" r="' + L.badge.r + '" fill="' + WHITE + '"/>' +
+      '<image href="' + CREST + '" x="' + (cx - L.badge.r * 0.78) + '" y="' + (cy - L.badge.r * 0.78) + '" width="' + (L.badge.r * 1.56) + '" height="' + (L.badge.r * 1.56) + '" preserveAspectRatio="xMidYMid meet"/>' +
+      pill(L.pillIn, LIME, text.pillIn) + pill(L.pillOut, WHITE, text.pillOut) +
+      t(L.line1.y, L.line1.size, 700, WHITE, text.line1) +
+      t(L.line2.y, L.line2.size, 700, LIME, text.line2) +
+      '<rect x="0" y="' + L.band.y + '" width="' + W + '" height="' + L.band.h + '" fill="' + LIME + '"/>' +
+      t(L.foot1.y, L.foot1.size, 800, NAVY, text.foot1) +
+      t(L.foot2.y, L.foot2.size, 700, NAVY, text.foot2) +
+      '</svg>';
+  }
+  function draw() { document.getElementById('rqPrint').innerHTML = svg(); }
+
+  // ── Download: the same layout drawn at print resolution (A4 at 300 dpi) ──
+  function load(src) {
+    return new Promise(function (ok, fail) { var im = new Image(); im.onload = function () { ok(im); }; im.onerror = fail; im.src = src; });
+  }
+  function rr(ctx, x, y, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); ctx.fill();
+  }
+  function fit(img, x, y, w, h) {                       // like "contain"
+    var k = Math.min(w / img.width, h / img.height), dw = img.width * k, dh = img.height * k;
+    return [x + (w - dw) / 2, y + (h - dh) / 2, dw, dh];
+  }
+  async function download() {
+    var btn = document.getElementById('rqDownload'); btn.disabled = true;
+    try {
+      if (document.fonts) { await document.fonts.load("800 64px Poppins"); await document.fonts.load("700 32px Poppins"); }
+      var crest = await load(CREST), qr = await load(QR);
+      var S = 2480 / W, cv = document.createElement('canvas'); cv.width = 2480; cv.height = Math.round(H * S);
+      var ctx = cv.getContext('2d'); ctx.scale(S, S); ctx.imageSmoothingEnabled = true;
+      ctx.fillStyle = NAVY; ctx.fillRect(0, 0, W, H);
+      var c = L.crestBox; ctx.fillStyle = WHITE; rr(ctx, c.x, c.y, c.w, c.h, c.r);
+      ctx.drawImage.apply(ctx, [crest].concat(fit(crest, c.x + 40, c.y + 30, c.w - 80, c.h - 60)));
+      function t(y, size, weight, fill, s, x) { ctx.font = weight + ' ' + size + 'px ' + FONT; ctx.fillStyle = fill; ctx.textAlign = 'center'; ctx.fillText(s, x || W / 2, y); }
+      t(L.heading.y, L.heading.size, 800, LIME, text.heading);
+      t(L.sub.y, L.sub.size, 700, WHITE, text.sub);
+      ctx.fillStyle = LIME; rr(ctx, L.rule.x, L.rule.y, L.rule.w, L.rule.h, 4);
+      var o = L.qrOuter, i = L.qrInner; ctx.fillStyle = LIME; rr(ctx, o.x, o.y, o.w, o.h, o.r);
+      ctx.fillStyle = WHITE; rr(ctx, o.x + i, o.y + i, o.w - 2 * i, o.h - 2 * i, o.r - 12);
+      var qs = o.w - 2 * (i + L.qrPad); ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(qr, o.x + i + L.qrPad, o.y + i + L.qrPad, qs, qs); ctx.imageSmoothingEnabled = true;
+      var cx = o.x + o.w / 2, cy = o.y + o.h / 2; ctx.fillStyle = WHITE; ctx.beginPath(); ctx.arc(cx, cy, L.badge.r, 0, Math.PI * 2); ctx.fill();
+      ctx.drawImage.apply(ctx, [crest].concat(fit(crest, cx - L.badge.r * 0.78, cy - L.badge.r * 0.78, L.badge.r * 1.56, L.badge.r * 1.56)));
+      [[L.pillIn, LIME, text.pillIn], [L.pillOut, WHITE, text.pillOut]].forEach(function (p) {
+        ctx.fillStyle = p[1]; rr(ctx, p[0].x, p[0].y, p[0].w, p[0].h, p[0].h / 2);
+        t(p[0].y + p[0].h / 2 + L.pillSize * 0.36, L.pillSize, 700, NAVY, p[2], p[0].x + p[0].w / 2);
+      });
+      t(L.line1.y, L.line1.size, 700, WHITE, text.line1);
+      t(L.line2.y, L.line2.size, 700, LIME, text.line2);
+      ctx.fillStyle = LIME; ctx.fillRect(0, L.band.y, W, L.band.h);
+      t(L.foot1.y, L.foot1.size, 800, NAVY, text.foot1);
+      t(L.foot2.y, L.foot2.size, 700, NAVY, text.foot2);
+      var a = document.createElement('a'); a.download = 'reception-clock-in-poster.png'; a.href = cv.toDataURL('image/png');
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (e) {
+      alert('The poster could not be made into a picture here. Use Print poster instead, and choose "Save as PDF".');
+    } finally { btn.disabled = false; }
+  }
+
+  // ── Editing the wording ──
+  var inputs = document.querySelectorAll('.rq-panel input[data-key]');
+  function fill() { inputs.forEach(function (el) { el.value = text[el.dataset.key] || ''; }); }
+  inputs.forEach(function (el) {
+    el.addEventListener('input', function () {
+      text[el.dataset.key] = el.value;
+      try { localStorage.setItem(KEY, JSON.stringify(text)); } catch (e) {}
+      draw();
+    });
+  });
+  document.getElementById('rqReset').addEventListener('click', function () {
+    text = Object.assign({}, defaults);
+    CREST = CREST_DEFAULT;
+    try { localStorage.removeItem(KEY); localStorage.removeItem('rq_poster_logo_v1'); } catch (e) {}
+    document.getElementById('rqLogo').value = '';
+    fill(); draw();
+  });
+  document.getElementById('rqLogo').addEventListener('change', function () {
+    var f = this.files && this.files[0];
+    if (!f) return;
+    var reader = new FileReader();
+    reader.onload = function () {
+      CREST = reader.result;
+      try { localStorage.setItem('rq_poster_logo_v1', CREST); } catch (e) {}   // a very large picture is used but not remembered
+      draw();
+    };
+    reader.readAsDataURL(f);
+  });
+  document.getElementById('rqDownload').addEventListener('click', download);
+
+  // Print: a clean page with only the poster, exactly A4, edge to edge
+  document.getElementById('rqPrintBtn').addEventListener('click', function () {
+    var w = window.open('', '_blank');
+    if (!w) { window.print(); return; }
+    var base = location.origin;
+    var markup = svg().replace(/href="\//g, 'href="' + base + '/');
+    w.document.write('<!doctype html><html><head><meta charset="utf-8"><title>Reception clock-in poster</title>' +
+      '<link href="https://fonts.googleapis.com/css2?family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">' +
+      '<style>@page{size:A4 portrait;margin:0}html,body{margin:0;padding:0;background:#0c1236}' +
+      'svg{display:block;width:210mm;height:297mm;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      '@media screen{body{display:flex;justify-content:center;padding:20px 0}svg{width:min(95vw,560px);height:auto}}</style>' +
+      '</head><body>' + markup + '</body></html>');
+    w.document.close();
+    var go = function () { w.focus(); w.print(); };
+    (w.document.fonts ? w.document.fonts.ready : Promise.resolve()).then(function () {
+      var imgs = w.document.querySelectorAll('image');
+      setTimeout(go, 600 + imgs.length * 100);
+    });
+  });
+  fill(); draw();
+  if (document.fonts) document.fonts.ready.then(draw);
+})();
+</script>
 {% endblock %}

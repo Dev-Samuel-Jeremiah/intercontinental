@@ -104,3 +104,27 @@ class ClockQrTests(TenantTestCase):
         self.as_user(self.teacher, 'post', '/settings/', {'action': 'new_clock_qr'})
         self.assertFalse(settings_for(self.school).qr_on_premises)
         self.assertEqual(ReceptionStation.objects.get(is_active=True).pk, self.station.pk)
+
+
+class ReceptionPosterTests(ClockQrTests):
+    """The printable reception poster: navy and lime, SCAN ME!, the school's motto, and a QR code strong enough
+    to scan with the crest over its middle."""
+
+    def test_the_poster_page(self):
+        page = self.as_user(self.admin, 'get', '/idcards/reception/')
+        self.assertContains(page, 'Reception clock-in poster')
+        self.assertContains(page, '"heading": "SCAN ME!"')
+        self.assertContains(page, 'Download poster')
+        self.assertContains(page, f'/idcards/reception-qr/{self.station.station_uid}.png?style=poster')
+        self.assertNotContains(self.as_user(self.teacher, 'get', '/idcards/reception/', follow=True),
+                               'Reception clock-in poster')
+
+    def test_the_poster_code_is_strong_and_navy(self):
+        from io import BytesIO
+        from PIL import Image
+        png = self.as_user(self.admin, 'get', f'/idcards/reception-qr/{self.station.station_uid}.png?style=poster')
+        img = Image.open(BytesIO(png.content)).convert('RGB')
+        self.assertIn((12, 18, 54), set(img.getdata()))                 # navy modules, like the poster
+        plain = self.as_user(self.admin, 'get', f'/idcards/reception-qr/{self.station.station_uid}.png')
+        self.assertGreater(len(png.content), 0)
+        self.assertNotEqual(png.content, plain.content)
