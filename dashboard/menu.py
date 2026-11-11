@@ -53,6 +53,19 @@ ALWAYS_OPEN = {'users:change_password', 'users:logout', 'security:verify', 'secu
 
 PORTAL_GROUPS = {'grp-student', 'grp-parent'}        # the student and parent menus, not staff
 
+# A subject teacher can always enter scores for their own classes and subjects (from My Classes), even when the
+# school hides these links from the menu; the pages themselves only show the teacher's own classes.
+OWN_CLASS_VIEWS = {'teaching:my_classes', 'results:manual_score_entry', 'results:cbt_scores_reference',
+                   'results:score_sheet', 'results:score_upload', 'results:sheet_action'}
+
+
+def _teaches(request):
+    staff = getattr(request.user, 'staff', None)
+    if staff is None:
+        return False
+    from users.models import StaffSubjectClass
+    return StaffSubjectClass.objects.filter(staff=staff).exists()
+
 
 # ─────────────────────────────────────────────────────────────────────────────
 # Reading the sidebar
@@ -258,7 +271,8 @@ class MenuAccessMiddleware:
                 view_name = resolve(request.path_info).view_name
             except Resolver404:
                 view_name = None
-            if blocked(request._menu_role, hidden, view_name):
+            if blocked(request._menu_role, hidden, view_name) and not (
+                    view_name in OWN_CLASS_VIEWS and _teaches(request)):
                 text = 'The school has not given your role access to that page.'
                 if request.headers.get('x-requested-with') == 'XMLHttpRequest' or \
                         'application/json' in request.headers.get('Accept', ''):

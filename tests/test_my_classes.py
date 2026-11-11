@@ -127,3 +127,19 @@ class TeacherCbtScoresTests(MyClassesTests):
         self.assertNotContains(page, 'JSS 2A')
         page = self.get(f'/results/cbt-scores/?class={self.jss2.pk}&subject={self.maths.pk}&term={self.term.pk}')
         self.assertContains(page, 'only for the subjects you teach')
+
+
+class HiddenScoreLinkTests(MyClassesTests):
+    """Even when the school hides Enter Scores from the teachers' menu, a teacher can still enter scores for
+    their own classes from My Classes."""
+
+    def test_hidden_link_still_works_for_own_classes(self):
+        from dashboard import menu
+        menu.save(self.school, 'TEACHER', ['results:manual_score_entry', 'results:cbt_scores_reference'])
+        page = self.get(f'/results/manual-scores/?class={self.jss1.pk}&subject={self.maths.pk}&term={self.term.pk}')
+        self.assertContains(page, 'ADA BELLO')
+        self.assertNotContains(page, 'has not given your role access')
+        other = make_teacher(self.school, username='t.none', full_name='No Subjects')
+        self.client.force_login(other)
+        page = self.client.get('/results/manual-scores/', HTTP_HOST=self.host(self.school), follow=True)
+        self.assertContains(page, 'has not given your role access')
