@@ -70,7 +70,8 @@ urlpatterns = [
     # Staff Management
     path('staff/permissions/', views.manage_staff_permissions, name='manage_staff_permissions'),
     path('staff/<int:staff_id>/toggle-restriction/', views.toggle_staff_restriction, name='toggle_staff_restriction'),
-    path('staff/<int:staff_id>/delete/', views.delete_staff, name='delete_staff'),
+    path('staff/<int:staff_id>/delete/', views_staff_logins.remove_staff, name='delete_staff'),
+    path('staff/<int:staff_id>/edit/', views_staff_logins.edit_staff, name='edit_staff'),
 
 
     # Student Management

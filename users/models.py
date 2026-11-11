@@ -169,6 +169,14 @@ class AccountProfile(models.Model):
         return f'Profile of {self.user}'
 
 
+class CurrentStaffManager(TenantManager):
+    """Staff still at the school. Someone removed by an administrator (left_on set) no longer appears in staff
+    lists, menus or payroll, but their history (payslips, scores, HR file) still points to them."""
+
+    def get_queryset(self):
+        return super().get_queryset().filter(left_on__isnull=True)
+
+
 class Staff(TenantModelMixin, models.Model):
     ROLE_CHOICES = [
         ('ADMIN','Administrator'),('PROPRIETOR','Proprietor / Proprietress'),('TEACHER','Teacher'),
@@ -195,7 +203,10 @@ class Staff(TenantModelMixin, models.Model):
     # The attendance session this staff member works (empty = the school's staff working hours)
     attendance_session = models.ForeignKey('AttendanceSession', on_delete=models.SET_NULL, null=True, blank=True,
                                            related_name='staff_members')
-    objects = TenantManager()
+    # Removed from the school by an administrator: the account is closed and records are kept
+    left_on = models.DateField(null=True, blank=True)
+    objects = CurrentStaffManager()          # current staff (the default everywhere)
+    everyone = TenantManager()               # including staff who have left
     class Meta:
         unique_together = ('tenant', 'user')
     def save(self, *args, **kwargs):

@@ -27,6 +27,12 @@
   .sl-new{width:36px;height:36px;border-radius:10px;display:inline-grid;place-items:center;cursor:pointer;font-size:1rem;
           color:var(--gold-ink, var(--champagne));background:var(--surface3);border:1px solid var(--rim2);transition:border-color .2s,transform .2s}
   .sl-new:hover{border-color:var(--champagne-border, rgba(244,210,31,.4));transform:rotate(90deg)}
+  .sl-btns{display:inline-flex;gap:.35rem}
+  .sl-edit,.sl-del{text-decoration:none}
+  .sl-edit:hover,.sl-del:hover{transform:none}
+  .sl-del{color:#ff7a7a}.sl-del:hover{border-color:rgba(255,107,107,.6)}
+  .sl-removed{margin-top:1.4rem}
+  .sl-removed summary{cursor:pointer;font-weight:600;color:var(--slate2);font-size:.9rem}
   .visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
   .sl-bulk{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;padding:.9rem 1.1rem;border-top:1px solid var(--rim2)}
   .sl-bulk label{display:inline-flex;gap:.45rem;align-items:center;font-size:.82rem;color:var(--slate2);cursor:pointer}
@@ -53,7 +59,7 @@
   <div class="fin-stat"><small>Never signed in</small><b>{{ counts.never }}</b></div>
 </div>
 
-<p class="sl-note"><i class="bi bi-shield-lock"></i><span>A password shows here only while it is still the one the school gave. If a staff member changes it to their own, it stays private. Press <b>New password</b> to give them one you can see. Staff sign in on the Staff sign-in page with the username and password.</span></p>
+<p class="sl-note"><i class="bi bi-shield-lock"></i><span>Use <i class="bi bi-pencil-square"></i> to edit a staff member's details and <i class="bi bi-trash3"></i> to remove them. A password shows here only while it is still the one the school gave. If a staff member changes it to their own, it stays private. Press <b>New password</b> to give them one you can see. Staff sign in on the Staff sign-in page with the username and password.</span></p>
 
 <form class="sl-bar" method="get">
   <select name="role" onchange="this.form.submit()" aria-label="Role">
@@ -93,7 +99,11 @@
             {% elif r.user.restricted %}<span class="sl-chip warn"><i class="bi bi-lock"></i> Restricted</span>
             {% else %}<span class="sl-chip on"><i class="bi bi-check-circle"></i> Active</span>{% endif %}
             <div class="sl-sub" style="margin-top:.3rem;white-space:nowrap">{% if r.user.last_login %}Signed in {{ r.user.last_login|date:"j M Y" }}{% else %}Never signed in{% endif %}</div></td>
-        <td class="sl-acts">{% if not r.is_admin_account %}<button type="submit" class="sl-new" name="staff_id" value="{{ r.staff.pk }}" data-one="{{ r.staff.full_name }}" title="New password" aria-label="New password for {{ r.staff.full_name }}"><i class="bi bi-arrow-repeat"></i></button>{% endif %}</td>
+        <td class="sl-acts"><div class="sl-btns">
+          {% if not r.is_admin_account %}<button type="submit" class="sl-new" name="staff_id" value="{{ r.staff.pk }}" data-one="{{ r.staff.full_name }}" title="New password" aria-label="New password for {{ r.staff.full_name }}"><i class="bi bi-arrow-repeat"></i></button>{% endif %}
+          <a class="sl-new sl-edit" href="{% url 'users:edit_staff' r.staff.pk %}" title="Edit" aria-label="Edit {{ r.staff.full_name }}"><i class="bi bi-pencil-square"></i></a>
+          {% if not r.is_admin_account and r.user != request.user %}<a class="sl-new sl-del" href="{% url 'users:delete_staff' r.staff.pk %}" title="Remove or delete" aria-label="Remove or delete {{ r.staff.full_name }}"><i class="bi bi-trash3"></i></a>{% endif %}
+        </div></td>
       </tr>
       {% empty %}
       <tr><td colspan="9" class="empty"><i class="bi bi-people"></i>{% if q or role %}No staff match.{% else %}No staff accounts yet.{% endif %}</td></tr>
@@ -136,4 +146,12 @@
     });
   })();
 </script>
+{% if removed %}
+<details class="panel sl-removed"><summary class="panel-b">Removed staff ({{ removed|length }}) — accounts closed, records kept</summary>
+  <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Staff member</th><th>Role</th><th>Username</th><th>Removed on</th><th></th></tr></thead><tbody>
+  {% for s in removed %}<tr><td>{{ s.full_name }}</td><td>{{ s.get_role_display }}</td><td>{{ s.user.username }}</td><td>{{ s.left_on|date:"j M Y" }}</td>
+    <td style="text-align:right"><a class="fin-btn fin-btn-sm" href="{% url 'users:delete_staff' s.pk %}"><i class="bi bi-arrow-counterclockwise"></i> Bring back or delete</a></td></tr>{% endfor %}
+  </tbody></table></div>
+</details>
+{% endif %}
 {% endblock %}

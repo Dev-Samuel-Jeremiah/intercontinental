@@ -28,6 +28,7 @@
       <small>{{ p.record.job_title|default:p.staff.get_role_display }}{% if p.record.department %} · {{ p.record.department.name }}{% endif %}</small>
       {% if p.record.phone %}<small><i class="bi bi-telephone"></i> <a href="tel:{{ p.record.phone }}">{{ p.record.phone }}</a>{% if p.record.extension %} · ext {{ p.record.extension }}{% endif %}</small>{% elif p.record.extension %}<small>Ext {{ p.record.extension }}</small>{% endif %}
       {% if p.staff.user.email %}<small><i class="bi bi-envelope"></i> <a href="mailto:{{ p.staff.user.email }}">{{ p.staff.user.email }}</a></small>{% endif %}
+      {% if request.user.is_superuser %}<small class="dir-acts"><a href="{% url 'users:edit_staff' p.staff.pk %}"><i class="bi bi-pencil-square"></i> Edit</a>{% if not p.staff.user.is_superuser and p.staff.user != request.user %} · <a href="{% url 'users:delete_staff' p.staff.pk %}" style="color:#ff7a7a"><i class="bi bi-trash3"></i> Remove</a>{% endif %}</small>{% endif %}
     </div>
   </div>
 {% empty %}<p class="empty">Nobody matches.</p>{% endfor %}

@@ -40,4 +40,72 @@ def staff_logins(request):
                    'hidden': sum(1 for r in every if not r['password']),
                    'never': sum(1 for r in every if not r['user'].last_login)},
         'back': request.GET.urlencode(),
+        'removed': Staff.everyone.filter(tenant=tenant, left_on__isnull=False).select_related('user').order_by('-left_on'),
     })
+
+
+# ── Editing and removing staff ───────────────────────────────────────────────
+
+def _staff_or_404(request, staff_id, include_left=False):
+    from django.shortcuts import get_object_or_404
+    manager = Staff.everyone if include_left else Staff.objects
+    return get_object_or_404(manager.select_related('user'), pk=staff_id, tenant=request.tenant)
+
+
+@login_required
+def edit_staff(request, staff_id):
+    from . import staff_admin as admin
+    if not admin.can_manage(request.user):
+        messages.error(request, 'Only a school administrator can edit staff.')
+        return redirect('dashboard:router')
+    staff = _staff_or_404(request, staff_id)
+    phone = ''
+    try:
+        from hr.models import StaffRecord
+        rec = StaffRecord.objects.filter(staff=staff).first()
+        phone = rec.phone if rec else ''
+    except Exception:                                       # noqa: BLE001
+        pass
+    if request.method == 'POST':
+        try:
+            admin.save_details(staff, request.POST, by=request.user, request=request)
+        except admin.StaffAdminError as problem:
+            messages.error(request, str(problem))
+            return render(request, 'users/staff_edit.html', {'staff': staff, 'data': request.POST,
+                                                             'roles': Staff.ROLE_CHOICES})
+        messages.success(request, f'{staff.full_name}\'s details are saved.')
+        return redirect('users:staff_logins')
+    return render(request, 'users/staff_edit.html', {
+        'staff': staff, 'roles': Staff.ROLE_CHOICES,
+        'data': {'full_name': staff.full_name, 'role': staff.role, 'username': staff.user.username,
+                 'email': staff.user.email, 'phone': phone},
+    })
+
+
+@login_required
+def remove_staff(request, staff_id):
+    """Confirm, then remove (records kept) or delete permanently."""
+    from . import staff_admin as admin
+    if not admin.can_manage(request.user):
+        messages.error(request, 'Only a school administrator can remove staff.')
+        return redirect('dashboard:router')
+    staff = _staff_or_404(request, staff_id, include_left=True)
+    if request.method == 'POST':
+        action = request.POST.get('action')
+        try:
+            if action == 'remove':
+                admin.remove(staff, by=request.user, request=request)
+                messages.success(request, f'{staff.full_name} has been removed. Their account is closed and their '
+                                          'records are kept. You can bring them back under Removed staff.')
+            elif action == 'delete':
+                name = admin.delete_forever(staff, request.POST.get('confirm_username'), by=request.user,
+                                            request=request)
+                messages.success(request, f'{name} and all their records were deleted permanently.')
+            elif action == 'restore':
+                admin.restore(staff, by=request.user, request=request)
+                messages.success(request, f'{staff.full_name} is back on the staff list and can sign in again. '
+                                          'Give them their classes again under Who Teaches What.')
+            return redirect('users:staff_logins')
+        except admin.StaffAdminError as problem:
+            messages.error(request, str(problem))
+    return render(request, 'users/staff_remove.html', {'staff': staff, 'history': admin.history(staff)})

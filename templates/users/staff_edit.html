@@ -1,0 +1,38 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Edit {{ staff.full_name }}{% endblock %}
+{% block breadcrumb %}Edit staff{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Staff</div>
+  <h1 class="fin-title">Edit <em>{{ staff.full_name }}</em></h1>
+  <p class="fin-sub">Change their name, role, sign-in name, email or phone. Their password does not change.</p>
+</div>
+<div style="display:flex;gap:.6rem;flex-wrap:wrap">
+  <a class="fin-btn" href="{% url 'users:staff_logins' %}"><i class="bi bi-arrow-left"></i> Staff logins</a>
+</div></div>
+
+<div style="max-width:720px"><div class="panel"><div class="panel-b">
+  <form method="post" class="fin-form">{% csrf_token %}
+    <div><label for="full_name">Full name</label>
+      <input id="full_name" name="full_name" value="{{ data.full_name }}" maxlength="255" required></div>
+    <div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem">
+      <div><label for="role">Role</label>
+        <select id="role" name="role">{% for code, label in roles %}<option value="{{ code }}"{% if data.role == code %} selected{% endif %}>{{ label }}</option>{% endfor %}</select></div>
+      <div><label for="username">Username (to sign in)</label>
+        <input id="username" name="username" value="{{ data.username }}" maxlength="150" required autocomplete="off"></div>
+    </div>
+    <div class="row2" style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem">
+      <div><label for="email">Email</label><input id="email" type="email" name="email" value="{{ data.email|default:'' }}"></div>
+      <div><label for="phone">Phone</label><input id="phone" name="phone" value="{{ data.phone|default:'' }}" maxlength="20"></div>
+    </div>
+    <p class="hint" style="margin:0">If you change the username, tell {{ staff.full_name }}: they sign in with the new one from now on.</p>
+    <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;justify-content:space-between">
+      <button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2"></i> Save changes</button>
+      {% if not staff.user.is_superuser and staff.user != request.user %}
+      <a class="fin-btn fin-btn-danger" href="{% url 'users:delete_staff' staff.pk %}"><i class="bi bi-person-x"></i> Remove or delete this staff member</a>
+      {% endif %}
+    </div>
+  </form>
+</div></div></div>
+{% endblock %}

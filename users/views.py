@@ -1756,37 +1756,6 @@ def toggle_staff_restriction(request, staff_id):
     return redirect(reverse('security:menu_access') + f'?staff={staff.pk}')
 
 
-@login_required
-def delete_staff(request, staff_id):
-    """
-    Delete a staff member
-    """
-    can_manage = request.user.is_superuser or (
-        request.user.staff is not None and request.user.staff.role == 'ADMIN'
-    )
-    
-    if not can_manage:
-        messages.error(request, "You do not have permission to delete staff.")
-        return redirect('dashboard:router')
-    
-    from users.models import Staff
-    staff = get_object_or_404(Staff, id=staff_id)
-    
-    # Don't allow deleting yourself
-    if staff.user == request.user:
-        messages.error(request, "You cannot delete your own account.")
-        return redirect('users:manage_staff_permissions')
-    
-    staff_name = staff.user.get_full_name() or staff.user.username
-    user = staff.user
-    
-    staff.delete()
-    user.delete()
-    
-    messages.success(request, f"Staff member {staff_name} has been deleted.")
-    return redirect('users:manage_staff_permissions')
-
-
 # ── Student Subject Manager ────────────────────────────────────────────────────
 
 @login_required
