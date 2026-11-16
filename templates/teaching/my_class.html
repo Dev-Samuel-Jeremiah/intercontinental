@@ -1,0 +1,96 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ cls.name }}{% endblock %}
+{% block breadcrumb %}{{ cls.name }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .ce-tools{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem}
+  .ce-tools input{flex:1;min-width:220px;max-width:360px;padding:.6rem .85rem;border-radius:10px;background:var(--surface2);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.86rem}
+  .ce-who{display:flex;gap:.75rem;align-items:center}
+  .ce-ph{width:40px;height:40px;border-radius:12px;flex-shrink:0;display:grid;place-items:center;font-weight:700;color:#0a1f44;
+         background:linear-gradient(135deg,#ffe680,#f4d21f) center/cover no-repeat;overflow:hidden}
+  .ce-ph img{width:100%;height:100%;object-fit:cover}
+  .ce-name{font-weight:600;color:var(--white);line-height:1.25;text-decoration:none}
+  .ce-name:hover{color:var(--gold-ink, var(--champagne))}
+  .ce-sub{font-size:.74rem;color:var(--slate)}
+  .ce-tag{display:inline-flex;gap:.3rem;align-items:center;font-size:.72rem;font-weight:700;padding:.2rem .6rem;border-radius:99px;white-space:nowrap}
+  .ce-tag.p{color:var(--green);background:var(--green-dim)}.ce-tag.a{color:var(--red, #ff6b6b);background:rgba(255,107,107,.12)}
+  .ce-tag.n{color:var(--slate);background:rgba(255,255,255,.06)}
+  .ce-score{font-weight:700;color:var(--white)}
+  .ce-score small{font-weight:600;color:var(--slate);margin-left:.25rem}
+  .ce-none{color:var(--slate);font-size:.8rem}
+  .ce-subj{white-space:nowrap}
+  .ce-subj a{color:var(--gold-ink, var(--champagne));font-size:.7rem;text-decoration:none;display:block;font-weight:600;margin-top:.15rem}
+  .tbl td{vertical-align:middle}
+  .ce-empty{text-align:center;padding:3rem 1rem;color:var(--slate)}
+  @media print{.ce-tools,.fin-head .fin-btn,.ce-subj a{display:none!important}}
+</style>
+
+<div class="fin-head"><div>
+  <div class="fin-eyebrow"><a href="{% url 'teaching:my_classes' %}" style="color:inherit;text-decoration:none"><i class="bi bi-arrow-left"></i> My classes</a></div>
+  <h1 class="fin-title">{{ cls.name }}{% if form %} <em>· my form class</em>{% endif %}</h1>
+  <p class="fin-sub">{{ rows|length }} student{{ rows|length|pluralize }}{% if boys or girls %} · {{ boys }} boy{{ boys|pluralize }}, {{ girls }} girl{{ girls|pluralize }}{% endif %}{% if term %} · {{ term.name }}{% endif %}.
+    {% if register_taken %}Today: {{ present }} present, {{ absent }} absent.{% else %}Today's register has not been taken yet.{% endif %}</p>
+</div>
+<div style="display:flex;gap:.6rem;flex-wrap:wrap">
+  <a class="fin-btn" href="{% url 'users:mark_attendance' cls.pk %}"><i class="bi bi-clipboard-check"></i> Take register</a>
+  <button class="fin-btn" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+</div></div>
+
+<div class="fin-stats">
+  <div class="fin-stat"><small>Students</small><b>{{ rows|length }}</b></div>
+  <div class="fin-stat"><small>Boys / girls</small><b>{{ boys }} / {{ girls }}</b></div>
+  <div class="fin-stat"><small>Present today</small><b>{% if register_taken %}{{ present }}{% else %}—{% endif %}</b></div>
+  <div class="fin-stat"><small>Subjects you teach here</small><b>{{ subjects|length }}</b></div>
+</div>
+
+<div class="ce-tools">
+  <input type="search" id="ceSearch" placeholder="Find a student by name or admission number" aria-label="Find a student" value="{{ q }}">
+</div>
+
+{% if rows %}
+<div class="panel"><div style="overflow-x:auto">
+<table class="tbl" id="ceTable">
+  <thead><tr>
+    <th>#</th><th>Student</th><th>Gender</th><th>Today</th>
+    {% for subj in subjects %}<th class="ce-subj">{{ subj.name }}{% if term %}<a href="{% url 'results:manual_score_entry' %}?class={{ cls.pk }}&amp;subject={{ subj.pk }}&amp;term={{ term.pk }}"><i class="bi bi-123"></i> Enter scores</a>{% endif %}</th>{% endfor %}
+  </tr></thead>
+  <tbody>
+  {% for r in rows %}
+  <tr data-q="{{ r.student.full_name|lower }} {{ r.student.admission_number|lower }}">
+    <td>{{ forloop.counter }}</td>
+    <td><div class="ce-who">
+      <span class="ce-ph">{% if r.student.passport %}<img src="{{ r.student.passport.url }}" alt="" loading="lazy">{% else %}{{ r.student.full_name|slice:":1" }}{% endif %}</span>
+      <div><a class="ce-name" href="{% url 'users:student_profile' r.student.pk %}">{{ r.student.full_name }}</a>
+        <div class="ce-sub">{{ r.student.admission_number }}{% if r.student.status != 'Active' %} · {{ r.student.status }}{% endif %}</div></div>
+    </div></td>
+    <td>{{ r.student.gender|default:"—" }}</td>
+    <td>{% if r.present == 'P' %}<span class="ce-tag p"><i class="bi bi-check2"></i> Present</span>
+        {% elif r.present == 'A' %}<span class="ce-tag a"><i class="bi bi-x-lg"></i> Absent</span>
+        {% else %}<span class="ce-tag n">Not marked</span>{% endif %}</td>
+    {% for c in r.cells %}<td>{% if c.not_offering %}<span class="ce-none">Not offering</span>
+        {% elif c.total is not None %}<span class="ce-score">{{ c.total|floatformat:"-1" }}{% if c.grade %}<small>{{ c.grade }}</small>{% endif %}</span>
+        {% else %}<span class="ce-none">No score yet</span>{% endif %}</td>{% endfor %}
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div></div>
+<p class="hint" id="ceNone" style="display:none;margin-top:.8rem">No student matches your search.</p>
+{% else %}
+<div class="panel ce-empty"><i class="bi bi-people" style="font-size:2rem;display:block;margin-bottom:.5rem"></i>No students are in {{ cls.name }} yet.</div>
+{% endif %}
+
+<script>
+(function () {
+  var box = document.getElementById('ceSearch'), rows = document.querySelectorAll('#ceTable tbody tr'), none = document.getElementById('ceNone');
+  if (!box) return;
+  function filter() {
+    var q = box.value.toLowerCase().trim(), shown = 0;
+    rows.forEach(function (tr) { var ok = !q || tr.dataset.q.indexOf(q) !== -1; tr.style.display = ok ? '' : 'none'; if (ok) shown++; });
+    if (none) none.style.display = shown ? 'none' : '';
+  }
+  box.addEventListener('input', filter); filter();
+})();
+</script>
+{% endblock %}

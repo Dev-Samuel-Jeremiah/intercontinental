@@ -647,3 +647,38 @@ def my_classes_overview(staff, tenant, all_classes=False):
                     'register_taken': marks.exists(), 'present': marks.filter(status='P').count(),
                     'subjects': subjects})
     return {'term': term, 'classes': out}
+
+
+def class_roster(staff, cls, tenant, all_subjects=False):
+    """Every student in the class, with today's register mark and this term's score in each subject the
+    teacher teaches there (or every subject taught in the class, for administrators)."""
+    from results.models import TermResult
+    from users.models import Attendance
+    term = current_term(tenant)
+    pairs = StaffSubjectClass.objects.filter(tenant=tenant, school_class=cls).select_related('subject')
+    if not all_subjects:
+        pairs = pairs.filter(staff=staff)
+    subjects = sorted({p.subject for p in pairs}, key=lambda s: s.name)
+    students = class_students(cls)
+    today = timezone.localdate()
+    marks = dict(Attendance.objects.filter(tenant=tenant, school_class=cls, date=today, subject__isnull=True)
+                 .values_list('student_id', 'status'))
+    scores = {}
+    if term and subjects:
+        for tr in TermResult.objects.filter(tenant=tenant, class_assigned=cls, term=term, subject__in=subjects,
+                                            student__in=students):
+            scores[(tr.student_id, tr.subject_id)] = tr
+    rows = []
+    for s in students:
+        cells = []
+        for subj in subjects:
+            tr = scores.get((s.pk, subj.pk))
+            entered = bool(tr and (tr.total_score or tr.is_not_offering))
+            cells.append({'subject': subj, 'total': tr.total_score if entered and not tr.is_not_offering else None,
+                          'grade': tr.grade if entered else '', 'not_offering': bool(tr and tr.is_not_offering)})
+        rows.append({'student': s, 'present': marks.get(s.pk), 'cells': cells})
+    return {'term': term, 'subjects': subjects, 'rows': rows,
+            'boys': sum(1 for s in students if (s.gender or '').lower().startswith('m')),
+            'girls': sum(1 for s in students if (s.gender or '').lower().startswith('f')),
+            'register_taken': bool(marks), 'present': sum(1 for v in marks.values() if v == 'P'),
+            'absent': sum(1 for v in marks.values() if v == 'A')}

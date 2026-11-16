@@ -95,6 +95,17 @@ def my_classes(request):
 
 
 @_staff_only
+def my_class(request, class_id):
+    """One class a teacher teaches: every student, today's register, and this term's scores in their subjects."""
+    cls = get_object_or_404(Class, pk=class_id, tenant=request.tenant)
+    if not (request.admin or svc.teaches(request.me, cls)):
+        return _deny(request, 'You do not teach that class.')
+    data = svc.class_roster(request.me, cls, request.tenant, all_subjects=request.admin)
+    data.update(cls=cls, form=cls.has_form_teacher(request.me), q=request.GET.get('q', '').strip()[:60])
+    return render(request, 'teaching/my_class.html', data)
+
+
+@_staff_only
 def class_dashboard(request, class_id=None):
     classes = Class.objects.filter(tenant=request.tenant, form_teachers=request.me) if not request.admin else \
         Class.objects.filter(tenant=request.tenant)

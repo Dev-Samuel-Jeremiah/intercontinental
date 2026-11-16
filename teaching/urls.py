@@ -7,6 +7,7 @@ app_name = 'teaching'
 urlpatterns = [
     path('', views.home, name='home'),
     path('my-classes/', views.my_classes, name='my_classes'),
+    path('my-classes/<int:class_id>/', views.my_class, name='my_class'),
     path('class/', views.class_dashboard, name='class_dashboard'),
     path('class/<int:class_id>/', views.class_dashboard, name='class_dashboard_for'),
     path('gradebook/', views.gradebooks, name='gradebooks'),

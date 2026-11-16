@@ -143,3 +143,33 @@ class HiddenScoreLinkTests(MyClassesTests):
         self.client.force_login(other)
         page = self.client.get('/results/manual-scores/', HTTP_HOST=self.host(self.school), follow=True)
         self.assertContains(page, 'has not given your role access')
+
+
+class ClassStudentsTests(MyClassesTests):
+    """Opening a class from My Classes shows every student in it, with today's register and this term's scores
+    in the teacher's subjects. Only the class's teachers (and administrators) can open it."""
+
+    def test_the_class_page_lists_every_student(self):
+        self.get(f'/results/manual-scores/?class={self.jss1.pk}&subject={self.maths.pk}&term={self.term.pk}')
+        tr = TermResult.objects.get(student=self.ada, subject=self.maths)
+        tr.ca1_score, tr.exam_score = 8, 60
+        tr.save()
+        page = self.get('/teaching/my-classes/')
+        self.assertContains(page, f'href="/teaching/my-classes/{self.jss1.pk}/"')
+        self.assertContains(page, 'View students')
+        page = self.get(f'/teaching/my-classes/{self.jss1.pk}/')
+        self.assertContains(page, 'ADA BELLO')
+        self.assertContains(page, 'BOLA ADE')
+        self.assertContains(page, '2 students')
+        self.assertContains(page, '68')                                          # Ada's Mathematics total
+        self.assertContains(page, 'No score yet')                                # Bola's
+        self.assertContains(page, '<th class="ce-subj">Mathematics')
+        self.assertNotContains(page, '<th class="ce-subj">English')              # not this teacher's subject
+        self.assertContains(page, "Today's register has not been taken yet")
+
+    def test_only_the_class_teachers(self):
+        page = self.get(f'/teaching/my-classes/{self.jss2.pk}/')                 # does not teach JSS 2A
+        self.assertContains(page, 'You do not teach that class')
+        self.client.force_login(self.admin)
+        page = self.client.get(f'/teaching/my-classes/{self.jss2.pk}/', HTTP_HOST=self.host(self.school), follow=True)
+        self.assertNotContains(page, 'You do not teach that class')
