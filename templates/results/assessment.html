@@ -3,7 +3,18 @@
 {% block content %}
 {% include "finance/_fin_styles.html" %}
 <style>
-  .col-row{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1.4fr) 110px;gap:.8rem;align-items:center;padding:.75rem 0;border-bottom:1px solid var(--rim)}
+  .col-row{display:grid;grid-template-columns:96px minmax(0,1.2fr) minmax(0,1.4fr) 100px;gap:.8rem;align-items:center;padding:.75rem 0;border-bottom:1px solid var(--rim);transition:opacity .2s}
+  .col-row.off{opacity:.45}
+  .col-row.off input[type=number],.col-row.off input[type=text]{text-decoration:line-through}
+  .col-row .tg{position:relative;margin:0;color:inherit;display:inline-flex;align-items:center;gap:.45rem;cursor:pointer;user-select:none;font-size:.72rem;font-weight:700;letter-spacing:.6px}
+  .col-row .tg input{position:absolute;opacity:0;width:1px;height:1px;padding:0;margin:0;border:0}
+  .col-row .tg .track{width:42px;height:24px;border-radius:99px;background:rgba(255,255,255,.14);position:relative;transition:background .2s;flex-shrink:0}
+  .col-row .tg .track::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:left .2s;box-shadow:0 1px 3px rgba(0,0,0,.4)}
+  .col-row .tg input:checked + .track{background:var(--green, #2ecc71)}
+  .col-row .tg input:checked + .track::after{left:21px}
+  .col-row .tg input:focus-visible + .track{outline:2px solid var(--champagne);outline-offset:2px}
+  .col-row .tg .st{color:var(--slate)}.col-row .tg input:checked ~ .st{color:var(--green, #2ecc71)}
+  .col-row .tg.locked{cursor:default}
   .col-row:last-of-type{border-bottom:0}
   .col-row .what{font-size:.82rem;color:var(--slate2)}
   .sum{display:flex;justify-content:space-between;align-items:center;margin-top:1rem;padding:.8rem 1rem;border-radius:12px;border:1px solid var(--rim2);font-weight:700}
@@ -13,7 +24,7 @@
   .msgs .m{padding:.7rem .9rem;border-radius:12px;margin-bottom:.8rem;font-size:.86rem;border:1px solid var(--rim2)}
   .msgs .success{border-color:var(--green-border);color:var(--green);background:var(--green-dim)}
   .msgs .error{border-color:var(--red-border);color:var(--red);background:var(--red-dim)}
-  @media(max-width:700px){.col-row{grid-template-columns:1fr 90px}.col-row .what{grid-column:1/-1}}
+  @media(max-width:700px){.col-row{grid-template-columns:auto 1fr 80px}.col-row .what{grid-column:1/-1;order:-1}}
 </style>
 <div class="fin-head"><div>
   <div class="fin-eyebrow">Results</div>
@@ -23,13 +34,19 @@
 <div class="fin-grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
   <div class="panel"><div class="panel-h"><h3><i class="bi bi-ui-checks-grid"></i> Columns</h3><span class="hint">{% if saved %}Now: {{ scheme.summary }}{% else %}Using the default{% endif %}</span></div><div class="panel-b">
     <form method="post" class="fin-form" id="ca-form">{% csrf_token %}
-      {% for r in rows %}<div class="col-row">
+      <input type="hidden" name="toggles" value="1">
+      {% for r in rows %}<div class="col-row{% if not r.on %} off{% endif %}" data-row>
+        {% if r.key == 'exam' %}
+        <span class="tg locked" title="The examination is always part of the result"><input type="checkbox" checked disabled><span class="track"></span><span class="st">ON</span></span>
+        {% else %}
+        <label class="tg" title="Switch this column On or Off"><input type="checkbox" name="{{ r.key }}_on" value="1"{% if r.on %} checked{% endif %} aria-label="{{ r.name }} on or off"><span class="track"></span><span class="st">{% if r.on %}ON{% else %}OFF{% endif %}</span></label>
+        {% endif %}
         <span class="what">{{ r.name }}</span>
-        <input name="{{ r.key }}_label" value="{{ r.label }}" maxlength="24" placeholder="Name on the report card" aria-label="{{ r.name }} name">
+        <input type="text" name="{{ r.key }}_label" value="{{ r.label }}" maxlength="24" placeholder="Name on the report card" aria-label="{{ r.name }} name">
         <input type="number" name="{{ r.key }}_max" value="{{ r.max }}" min="0" max="100" class="mx" aria-label="{{ r.name }} out of">
       </div>{% endfor %}
       <div class="sum" id="sum"><span>Total</span><span id="sum-v"></span></div>
-      <p class="hint" style="margin:0">Set a column to 0 to leave it out. Columns must add up to 100.
+      <p class="hint" style="margin:0">Switch a column <b>On</b> to use it, or <b>Off</b> to leave it out of score entry and report cards. An Off column keeps its name and marks for when you switch it On again. The columns that are On must add up to 100.
         {% if term %}Marks already entered for {{ term.name }} must still fit — you can't lower a column below scores students already have.{% endif %}</p>
       <button class="fin-btn fin-btn-gold" type="submit">Save structure</button>
     </form>
@@ -43,9 +60,12 @@
 <script>
 (function(){
   var f=document.getElementById('ca-form'),box=document.getElementById('sum'),v=document.getElementById('sum-v');
-  function sum(){var t=0;f.querySelectorAll('.mx').forEach(function(i){t+=parseInt(i.value||0,10)||0});
+  function sum(){var t=0;f.querySelectorAll('[data-row]').forEach(function(row){
+      var cb=row.querySelector('input[type=checkbox]'), on=!cb||cb.checked, mx=row.querySelector('.mx');
+      row.classList.toggle('off',!on); var st=row.querySelector('.st'); if(st) st.textContent=on?'ON':'OFF';
+      if(on) t+=parseInt(mx.value||0,10)||0;});
     v.textContent=t+' / 100'+(t===100?' ✓':'');box.className='sum '+(t===100?'ok':'bad');}
-  f.addEventListener('input',sum);sum();
+  f.addEventListener('input',sum);f.addEventListener('change',sum);sum();
 })();
 </script>
 {% endblock %}

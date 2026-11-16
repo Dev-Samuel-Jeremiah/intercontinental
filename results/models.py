@@ -374,6 +374,13 @@ class AssessmentScheme(TenantModelMixin, models.Model):
     essay_max = models.PositiveSmallIntegerField(default=0)
     exam_label = models.CharField(max_length=24, default='Exam')
     exam_max = models.PositiveSmallIntegerField(default=70)
+    # A column switched Off has maximum 0 (left out everywhere); its marks are remembered here so switching it
+    # On again brings them back.
+    ca1_kept = models.PositiveSmallIntegerField(default=0)
+    ca2_kept = models.PositiveSmallIntegerField(default=0)
+    ca3_kept = models.PositiveSmallIntegerField(default=0)
+    essay_kept = models.PositiveSmallIntegerField(default=0)
+    exam_kept = models.PositiveSmallIntegerField(default=0)
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = TenantManager()

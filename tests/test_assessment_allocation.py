@@ -179,3 +179,60 @@ class AllocationTests(Base):
                                                f'cell_{self.english.id}_{self.jss1.id}': ''})
         self.assertEqual(list(StaffSubjectClass.objects.values_list('subject__name', flat=True)), ['Mathematics'])
         self.assertContains(self._get('/curriculum/allocation/'), 'TEACHER ONE')
+
+
+class OnOffColumnTests(Base):
+    """Each column has an On/Off switch: only On columns are used in score entry and on report cards; an Off
+    column keeps its name and marks for when it is switched On again."""
+
+    def form(self, **on):
+        data = {'toggles': '1', 'ca1_label': 'TRT', 'ca1_max': 10, 'ca2_label': 'Homework', 'ca2_max': 10,
+                'ca3_label': 'Class Part.', 'ca3_max': 10, 'essay_label': 'Essay', 'essay_max': 10,
+                'exam_label': 'Exam', 'exam_max': 70}
+        for key, value in on.items():
+            if value:
+                data[f'{key}_on'] = '1'
+        return data
+
+    def test_switch_off_and_on_again(self):
+        self.client.force_login(self.admin)
+        page = self._get('/results/assessment/')
+        self.assertContains(page, 'name="ca1_on" value="1" checked')
+        self.assertContains(page, 'name="essay_on" value="1" aria-label')            # essay is Off by default
+        # Homework Off, Essay On: still 100
+        r = self._post('/results/assessment/', self.form(ca1=True, ca3=True, essay=True), follow=True)
+        self.assertContains(r, 'Assessment structure saved')
+        scheme = AssessmentScheme.objects.get()
+        self.assertEqual([c['label'] for c in scheme.columns], ['TRT', 'Class Part.', 'Essay', 'Exam'])
+        self.assertEqual((scheme.ca2_max, scheme.ca2_kept, scheme.total), (0, 10, 100))
+        page = self._get('/results/assessment/')
+        self.assertContains(page, 'name="ca2_max" value="10"')                         # remembered while Off
+        self.assertNotContains(page, 'name="ca2_on" value="1" checked')
+        # Homework back On, Essay Off
+        self._post('/results/assessment/', self.form(ca1=True, ca2=True, ca3=True))
+        scheme.refresh_from_db()
+        self.assertEqual([c['label'] for c in scheme.columns], ['TRT', 'Homework', 'Class Part.', 'Exam'])
+        self.assertEqual((scheme.essay_max, scheme.essay_kept), (0, 10))
+
+    def test_only_on_columns_show_on_the_score_sheet(self):
+        self.client.force_login(self.admin)
+        self._post('/results/assessment/', self.form(ca1=True, ca3=True, essay=True))
+        page = self._get(f'/results/manual-scores/?class={self.jss1.id}&subject={self.maths.id}&term={self.term.id}')
+        self.assertContains(page, '<th>Essay<br><small>(10)</small></th>')
+        self.assertNotContains(page, '<th>Homework<br>')
+
+    def test_problems(self):
+        self.client.force_login(self.admin)
+        data = self.form(ca1=True, ca2=True, ca3=True)
+        data['ca2_max'] = 0
+        r = self._post('/results/assessment/', data, follow=True)
+        self.assertContains(r, 'Homework is switched On but has 0 marks')
+        r = self._post('/results/assessment/', self.form(ca1=True, ca2=True), follow=True)   # 90
+        self.assertContains(r, 'add up to 90')
+        self.assertFalse(AssessmentScheme.objects.exists())
+        data = self.form(ca1=True, ca2=True, ca3=True)
+        data['ca3_on'] = ''
+        data['ca1_max'] = 20                                                       # TRT 20 + HW 10 + Exam 70
+        self._result(ca3_score=5, exam_score=50)
+        r = self._post('/results/assessment/', data, follow=True)
+        self.assertContains(r, 'Class Part. is switched Off but 1 result already has marks in it')

@@ -32,8 +32,11 @@ PRESETS = {
 }
 
 
-def parse_form(data):
-    """{column: (label, max)} from posted fields, with clear errors."""
+def parse_form(data, kept=None):
+    """{column: (label, max)} from posted fields, with clear errors. A column switched Off (no `<key>_on`)
+    counts as 0; when `kept` is a dict, the marks typed for Off columns are put in it, to be remembered.
+    Without any `<key>_on` fields (older forms), a column is On when its marks are above 0."""
+    toggles = any(f'{k}_on' in data for k in AssessmentScheme.COLUMNS) or data.get('toggles') == '1'
     out = {}
     for key in AssessmentScheme.COLUMNS:
         label = (data.get(f'{key}_label') or '').strip()[:24]
@@ -43,9 +46,17 @@ def parse_form(data):
             raise AssessmentError('Maximum marks must be whole numbers.')
         if not 0 <= top <= 100:
             raise AssessmentError('Each column is out of 0 to 100.')
-        if top and not label:
+        on = key == 'exam' or (bool(data.get(f'{key}_on')) if toggles else top > 0)
+        name = label or AssessmentScheme.DEFAULTS[key][0]
+        if on and toggles and not top:
+            raise AssessmentError(f'{name} is switched On but has 0 marks. Give it some marks, or switch it Off.')
+        if on and top and not label:
             raise AssessmentError('Give every column you use a name.')
-        out[key] = (label or AssessmentScheme.DEFAULTS[key][0], top)
+        if not on:
+            if kept is not None:
+                kept[key] = top
+            top = 0
+        out[key] = (name, top)
     return out
 
 
@@ -73,21 +84,33 @@ def conflicts(tenant, term, structure):
     for key, (label, top) in structure.items():
         n = qs.filter(**{f'{key}_score__gt': top}).count()
         if n:
-            out[label] = n
+            out[label] = (n, top)
     return out
 
 
-def save(tenant, structure, term=None):
+def save(tenant, structure, term=None, kept=None):
+    """Save the structure. A column going Off remembers its marks (from `kept`, or its old maximum)."""
     check(structure)
     clash = conflicts(tenant, term, structure)
     if clash:
-        detail = ', '.join(f'{label} ({n})' for label, n in clash.items())
-        raise AssessmentError(f'Some scores entered this term are higher than the new maximum: {detail}. '
-                              'Correct those scores first, or change the structure at the start of next term.')
+        parts = []
+        for label, (n, top) in clash.items():
+            parts.append(f'{label} is switched Off but {n} result{"s" if n != 1 else ""} already '
+                         f'{"have" if n != 1 else "has"} marks in it' if top == 0 else
+                         f'{label} ({n} result{"s" if n != 1 else ""} above {top})')
+        raise AssessmentError('Some scores entered this term do not fit: ' + '; '.join(parts) + '. Clear or correct '
+                              'those scores in score entry first, or make this change at the start of next term.')
     scheme = AssessmentScheme.objects.filter(tenant=tenant).first() or AssessmentScheme(tenant=tenant)
     for key, (label, top) in structure.items():
+        old = getattr(scheme, f'{key}_max') if scheme.pk else 0
         setattr(scheme, f'{key}_label', label)
         setattr(scheme, f'{key}_max', top)
+        if top:
+            setattr(scheme, f'{key}_kept', 0)
+        elif kept and kept.get(key):
+            setattr(scheme, f'{key}_kept', kept[key])
+        elif old:
+            setattr(scheme, f'{key}_kept', old)             # switched Off: remember its marks
     scheme.save()
     return scheme
 
