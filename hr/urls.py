@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_reports
+from . import views, views_handbook, views_reports
 
 app_name = 'hr'
 
@@ -21,6 +21,8 @@ urlpatterns = [
     path('careers/', views.careers, name='careers'),
     path('careers/<int:pk>/', views.careers_apply, name='careers_apply'),
     path('me/', views.my_hr, name='my_hr'),
+    path('handbook/', views_handbook.handbook, name='handbook'),
+    path('handbook/<int:pk>/file/', views_handbook.handbook_file, name='handbook_file'),
     # Staff work reports
     path('reports/', views_reports.staff_reports, name='staff_reports'),
     path('reports/mine/', views_reports.my_reports, name='my_reports'),

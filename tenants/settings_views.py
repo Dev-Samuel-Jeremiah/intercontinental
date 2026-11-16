@@ -337,4 +337,13 @@ def school_settings(request):
                             for n, title in enumerate(WHY_CARDS, start=1)],
         'slide_limit':     SLIDE_LIMIT,
         'safety':          settings_for(tenant),
+        **_handbook_context(tenant),
     })
+
+
+def _handbook_context(tenant):
+    from hr.views_handbook import settings_context
+    try:
+        return settings_context(tenant)
+    except Exception:                                   # noqa: BLE001 — the settings page must always open
+        return {'handbook': None}

@@ -1,0 +1,145 @@
+{% extends "dashboard/base.html" %}
+{% load static %}
+{% block title %}Staff Handbook{% endblock %}
+{% block breadcrumb %}Staff Handbook{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .hb-layout{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:20px;align-items:start}
+  .hb-viewer{border-radius:18px;overflow:hidden;background:var(--surface2);box-shadow:inset 0 0 0 1px var(--rim2)}
+  .hb-viewer iframe{display:block;width:100%;height:78vh;min-height:520px;border:0;background:#525659}
+  .hb-pages{height:78vh;min-height:520px;overflow:auto;background:#3b3f45;padding:14px;display:flex;flex-direction:column;align-items:center;gap:14px;scroll-behavior:smooth}
+  .hb-pages canvas{display:block;width:100%;max-width:900px;height:auto;background:#fff;box-shadow:0 4px 18px rgba(0,0,0,.45);border-radius:4px}
+  .hb-tools{display:flex;align-items:center;justify-content:space-between;gap:.6rem;padding:.55rem .9rem;border-bottom:1px solid var(--rim2);font-size:.8rem;color:var(--slate2)}
+  .hb-tools button{background:var(--surface3);border:1px solid var(--rim2);color:var(--white);border-radius:8px;padding:.3rem .65rem;cursor:pointer;font:inherit}
+  .hb-loading{color:#e7e9ee;font-size:.9rem;padding:2rem 0}
+  .hb-side{display:grid;gap:16px}
+  .hb-card{border-radius:18px;padding:1.15rem 1.2rem;background:var(--surface2);box-shadow:inset 0 0 0 1px var(--rim2)}
+  .hb-card h3{margin:0 0 .6rem;font-size:.95rem;color:var(--white);display:flex;gap:.5rem;align-items:center}
+  .hb-card p{margin:.2rem 0;font-size:.84rem;color:var(--slate2);line-height:1.5}
+  .hb-card label{display:block;font-size:.72rem;font-weight:600;color:var(--slate);margin:.65rem 0 .25rem}
+  .hb-card input[type=text],.hb-card input[type=file]{width:100%;box-sizing:border-box;padding:.55rem .7rem;border-radius:10px;
+     background:rgba(0,0,0,.2);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.85rem}
+  .hb-card label.hb-check{display:flex;gap:.55rem;align-items:flex-start;font-size:.84rem;font-weight:500;color:var(--white);margin:.7rem 0;line-height:1.45}
+  .hb-check input{width:auto;margin-top:.2rem}
+  .hb-done{display:flex;gap:.6rem;align-items:flex-start;padding:.8rem .9rem;border-radius:12px;background:var(--green-dim);color:var(--green);font-size:.85rem}
+  .hb-btns{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.6rem}
+  .hb-list{max-height:260px;overflow:auto;margin-top:.4rem;display:grid;gap:.3rem}
+  .hb-list div{display:flex;justify-content:space-between;gap:.5rem;font-size:.8rem;color:var(--slate2);padding:.3rem .1rem;border-bottom:1px solid var(--rim)}
+  .hb-list b{color:var(--white);font-weight:600}
+  .hb-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:.5rem 0}
+  .hb-bar i{display:block;height:100%;background:linear-gradient(90deg,#f4d21f,#ffe066)}
+  .hb-empty{text-align:center;padding:3.5rem 1.2rem;color:var(--slate)}
+  .hb-empty i{font-size:2.6rem;display:block;margin-bottom:.7rem;color:var(--gold-ink, var(--champagne))}
+  details.hb-more summary{cursor:pointer;font-size:.82rem;font-weight:600;color:var(--gold-ink, var(--champagne));margin-top:.7rem}
+  @media (max-width:980px){.hb-layout{grid-template-columns:1fr}.hb-viewer iframe{height:70vh}}
+</style>
+
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Staff</div>
+  <h1 class="fin-title">Staff <em>handbook</em></h1>
+  <p class="fin-sub">{% if book %}{{ book.title }}{% if book.version %} · {{ book.version }}{% endif %} · uploaded {{ book.uploaded_at|date:"j F Y" }}. Read it here, download a copy, and confirm you have read it.{% else %}The school's rules, policies and procedures for all staff.{% endif %}</p>
+</div>
+{% if book %}<div style="display:flex;gap:.6rem;flex-wrap:wrap">
+  <a class="fin-btn" href="{% url 'hr:handbook_file' book.pk %}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open full screen</a>
+  <a class="fin-btn fin-btn-gold" href="{% url 'hr:handbook_file' book.pk %}?download=1"><i class="bi bi-download"></i> Download PDF</a>
+</div>{% endif %}</div>
+
+{% if book %}
+<div class="hb-layout">
+  <div class="hb-viewer" id="hbViewer" data-src="{% url 'hr:handbook_file' book.pk %}">
+    <div class="hb-tools"><span id="hbInfo">Opening the handbook…</span>
+      <span><button type="button" id="hbOut" aria-label="Smaller">−</button> <button type="button" id="hbIn" aria-label="Bigger">+</button></span></div>
+    <div class="hb-pages" id="hbPages"><div class="hb-loading"><i class="bi bi-hourglass-split"></i> Loading pages…</div></div>
+  </div>
+  <div class="hb-side">
+    {% if me %}
+    <div class="hb-card" id="accept">
+      <h3><i class="bi bi-pen"></i> Declaration of acceptance</h3>
+      {% if mine %}
+        <div class="hb-done"><i class="bi bi-check-circle-fill"></i><span>You confirmed you have read and accept this handbook on {{ mine.at|date:"j F Y, g:i A" }}, signed as <b>{{ mine.signed_name }}</b>.</span></div>
+      {% else %}
+        <p>After reading the handbook, confirm that you have received, read and understood it, and agree to abide by it.</p>
+        <form method="post">{% csrf_token %}
+          <input type="hidden" name="action" value="acknowledge">
+          <label class="hb-check"><input type="checkbox" name="agree" value="1" required> I have received, read and understood the {{ book.title }}, and I agree to abide by all the policies and rules in it.</label>
+          <label for="signed_name">Type your full name as your signature</label>
+          <input id="signed_name" type="text" name="signed_name" value="{{ me.full_name }}" required maxlength="255">
+          <div class="hb-btns"><button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2-circle"></i> I accept</button></div>
+        </form>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if admin %}
+    <div class="hb-card">
+      <h3><i class="bi bi-people"></i> Who has accepted</h3>
+      {% with done=signed|length waiting=unsigned|length %}
+      <p><b style="color:var(--white)">{{ done }}</b> of {{ done|add:waiting }} staff have accepted this version.</p>
+      <div class="hb-bar"><i style="width:{% if done|add:waiting %}{% widthratio done done|add:waiting 100 %}{% else %}0{% endif %}%"></i></div>
+      {% endwith %}
+      {% if unsigned %}<details class="hb-more" open><summary>Not yet accepted ({{ unsigned|length }})</summary>
+        <div class="hb-list">{% for s in unsigned %}<div><b>{{ s.full_name }}</b><span>{{ s.get_role_display }}</span></div>{% endfor %}</div></details>{% endif %}
+      {% if signed %}<details class="hb-more"><summary>Accepted ({{ signed|length }})</summary>
+        <div class="hb-list">{% for s, a in signed %}<div><b>{{ s.full_name }}</b><span>{{ a.at|date:"j M Y" }}</span></div>{% endfor %}</div></details>{% endif %}
+    </div>
+    <div class="hb-card">
+      <h3><i class="bi bi-arrow-repeat"></i> Upload a new version</h3>
+      <p>Staff are asked to accept each new version again.</p>
+      {% include "hr/_handbook_upload.html" %}
+      <form method="post" onsubmit="return confirm('Remove the staff handbook? Staff will no longer see it.')" style="margin-top:.6rem">{% csrf_token %}
+        <input type="hidden" name="action" value="remove">
+        <button class="fin-btn fin-btn-sm fin-btn-danger" type="submit"><i class="bi bi-trash3"></i> Remove the handbook</button>
+      </form>
+    </div>
+    {% endif %}
+    <p class="hint" style="margin:0;font-size:.78rem">Scroll inside the handbook to read every page. Use <b>Download PDF</b> to keep a copy on your phone or computer.</p>
+  </div>
+</div>
+{% else %}
+<div class="panel hb-empty">
+  <i class="bi bi-book-half"></i>
+  {% if admin %}
+    <p style="margin:0 0 1rem">No handbook yet. Upload the staff handbook (PDF) and every member of staff can read and download it here.</p>
+    <div style="max-width:420px;margin:0 auto;text-align:left" class="hb-card">{% include "hr/_handbook_upload.html" %}</div>
+  {% else %}
+    The school has not uploaded the staff handbook yet.
+  {% endif %}
+</div>
+{% endif %}
+{% if book %}
+<script src="{% static 'vendor/pdfjs/pdf.min.js' %}"></script>
+<script>
+(function () {
+  var box = document.getElementById('hbViewer'), pages = document.getElementById('hbPages'), info = document.getElementById('hbInfo');
+  if (!box || !window.pdfjsLib) { fallback(); return; }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "{% static 'vendor/pdfjs/pdf.worker.min.js' %}";
+  var doc = null, zoom = 1;
+  function fallback() {
+    if (!box) return;
+    pages.outerHTML = '<iframe src="' + box.dataset.src + '#view=FitH" title="Staff handbook"></iframe>';
+    if (info) info.textContent = 'If the handbook does not show, use Download PDF.';
+  }
+  async function render() {
+    pages.innerHTML = '';
+    var width = Math.min(pages.clientWidth - 28, 900) * zoom, ratio = window.devicePixelRatio || 1;
+    for (var n = 1; n <= doc.numPages; n++) {
+      var page = await doc.getPage(n), base = page.getViewport({scale: 1});
+      var vp = page.getViewport({scale: (width / base.width) * ratio});
+      var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      c.style.maxWidth = 'none'; c.style.width = (vp.width / ratio) + 'px';
+      c.setAttribute('aria-label', 'Page ' + n);
+      pages.appendChild(c);
+      await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+    }
+  }
+  pdfjsLib.getDocument(box.dataset.src).promise.then(function (d) {
+    doc = d; info.textContent = d.numPages + ' page' + (d.numPages === 1 ? '' : 's');
+    return render();
+  }).catch(fallback);
+  document.getElementById('hbIn').addEventListener('click', function () { if (doc && zoom < 2) { zoom += .25; render(); } });
+  document.getElementById('hbOut').addEventListener('click', function () { if (doc && zoom > .5) { zoom -= .25; render(); } });
+})();
+</script>
+{% endif %}
+{% endblock %}

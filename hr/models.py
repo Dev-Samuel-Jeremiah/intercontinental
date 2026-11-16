@@ -281,3 +281,35 @@ class StaffReport(TenantModelMixin, models.Model):
     @property
     def editable(self):
         return self.status != self.REVIEWED
+
+
+class StaffHandbook(TenantModelMixin, models.Model):
+    """The school's staff handbook (a PDF). The newest upload is the current one; staff read it, download it
+    and confirm they have read and accept it."""
+    title = models.CharField(max_length=120, default='Staff Handbook')
+    version = models.CharField(max_length=40, blank=True)
+    file = models.FileField(upload_to=_upload, storage=_private)
+    size = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='+')
+    uploaded_at = models.DateTimeField(auto_now_add=True)
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['-uploaded_at', '-pk']
+
+    def __str__(self):
+        return f'{self.title} {self.version}'.strip()
+
+
+class HandbookAcknowledgement(TenantModelMixin, models.Model):
+    """A member of staff confirms they have received, read and accept a version of the handbook."""
+    handbook = models.ForeignKey(StaffHandbook, on_delete=models.CASCADE, related_name='acknowledgements')
+    staff = models.ForeignKey('users.Staff', on_delete=models.CASCADE, related_name='handbook_acknowledgements')
+    signed_name = models.CharField(max_length=255)
+    at = models.DateTimeField(auto_now_add=True)
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['-at']
+        constraints = [models.UniqueConstraint(fields=['handbook', 'staff'], name='one_handbook_ack_per_staff')]

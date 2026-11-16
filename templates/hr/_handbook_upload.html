@@ -1,0 +1,12 @@
+{# Upload form for the staff handbook page (General Settings has its own card). #}
+<form method="post" action="{% url 'hr:handbook' %}" enctype="multipart/form-data" class="hb-upload">{% csrf_token %}
+  <input type="hidden" name="action" value="upload">
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <label for="hb_file">Handbook file (PDF, up to 20 MB)</label>
+  <input id="hb_file" type="file" name="handbook" accept="application/pdf,.pdf" required>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:.6rem">
+    <div><label for="hb_title">Title</label><input id="hb_title" type="text" name="title" maxlength="120" value="{% if book %}{{ book.title }}{% else %}Staff Handbook{% endif %}"></div>
+    <div><label for="hb_version">Version (optional)</label><input id="hb_version" type="text" name="version" maxlength="40" placeholder="e.g. 2026, Version 2.0"></div>
+  </div>
+  <div style="margin-top:.7rem"><button class="fin-btn fin-btn-gold btn btn-gold" type="submit"><i class="bi bi-upload"></i> Upload handbook</button></div>
+</form>
