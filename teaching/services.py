@@ -236,6 +236,54 @@ def give_points(staff, students, category, note='', day=None, house_points=True)
     return out
 
 
+def can_change_points(staff, entry, admin=False):
+    """The teacher who recorded an entry, or an administrator, may change or delete it."""
+    return admin or (entry.staff_id is not None and entry.staff_id == staff.pk)
+
+
+def _house_point_for(entry):
+    """The house point a praise entry earned (house points are not linked to the entry, so match them)."""
+    from users.models import HousePoint
+    if entry.points <= 0:
+        return None
+    label = dict(BehaviourEntry.POSITIVE + BehaviourEntry.NEGATIVE).get(entry.category, '')
+    q = HousePoint.objects.filter(tenant_id=entry.tenant_id, student_id=entry.student_id, points=1, reason=label,
+                                  awarded_on=entry.date)
+    if entry.staff_id and entry.staff.user_id:
+        q = q.filter(awarded_by_id=entry.staff.user_id)
+    return q.order_by('created_at').first()
+
+
+def edit_points(entry, category, note=''):
+    """Change the reason or note of a behaviour entry; the house point follows praise ↔ concern changes."""
+    from users.models import HousePoint
+    labels = dict(BehaviourEntry.POSITIVE + BehaviourEntry.NEGATIVE)
+    if category not in labels:
+        raise TeachError('Choose a reason.')
+    house_point = _house_point_for(entry)
+    positive = category in POSITIVE_KEYS
+    entry.category, entry.points, entry.note = category, 1 if positive else -1, (note or '').strip()[:255]
+    entry.save(update_fields=['category', 'points', 'note'])
+    if house_point and not positive:
+        house_point.delete()
+    elif house_point:
+        house_point.reason = labels[category]
+        house_point.save(update_fields=['reason'])
+    elif positive and entry.student.house_id:
+        HousePoint.objects.create(tenant_id=entry.tenant_id, house_id=entry.student.house_id, points=1,
+                                  reason=labels[category], student=entry.student, awarded_on=entry.date,
+                                  awarded_by=entry.staff.user if entry.staff_id else None)
+    return entry
+
+
+def delete_points(entry):
+    """Remove a behaviour entry, and the house point it earned."""
+    house_point = _house_point_for(entry)
+    if house_point:
+        house_point.delete()
+    entry.delete()
+
+
 def behaviour_summary(students, days=30):
     since = timezone.localdate() - timedelta(days=days)
     rows = BehaviourEntry.objects.filter(student__in=students, date__gte=since).values('student_id').annotate(

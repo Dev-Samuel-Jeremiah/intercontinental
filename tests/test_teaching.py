@@ -129,6 +129,53 @@ class BehaviourAndCommentTests(Base):
         self.assertIn('Kindness', html)
         self.assertEqual(BehaviourEntry.objects.count(), 2)
 
+    def test_edit_and_delete_an_entry(self):
+        blue = House.objects.create(tenant=self.school, name='Blue')
+        self.ada.house = blue
+        self.ada.save()
+        entry = svc.give_points(self.teacher, [self.ada], 'KIND')[0]
+        self.assertEqual(HousePoint.objects.count(), 1)
+        self.client.force_login(self.t_user)
+        page = self._get(f'/teaching/behaviour/?class={self.jss1.pk}')
+        self.assertContains(page, f'data-id="{entry.pk}"')
+        self._post('/teaching/behaviour/', {'class_id': self.jss1.pk, 'action': 'edit', 'entry': entry.pk,
+                                            'category': 'EFFORT', 'note': 'Fixed'})
+        self.again()
+        entry.refresh_from_db()
+        self.assertEqual((entry.category, entry.note, entry.points), ('EFFORT', 'Fixed', 1))
+        self.assertEqual(HousePoint.objects.get().reason, 'Great effort')
+        self._post('/teaching/behaviour/', {'class_id': self.jss1.pk, 'action': 'edit', 'entry': entry.pk,
+                                            'category': 'LATE'})          # praise → concern: house point goes
+        self.again()
+        entry.refresh_from_db()
+        self.assertEqual(entry.points, -1)
+        self.assertFalse(HousePoint.objects.exists())
+        self._post('/teaching/behaviour/', {'class_id': self.jss1.pk, 'action': 'edit', 'entry': entry.pk,
+                                            'category': 'HELP'})          # concern → praise: house point back
+        self.again()
+        self.assertEqual(HousePoint.objects.get().reason, 'Helping others')
+        self._post('/teaching/behaviour/', {'class_id': self.jss1.pk, 'action': 'delete', 'entry': entry.pk})
+        self.again()
+        self.assertFalse(BehaviourEntry.objects.exists())
+        self.assertFalse(HousePoint.objects.exists())
+
+    def test_only_the_recorder_or_an_admin_can_change(self):
+        StaffSubjectClass.objects.create(tenant=self.school, staff=self.other, subject=self.maths,
+                                         school_class=self.jss1)
+        entry = svc.give_points(self.teacher, [self.ada], 'LATE')[0]
+        self.client.force_login(self.o_user)
+        self.assertNotContains(self._get(f'/teaching/behaviour/?class={self.jss1.pk}'), f'data-id="{entry.pk}"')
+        self._post('/teaching/behaviour/', {'class_id': self.jss1.pk, 'action': 'delete', 'entry': entry.pk})
+        self.again()
+        self.assertTrue(BehaviourEntry.objects.filter(pk=entry.pk).exists())
+        Staff.objects.create(user=self.admin, tenant=self.school, full_name='THE HEAD', role='ADMIN')
+        self.client.force_login(self.admin)
+        self._post('/teaching/behaviour/', {'class_id': self.jss1.pk, 'action': 'edit', 'entry': entry.pk,
+                                            'category': 'UNIFORM'})
+        self.again()
+        entry.refresh_from_db()
+        self.assertEqual(entry.category, 'UNIFORM')
+
     def test_comment_bank_to_report_remarks(self):
         svc.ensure_comments(self.school)
         tpl = CommentTemplate.objects.filter(band='GOOD').first()

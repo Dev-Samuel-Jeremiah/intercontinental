@@ -219,6 +219,22 @@ def behaviour(request):
     classes = _classes(request)
     cls = next((c for c in classes if str(c.pk) == (request.POST.get('class_id') or request.GET.get('class'))),
                classes[0] if classes else None)
+    if request.method == 'POST' and cls and request.POST.get('action') in ('edit', 'delete'):
+        entry = BehaviourEntry.objects.filter(pk=request.POST.get('entry'), student__class_assigned=cls) \
+            .select_related('student', 'staff').first()
+        if entry is None or not svc.can_change_points(request.me, entry, request.admin):
+            messages.error(request, 'Only the teacher who recorded it, or an administrator, can change that entry.')
+        elif request.POST['action'] == 'delete':
+            name = entry.student.full_name
+            svc.delete_points(entry)
+            messages.success(request, f'Entry for {name} deleted.')
+        else:
+            try:
+                svc.edit_points(entry, request.POST.get('category'), request.POST.get('note'))
+                messages.success(request, f'Entry for {entry.student.full_name} updated.')
+            except svc.TeachError as problem:
+                messages.error(request, str(problem))
+        return redirect(f'{request.path}?class={cls.pk}')
     if request.method == 'POST' and cls:
         students = list(Student.objects.filter(class_assigned=cls, pk__in=request.POST.getlist('students')))
         try:
@@ -228,10 +244,12 @@ def behaviour(request):
             messages.error(request, str(problem))
         return redirect(f'{request.path}?class={cls.pk}')
     students = svc.class_students(cls) if cls else []
+    recent = list(BehaviourEntry.objects.filter(student__in=students).select_related('student', 'staff')[:25])
+    for entry in recent:
+        entry.can_change = svc.can_change_points(request.me, entry, request.admin)
     return render(request, 'teaching/behaviour.html', {
         'classes': classes, 'cls': cls, 'summary': svc.behaviour_summary(students) if students else [],
-        'positive': BehaviourEntry.POSITIVE, 'negative': BehaviourEntry.NEGATIVE,
-        'recent': BehaviourEntry.objects.filter(student__in=students).select_related('student', 'staff')[:25]})
+        'positive': BehaviourEntry.POSITIVE, 'negative': BehaviourEntry.NEGATIVE, 'recent': recent})
 
 
 # ─────────────────────────────────────────────────────────────────────────────

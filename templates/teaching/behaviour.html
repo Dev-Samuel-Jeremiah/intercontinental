@@ -21,8 +21,43 @@
     <div><label>Note (optional)</label><input name="note" maxlength="255"></div>
     <button class="fin-btn fin-btn-gold" type="submit">Record</button>
     <h3 style="margin:1.2rem 0 .4rem">Recent</h3>
-    {% for b in recent %}<p style="margin:.2rem 0;font-size:.85rem">{% if b.points > 0 %}<span class="chip green">+1</span>{% else %}<span class="chip red">−1</span>{% endif %} {{ b.student.full_name }} — {{ b.get_category_display }} <small class="hint">{{ b.date|date:"j M" }}{% if b.staff %}, {{ b.staff.full_name }}{% endif %}</small></p>{% empty %}<p class="empty">Nothing yet.</p>{% endfor %}
+    {% for b in recent %}<div class="bh-row">{% if b.points > 0 %}<span class="chip green">+1</span>{% else %}<span class="chip red">−1</span>{% endif %}
+      <span class="bh-txt">{{ b.student.full_name }} — {{ b.get_category_display }}{% if b.note %} <i class="hint">“{{ b.note }}”</i>{% endif %} <small class="hint">{{ b.date|date:"j M" }}{% if b.staff %}, {{ b.staff.full_name }}{% endif %}</small></span>
+      {% if b.can_change %}<button type="button" class="fin-btn fin-btn-sm bh-edit" data-id="{{ b.pk }}" data-cat="{{ b.category }}" data-note="{{ b.note }}" data-name="{{ b.student.full_name }}"><i class="bi bi-pencil"></i> Edit</button>{% endif %}</div>{% empty %}<p class="empty">Nothing yet.</p>{% endfor %}
   </div>
 </form>
+<dialog id="bh-dlg" class="bh-dlg">
+  <form method="post" class="fin-form">{% csrf_token %}<input type="hidden" name="class_id" value="{{ cls.pk }}"><input type="hidden" name="entry" id="bh-entry">
+    <h3 style="margin:0 0 .2rem">Edit entry</h3><p class="hint" id="bh-name" style="margin:0 0 .8rem"></p>
+    <div><label>Reason</label><select name="category" id="bh-cat">
+      <optgroup label="Praise">{% for k, l in positive %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</optgroup>
+      <optgroup label="Concern">{% for k, l in negative %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</optgroup></select></div>
+    <div style="margin-top:.6rem"><label>Note (optional)</label><input name="note" id="bh-note" maxlength="255"></div>
+    <div class="bh-acts">
+      <button class="fin-btn fin-btn-gold" type="submit" name="action" value="edit">Save changes</button>
+      <button class="fin-btn" type="button" onclick="document.getElementById('bh-dlg').close()">Cancel</button>
+      <button class="fin-btn bh-del" type="submit" name="action" value="delete" formnovalidate onclick="return confirm('Delete this entry? Any house point it earned is removed too.')"><i class="bi bi-trash"></i> Delete</button>
+    </div>
+  </form>
+</dialog>
+<style>
+.bh-row{display:flex;align-items:center;gap:.5rem;margin:.25rem 0;font-size:.85rem}.bh-txt{flex:1;min-width:0}
+.bh-edit{flex:none;padding:.2rem .55rem!important;font-size:.75rem!important}
+.bh-dlg{width:min(420px,calc(100vw - 32px));border:1px solid var(--rim,rgba(255,255,255,.15));border-radius:18px;padding:1.3rem;background:#101a45;color:#fff}
+.bh-dlg::backdrop{background:rgba(0,0,0,.55);backdrop-filter:blur(3px)}
+.bh-dlg select option,.bh-dlg optgroup{background:#101a45;color:#fff}
+.bh-acts{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem}.bh-del{margin-left:auto;color:#ff9a9a!important;border-color:rgba(255,107,107,.4)!important}
+</style>
+<script>
+document.querySelectorAll('.bh-edit').forEach(function (b) {
+  b.addEventListener('click', function () {
+    document.getElementById('bh-entry').value = b.dataset.id;
+    document.getElementById('bh-cat').value = b.dataset.cat;
+    document.getElementById('bh-note').value = b.dataset.note;
+    document.getElementById('bh-name').textContent = b.dataset.name;
+    document.getElementById('bh-dlg').showModal();
+  });
+});
+</script>
 {% else %}<div class="panel"><div class="panel-b"><p class="empty">You have no classes yet.</p></div></div>{% endif %}
 {% endblock %}
