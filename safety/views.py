@@ -561,13 +561,27 @@ def phone_clock(request):
         return _deny(request, 'staff can clock in')
     if request.method == 'POST':
         from . import clock_devices as phones
+        from . import clock_selfie as selfies
         device_id, new_phone = phones.device_of(request)
         cfg = svc.settings_for(request.tenant)
+        selfie = None
         try:
             phones.check(staff, device_id, cfg)
+            score = None
+            if selfies.required(cfg):
+                try:
+                    selfie = selfies.read(request.FILES.get('selfie'))
+                    score, _first = selfies.verify(staff, selfie, cfg)
+                except selfies.SelfieRejected as problem:
+                    if problem.suspicious:
+                        selfies.record_attempt(staff, selfie, problem, request, device_id=device_id, method='PHONE')
+                    raise clock.ClockError(str(problem))
             log = clock.clock_by_phone(staff, request.POST.get('lat'), request.POST.get('lng'),
                                        request.POST.get('accuracy'))
             phones.stamp(log, request, device_id, cfg)
+            if selfie:
+                selfies.attach(log, selfie, score)
+            selfies.purge_old(request.tenant, cfg)
             response = JsonResponse({'ok': True, 'direction': log.get_direction_display(),
                                      'time': timezone.localtime(log.scanned_at).strftime('%-I:%M %p'),
                                      'distance': log.distance_m})

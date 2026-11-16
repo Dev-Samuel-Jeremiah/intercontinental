@@ -29,6 +29,14 @@ class SafetySettings(TenantModelMixin, models.Model):
     school_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     clock_radius_m = models.PositiveIntegerField(default=150,
                                                  help_text='How close to the school a phone must be.')
+    SELFIE_CHOICES = [('OFF', 'Off'), ('PHOTO', 'Take a photo (administrators review)'),
+                      ('MATCH', 'Take a photo and match the face')]
+    clock_selfie = models.CharField(
+        max_length=5, choices=SELFIE_CHOICES, default='OFF',
+        help_text="Staff take a selfie when they clock in. The first one is kept as their face; later ones are "
+                  "compared with it.")
+    clock_selfie_keep_days = models.PositiveSmallIntegerField(
+        default=60, help_text='Clock-in selfies are deleted after this many days (the reference face is kept).')
     clock_one_person_per_phone = models.BooleanField(
         default=True, help_text='A phone used to clock in one member of staff cannot clock in anyone else that day.')
     clock_own_phone_only = models.BooleanField(

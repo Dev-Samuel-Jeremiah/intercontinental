@@ -322,14 +322,23 @@ def reception_clock(request, uid):
     def done(response):                                     # the phone keeps its own code on every answer
         return phones.remember_phone(response, request, device_id, new_phone)
 
+    from safety import clock_selfie as selfies
+    cfg = settings_for(station.tenant)
+    data = request.POST if request.method == 'POST' else request.GET
+    need_location = cfg.qr_on_premises and not data.get('lat')
+    need_selfie = selfies.required(cfg) and 'selfie' not in request.FILES
+    if need_location or need_selfie:
+        if as_json:
+            return done(JsonResponse({'ok': False, 'need_location': need_location, 'need_selfie': need_selfie,
+                                      'message': 'Take a selfie to clock in.' if need_selfie else
+                                      'This code works only on school grounds. Allow location and scan again.'}))
+        from .models import StaffFace
+        return done(render(request, 'idcards/reception_check.html', {
+            'station': station, 'staff': staff, 'need_location': cfg.qr_on_premises,
+            'need_selfie': selfies.required(cfg), 'first_face': not StaffFace.objects.filter(staff=staff).exists(),
+            'keep_days': cfg.clock_selfie_keep_days}))
     position = None
-    if settings_for(station.tenant).qr_on_premises:          # a photo of the code is no use away from school
-        data = request.POST if request.method == 'POST' else request.GET
-        if not data.get('lat'):
-            if as_json:
-                return done(JsonResponse({'ok': False, 'need_location': True,
-                                          'message': 'This code works only on school grounds. Allow location and scan again.'}))
-            return done(render(request, 'idcards/reception_locate.html', {'station': station}))
+    if cfg.qr_on_premises:                                   # a photo of the code is no use away from school
         try:
             position = on_school_grounds(settings_for(station.tenant), data.get('lat'), data.get('lng'),
                                          data.get('accuracy'))
@@ -339,7 +348,6 @@ def reception_clock(request, uid):
             return done(render(request, 'idcards/scan_error.html', {
                 'message': str(problem), 'eyebrow': 'Not on school grounds', 'icon': 'bi-geo-alt',
                 'help': 'This code works only at school. If you are at school, turn on GPS / location and scan again.'}))
-    cfg = settings_for(station.tenant)
     try:
         phones.check(staff, device_id, cfg)                 # one person per phone; own phone only
     except phones.DeviceRefused as problem:
@@ -349,6 +357,20 @@ def reception_clock(request, uid):
         return done(render(request, 'idcards/scan_error.html', {
             'message': str(problem), 'eyebrow': 'Use your own phone', 'icon': 'bi-phone',
             'help': 'The school has been told about this attempt.'}))
+    selfie, score = None, None
+    if selfies.required(cfg):                               # a live selfie; compared with their face when matching
+        try:
+            selfie = selfies.read(request.FILES.get('selfie'))
+            score, _first = selfies.verify(staff, selfie, cfg)
+        except selfies.SelfieRejected as problem:
+            if problem.suspicious:
+                selfies.record_attempt(staff, selfie, problem, request, device_id=device_id, method='QR',
+                                       station=station, position=position)
+            if as_json:
+                return done(JsonResponse({'ok': False, 'face': True, 'message': str(problem)}))
+            return done(render(request, 'idcards/scan_error.html', {
+                'message': str(problem), 'eyebrow': 'Face check', 'icon': 'bi-person-bounding-box',
+                'help': 'Scan the code again to take a new photo.'}))
     try:
         log = record_staff_clock(staff, station=station, position=position)
     except ClockClosed as closed:
@@ -356,6 +378,9 @@ def reception_clock(request, uid):
             return done(JsonResponse({'ok': False, 'message': str(closed)}))
         return done(render(request, 'idcards/scan_error.html', {'message': str(closed)}))
     phones.stamp(log, request, device_id, cfg)
+    if selfie and not getattr(log, 'repeat', False):
+        selfies.attach(log, selfie, score)
+    selfies.purge_old(station.tenant, cfg)
     if request.GET.get('format') == 'json':
         return done(JsonResponse(_scan_json(log, staff.full_name, 'Staff clock')))
     return done(render(request, 'idcards/reception_clock_result.html', {'log': log, 'staff': staff}))
@@ -416,6 +441,41 @@ def staff_attendance_log(request):
     from security.models import AuditEvent
     from .models import StaffClockDevice
     tenant = get_current_tenant()
+    from safety import clock_selfie as selfies
+    from .models import ClockAttempt, StaffFace
+    action = request.POST.get('action') if request.method == 'POST' else ''
+    if action in ('accept_attempt', 'accept_reference', 'dismiss_attempt'):
+        attempt = ClockAttempt.objects.filter(pk=request.POST.get('attempt'), status=ClockAttempt.PENDING) \
+            .select_related('staff').first()
+        if attempt:
+            from security import services as svc
+            if action == 'dismiss_attempt':
+                attempt.status, attempt.decided_by, attempt.decided_at = ClockAttempt.DISMISSED, request.user, timezone.now()
+                attempt.save(update_fields=['status', 'decided_by', 'decided_at'])
+                messages.success(request, f'Dismissed: {attempt.staff.full_name} was not clocked in.')
+            else:
+                log = selfies.accept(attempt, request.user)
+                note = ''
+                if action == 'accept_reference':
+                    try:
+                        selfies.make_reference(attempt)
+                        note = ' This photo is now their face for future clock-ins.'
+                    except Exception:                       # noqa: BLE001 — e.g. no clear face in the photo
+                        note = ' The photo could not be used as their face.'
+                messages.success(request, f'{attempt.staff.full_name} was clocked {log.get_direction_display().lower()} '
+                                          f'at {timezone.localtime(attempt.created_at):%-I:%M %p}.{note}')
+            svc.log_event('CLOCK_FACE_REVIEW', f'Face check for {attempt.staff.full_name} '
+                                               f'{"dismissed" if action == "dismiss_attempt" else "accepted"}',
+                          request=request, category='ACCESS')
+        return redirect(reverse('idcards:staff_attendance_log') + '#faces')
+    if action == 'reset_face':
+        face = StaffFace.objects.filter(pk=request.POST.get('face')).select_related('staff').first()
+        if face:
+            name = face.staff.full_name
+            face.photo.delete(save=False)
+            face.delete()
+            messages.success(request, f"{name}'s face was reset. Their next clock-in selfie becomes their face.")
+        return redirect(reverse('idcards:staff_attendance_log') + '#faces')
     if request.method == 'POST' and request.POST.get('action') == 'reset_phone':
         reg = StaffClockDevice.objects.filter(pk=request.POST.get('device')).select_related('staff').first()
         if reg:
@@ -446,4 +506,32 @@ def staff_attendance_log(request):
         'flags': phones.suspicious(tenant, day - timedelta(days=30), day),
         'refused': AuditEvent.objects.filter(tenant=tenant, action='CLOCK_REFUSED', at__date=day).order_by('-at')[:50],
         'phones': StaffClockDevice.objects.filter(tenant=tenant).select_related('staff').order_by('staff__full_name'),
+        'attempts': ClockAttempt.objects.filter(tenant=tenant, status=ClockAttempt.PENDING).select_related('staff')[:50],
+        'faces_list': StaffFace.objects.filter(tenant=tenant).select_related('staff').order_by('staff__full_name'),
+        'reference': {f.staff_id: f for f in StaffFace.objects.filter(tenant=tenant)},
+        'faces_ready': __import__('safety.faces', fromlist=['available']).available(),
     })
+
+
+@login_required
+def clock_photo(request, kind, pk):
+    """A clock-in selfie, a refused attempt's photo, or a reference face. Administrators only."""
+    if not _is_admin(request.user):
+        raise Http404
+    from .models import ClockAttempt, StaffFace
+    model, field = {'log': (StaffClockLog, 'selfie'), 'attempt': (ClockAttempt, 'selfie'),
+                    'face': (StaffFace, 'photo')}.get(kind, (None, None))
+    if model is None:
+        raise Http404
+    obj = get_object_or_404(model, pk=pk, tenant=get_current_tenant())
+    f = getattr(obj, field)
+    if not f:
+        raise Http404
+    try:
+        handle = f.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404
+    from django.http import FileResponse
+    response = FileResponse(handle, content_type='image/jpeg')
+    response['Cache-Control'] = 'private, max-age=600'
+    return response

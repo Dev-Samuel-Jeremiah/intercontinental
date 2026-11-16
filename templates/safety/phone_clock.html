@@ -9,6 +9,9 @@
   .clk-btn[disabled]{opacity:.5;cursor:wait}
   .clk-btn i{font-size:2.6rem}
   .clk-msg{min-height:3em;font-size:.9rem}
+  .clk-cam{position:relative;width:200px;aspect-ratio:3/4;margin:1rem auto 0;border-radius:18px;overflow:hidden;background:#0b1430;border:2px solid rgba(244,210,31,.45)}
+  .clk-cam video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  .clk-cam .oval{position:absolute;inset:12% 16% 18%;border:2px dashed rgba(255,255,255,.55);border-radius:50%}
 </style>
 <div class="clk">
   <div class="fin-eyebrow">Staff</div>
@@ -17,6 +20,10 @@
     <div class="panel" style="margin-top:1rem"><div class="empty"><i class="bi bi-phone"></i><p>Phone clock-in is not switched on. Use the reception QR code{% if request.user.is_superuser %}, or switch it on in Gate &amp; safety settings{% endif %}.</p></div></div>
   {% else %}
     <p class="hint">You need to be within {{ cfg.clock_radius_m }} m of school. Your phone will ask to share its location.</p>
+    {% if cfg.clock_selfie != 'OFF' %}
+    <div class="clk-cam"><video id="video" autoplay playsinline muted></video><span class="oval"></span></div>
+    <p class="hint" style="margin:.3rem 0 0">Look at the camera. A selfie is taken when you tap the button below; only administrators can see it.</p>
+    {% endif %}
     <button class="clk-btn" id="clk"><i class="bi bi-fingerprint"></i><span id="clk-label">Clock {{ next_direction }}</span></button>
     <div class="clk-msg" id="msg"></div>
   {% endif %}
@@ -29,12 +36,31 @@
 <script>
 (function () {
   var btn = document.getElementById('clk'), msg = document.getElementById('msg');
+  var SELFIE = '{{ cfg.clock_selfie }}' !== 'OFF';
+  var video = document.getElementById('video'), shot = null;
   function show(t, ok) { msg.textContent = t; msg.style.color = ok ? 'var(--green)' : 'var(--red)'; }
-  btn.addEventListener('click', function () {
+  if (SELFIE && video) {
+    if (navigator.mediaDevices && navigator.mediaDevices.getUserMedia) {
+      navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 720}, height: {ideal: 960}}, audio: false})
+        .then(function (s) { video.srcObject = s; })
+        .catch(function () { show('Allow the camera for this site: a selfie is needed to clock in.', false); });
+    } else { show('This phone cannot open its camera here.', false); }
+  }
+  function snapshot() {
+    return new Promise(function (ok) {
+      if (!SELFIE || !video || !video.videoWidth) { ok(null); return; }
+      var c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
+      c.getContext('2d').drawImage(video, 0, 0); c.toBlob(ok, 'image/jpeg', 0.88);
+    });
+  }
+  btn.addEventListener('click', async function () {
     if (!navigator.geolocation) { show('This phone cannot share its location.', false); return; }
+    shot = await snapshot();
+    if (SELFIE && !shot) { show('The camera is not ready yet. Allow the camera, wait a moment, then tap again.', false); return; }
     btn.disabled = true; msg.style.color = ''; msg.textContent = 'Finding where you are…';
     navigator.geolocation.getCurrentPosition(function (p) {
       var data = new FormData();
+      if (shot) data.append('selfie', shot, 'selfie.jpg');
       data.append('lat', p.coords.latitude); data.append('lng', p.coords.longitude); data.append('accuracy', p.coords.accuracy);
       data.append('csrfmiddlewaretoken', '{{ csrf_token }}');
       fetch('', {method: 'POST', body: data, credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (res) {

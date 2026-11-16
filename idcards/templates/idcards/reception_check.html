@@ -1,0 +1,97 @@
+{% extends "partials/status_base.html" %}
+{% block title %}Clock in or out{% endblock %}
+{% block tone %}tone-gold{% endblock %}
+{% block extra_css %}
+<style>
+  .cam{position:relative;width:min(300px,80vw);aspect-ratio:3/4;margin:0 auto 1.1rem;border-radius:22px;overflow:hidden;
+       background:#0b1430;border:2px solid rgba(244,210,31,.45);box-shadow:0 18px 40px -18px rgba(0,0,0,.8)}
+  .cam video,.cam img{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  .cam img{transform:none}
+  .cam .oval{position:absolute;inset:12% 18% 18%;border:2px dashed rgba(255,255,255,.55);border-radius:50%;pointer-events:none}
+  .actions{display:flex;gap:.6rem;justify-content:center;flex-wrap:wrap}
+  .note{font-size:.8rem;opacity:.75;max-width:360px;margin:1rem auto 0;line-height:1.5}
+  .res{margin:1rem auto 0;padding:.9rem 1rem;border-radius:14px;max-width:360px;font-weight:600}
+  .res.ok{background:rgba(46,204,113,.14);color:#5ee09a}.res.bad{background:rgba(255,107,107,.12);color:#ff9a9a}
+  [hidden]{display:none!important}
+</style>
+{% endblock %}
+{% block body %}
+<div class="eyebrow">Staff clock in / out</div>
+<h1>{% if need_selfie %}Take a <em>selfie</em>{% else %}Checking you are <em>at school</em>{% endif %}</h1>
+<p id="msg">{% if need_selfie %}{% if first_face %}This is your first clock-in with a photo: it becomes your face for future clock-ins. Look straight at the camera in good light.{% else %}Look straight at the camera in good light, then tap Take photo.{% endif %}{% else %}This code works only on school grounds. Your phone will ask to share its location once.{% endif %}</p>
+
+{% if need_selfie %}
+<div class="cam" id="cam"><video id="video" autoplay playsinline muted></video><img id="shot" alt="Your selfie" hidden><span class="oval"></span></div>
+<div class="actions">
+  <button type="button" class="btn btn-gold" id="snap" disabled><i class="bi bi-camera"></i> Take photo</button>
+  <button type="button" class="btn" id="retake" hidden><i class="bi bi-arrow-counterclockwise"></i> Retake</button>
+  <button type="button" class="btn btn-gold" id="send" hidden><i class="bi bi-check2"></i> Clock {{ staff.full_name|truncatewords:2|default:"me" }} in / out</button>
+</div>
+<p class="note"><i class="bi bi-shield-lock"></i> Your photo is used only to confirm it is you clocking in. Only school administrators can see it, and clock-in photos are deleted after {{ keep_days }} days.</p>
+{% endif %}
+<div class="res" id="res" hidden></div>
+<p class="help" id="again" hidden><a href="">Try again</a></p>
+
+<script>
+(function () {
+  var NEED_LOC = {{ need_location|yesno:"true,false" }}, NEED_SELFIE = {{ need_selfie|yesno:"true,false" }};
+  var msg = document.getElementById('msg'), res = document.getElementById('res'), again = document.getElementById('again');
+  var where = null, blob = null, stream = null;
+  function fail(text) { msg.textContent = text; again.hidden = false; }
+  function result(ok, text) { res.hidden = false; res.className = 'res ' + (ok ? 'ok' : 'bad'); res.textContent = text; if (!ok) again.hidden = false; }
+
+  function locate() {
+    return new Promise(function (ok, bad) {
+      if (!NEED_LOC) { ok(null); return; }
+      if (!navigator.geolocation) { bad('This phone cannot share its location, so it cannot clock in here.'); return; }
+      navigator.geolocation.getCurrentPosition(function (p) { ok(p.coords); }, function (e) {
+        bad(e.code === 1 ? 'Location is blocked for this site. Allow location in your browser settings, then try again.'
+                         : 'Your phone could not find its position. Turn on GPS / location, then try again.');
+      }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+    });
+  }
+
+  function send() {
+    var data = new FormData();
+    data.append('csrfmiddlewaretoken', '{{ csrf_token }}');
+    if (where) { data.append('lat', where.latitude); data.append('lng', where.longitude); data.append('accuracy', where.accuracy); }
+    if (blob) data.append('selfie', blob, 'selfie.jpg');
+    msg.textContent = 'Recording…';
+    var btn = document.getElementById('send'); if (btn) btn.disabled = true;
+    fetch(location.pathname + '?format=json', {method: 'POST', body: data, credentials: 'same-origin'})
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+        msg.textContent = d.ok ? 'Done. You can close this page.' : 'Not recorded.';
+        result(d.ok, d.message || 'The portal could not record this.');
+        ['snap', 'retake', 'send'].forEach(function (id) { var b = document.getElementById(id); if (b) b.hidden = true; });
+      })
+      .catch(function () { fail('No connection. Check your internet and try again.'); if (btn) btn.disabled = false; });
+  }
+
+  locate().then(function (coords) {
+    where = coords;
+    if (!NEED_SELFIE) { send(); return; }
+    var video = document.getElementById('video'), shot = document.getElementById('shot');
+    var snap = document.getElementById('snap'), retake = document.getElementById('retake'), go = document.getElementById('send');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fail('This phone cannot open its camera here. Use another phone or ask the office.'); return; }
+    navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 720}, height: {ideal: 960}}, audio: false})
+      .then(function (s) { stream = s; video.srcObject = s; snap.disabled = false; })
+      .catch(function () { fail('Allow the camera for this site to clock in, then try again.'); });
+    snap.addEventListener('click', function () {
+      var c = document.createElement('canvas'), w = video.videoWidth || 720, h = video.videoHeight || 960;
+      c.width = w; c.height = h; c.getContext('2d').drawImage(video, 0, 0, w, h);
+      c.toBlob(function (b) {
+        blob = b; shot.src = URL.createObjectURL(b); shot.hidden = false; video.hidden = true;
+        snap.hidden = true; retake.hidden = false; go.hidden = false;
+        msg.textContent = 'Happy with the photo? Tap the button to clock in or out.';
+      }, 'image/jpeg', 0.88);
+    });
+    retake.addEventListener('click', function () {
+      blob = null; shot.hidden = true; video.hidden = false; snap.hidden = false; retake.hidden = true; go.hidden = true;
+    });
+    go.addEventListener('click', send);
+  }).catch(fail);
+})();
+</script>
+{% endblock %}

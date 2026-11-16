@@ -198,6 +198,9 @@
     .num-row input[type=text]:focus{border-color:var(--gold);}
     .num-row small{font-size:.74rem;color:var(--muted);line-height:1.4;}
 
+    .selfie-box{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:0 1rem;margin:.4rem 0 .6rem}
+    .selfie-box select{width:100%}
+    @media (max-width:700px){.selfie-box{grid-template-columns:1fr}}
     /* Staff handbook */
     .hb-now{display:flex;align-items:center;gap:.8rem;padding:.8rem 1rem;margin-bottom:1rem;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
     .hb-now > i{font-size:1.6rem;color:#ff6b6b}
@@ -663,6 +666,19 @@
         <span><b>Own phone only</b>
           <small>Each member of staff can clock in only with their registered phone: the first phone they clock in with after this is switched on. Reset a phone on the <a href="{% url 'idcards:staff_attendance_log' %}#phones" style="color:inherit;text-decoration:underline">Clock In/Out Log</a> when someone changes phone.</small></span>
       </label>
+      <div class="selfie-box">
+        <div class="field"><label for="clock_selfie">Selfie at clock-in</label>
+          <select id="clock_selfie" name="clock_selfie">
+            <option value="OFF"{% if safety.clock_selfie == 'OFF' %} selected{% endif %}>Off</option>
+            <option value="PHOTO"{% if safety.clock_selfie == 'PHOTO' %} selected{% endif %}>Take a photo (administrators review the photos)</option>
+            <option value="MATCH"{% if safety.clock_selfie == 'MATCH' %} selected{% endif %}>Take a photo and match the face (a different face is refused)</option>
+          </select>
+          <small class="hint">Staff take a live selfie when they clock in. The first one becomes their face; with matching on, later selfies must match it. Refused photos wait for you on the Clock In/Out Log, where you can accept them. Clock-in photos are private and deleted after the days below.</small>
+          {% if safety.clock_selfie == 'MATCH' and not faces_ready %}<div class="hint" style="color:#ffb35c;margin-top:.4rem"><i class="bi bi-exclamation-triangle"></i> Face matching is not set up on the server yet, so photos are taken but not compared. Ask your developer to run <code>manage.py get_face_models</code>.</div>{% endif %}
+        </div>
+        <div class="field"><label for="clock_selfie_keep_days">Keep clock-in photos for (days)</label>
+          <input type="number" id="clock_selfie_keep_days" name="clock_selfie_keep_days" min="7" max="365" value="{{ safety.clock_selfie_keep_days }}"></div>
+      </div>
       <div class="geo-grid">
         <div class="field"><label for="school_latitude">School latitude</label>
           <input type="text" id="school_latitude" name="school_latitude" inputmode="decimal" value="{{ safety.school_latitude|default_if_none:'' }}" placeholder="12.002179"></div>

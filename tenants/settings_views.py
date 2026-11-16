@@ -192,6 +192,12 @@ def school_settings(request):
             cfg.qr_on_premises = bool(request.POST.get('qr_on_premises'))
             cfg.clock_one_person_per_phone = bool(request.POST.get('clock_one_person_per_phone'))
             cfg.clock_own_phone_only = bool(request.POST.get('clock_own_phone_only'))
+            if request.POST.get('clock_selfie') in ('OFF', 'PHOTO', 'MATCH'):
+                cfg.clock_selfie = request.POST['clock_selfie']
+            try:
+                cfg.clock_selfie_keep_days = max(7, min(365, int(request.POST.get('clock_selfie_keep_days') or 60)))
+            except ValueError:
+                pass
             if cfg.qr_on_premises and (cfg.school_latitude is None or cfg.school_longitude is None):
                 messages.error(request, "Set the school's location first: stand in the school compound and tap "
                                         "“Use my current position”, then save.")
@@ -339,8 +345,14 @@ def school_settings(request):
                             for n, title in enumerate(WHY_CARDS, start=1)],
         'slide_limit':     SLIDE_LIMIT,
         'safety':          settings_for(tenant),
+        'faces_ready':     _faces_ready(),
         **_handbook_context(tenant),
     })
+
+
+def _faces_ready():
+    from safety import faces
+    return faces.available()
 
 
 def _handbook_context(tenant):

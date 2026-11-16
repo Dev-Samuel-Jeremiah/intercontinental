@@ -109,6 +109,7 @@
         return {ok: false, message: 'The portal could not record this scan' + (r.status >= 400 ? ' (error ' + r.status + ')' : '') + '. Try again; if it keeps happening, tell the ICT office.'};
       })
       .then(function (d) {
+        if (d.need_selfie) { location.href = path; return 'located'; }              // a selfie is needed: open the clock-in page
         if (d.need_location && !where) { locate(path); return 'located'; }          // on-premises code: send our position
         if (!d.ok) { add('bad', 'Not recorded', (d.message || 'The portal could not record this scan.') + (d.reference ? ' Reference ' + d.reference + '.' : '')); signal(false); return; }
         add(d.repeat ? 'same' : (d.direction === 'IN' ? 'in' : 'out'), d.message, d.kind + (d.repeat ? ' · already recorded' : ''));

@@ -125,6 +125,15 @@ class ReceptionStation(TenantModelMixin, models.Model):
         return cls.objects.create(tenant=tenant, name='Main Reception')
 
 
+def _private():
+    from users.models import PrivateStorage
+    return PrivateStorage()
+
+
+def _selfie_path(instance, filename):
+    return f"clock-selfies/{instance.tenant_id}/{uuid.uuid4().hex}.jpg"
+
+
 class StaffClockLog(TenantModelMixin, models.Model):
     """One row per staff clock-in/out scan at the reception QR."""
 
@@ -144,6 +153,9 @@ class StaffClockLog(TenantModelMixin, models.Model):
     device_id   = models.CharField(max_length=40, blank=True, db_index=True)
     ip          = models.GenericIPAddressField(null=True, blank=True)
     device      = models.CharField(max_length=120, blank=True)
+    # The selfie taken at clock-in (deleted after the school's keep period) and how well it matched
+    selfie      = models.FileField(upload_to=_selfie_path, storage=_private, blank=True, null=True)
+    face_score  = models.FloatField(null=True, blank=True)
 
     objects = TenantManager()
 
@@ -166,3 +178,44 @@ class StaffClockDevice(TenantModelMixin, models.Model):
 
     def __str__(self):
         return f"{self.staff.full_name} — {self.device or 'phone'}"
+
+
+class StaffFace(TenantModelMixin, models.Model):
+    """A staff member's reference face for the clock-in selfie check: their first clock-in selfie (or one an
+    administrator approves). Reset it when someone's appearance changes a lot."""
+    staff = models.OneToOneField('users.Staff', on_delete=models.CASCADE, related_name='clock_face')
+    photo = models.FileField(upload_to=_selfie_path, storage=_private)
+    embedding = models.BinaryField(blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    last_matched_at = models.DateTimeField(null=True, blank=True)
+
+    objects = TenantManager()
+
+
+class ClockAttempt(TenantModelMixin, models.Model):
+    """A clock-in refused because the selfie did not match. An administrator can accept it (the clock-in is
+    then recorded at the time of the attempt) or dismiss it."""
+    PENDING, ACCEPTED, DISMISSED = 'PENDING', 'ACCEPTED', 'DISMISSED'
+    STATUSES = [(PENDING, 'Waiting'), (ACCEPTED, 'Accepted'), (DISMISSED, 'Dismissed')]
+    staff = models.ForeignKey('users.Staff', on_delete=models.CASCADE, related_name='clock_attempts')
+    selfie = models.FileField(upload_to=_selfie_path, storage=_private, blank=True, null=True)
+    face_score = models.FloatField(null=True, blank=True)
+    reason = models.CharField(max_length=255)
+    method = models.CharField(max_length=5, default='QR')
+    station = models.ForeignKey(ReceptionStation, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    device_id = models.CharField(max_length=40, blank=True)
+    ip = models.GenericIPAddressField(null=True, blank=True)
+    device = models.CharField(max_length=120, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    distance_m = models.PositiveIntegerField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    status = models.CharField(max_length=10, choices=STATUSES, default=PENDING)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['-created_at']

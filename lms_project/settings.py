@@ -374,6 +374,8 @@ STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = Path(config('STATIC_ROOT', default=str(BASE_DIR / 'staticfiles')))
 MEDIA_URL = '/media/'
 MEDIA_ROOT = Path(config('MEDIA_ROOT', default=str(BASE_DIR / 'mediafiles')))
+# Face models for the staff clock-in selfie check (downloaded by `manage.py get_face_models`)
+FACE_MODEL_DIR = Path(config('FACE_MODEL_DIR', default=str(BASE_DIR / 'face_models')))
 # Where backup_database writes database snapshots (keep a copy off the server too)
 BACKUP_DIR = Path(config('BACKUP_DIR', default=str(BASE_DIR / 'backups')))
 BACKUP_KEEP_DAYS = config('BACKUP_KEEP_DAYS', default=14, cast=int)

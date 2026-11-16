@@ -28,4 +28,5 @@ urlpatterns = [
     path('reception/', views.reception_qr_page, name='reception_qr_page'),
     path('reception/scan/<uuid:uid>/', views.reception_clock, name='reception_clock'),
     path('staff-attendance/', views.staff_attendance_log, name='staff_attendance_log'),
+    path('clock-photo/<str:kind>/<int:pk>/', views.clock_photo, name='clock_photo'),
 ]

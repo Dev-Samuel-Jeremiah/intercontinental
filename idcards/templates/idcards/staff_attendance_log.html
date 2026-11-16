@@ -1,5 +1,5 @@
 {% extends "dashboard/base.html" %}
-{% load static %}
+{% load static dict_filters %}
 
 {% block title %}Staff Attendance{% endblock %}
 
@@ -19,6 +19,21 @@
 .sal-dim code{font-size:.72rem;color:var(--slate2)}
 .sal-phone{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
 .sal-reset{padding:6px 12px !important;font-size:.78rem}
+.sal-thumb{width:38px;height:48px;object-fit:cover;border-radius:8px;vertical-align:middle;border:1px solid var(--rim2)}
+.sal-face{display:flex;gap:14px;align-items:center;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid var(--rim)}
+.sal-face:last-child{border-bottom:0}
+.sal-pair{display:flex;gap:8px}
+.sal-pair figure{margin:0;text-align:center}
+.sal-pair img,.sal-pair span{display:grid;place-items:center;width:96px;height:124px;object-fit:cover;border-radius:12px;border:1px solid var(--rim2);background:rgba(0,0,0,.25);color:var(--slate);font-size:.75rem}
+.sal-pair figcaption{font-size:.68rem;color:var(--slate);margin-top:3px}
+.sal-face-txt{flex:1;min-width:220px;display:flex;flex-direction:column;gap:4px;font-size:.84rem;color:var(--white)}
+.sal-face-acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:4px}
+.sal-face-acts .idc-btn{padding:7px 12px;font-size:.78rem}
+.sal-ghost{background:transparent !important;color:var(--white) !important;border:1px solid var(--rim2) !important}
+.sal-faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.sal-facecard{display:flex;flex-direction:column;align-items:center;gap:4px;padding:10px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid var(--rim);text-align:center;font-size:.8rem;color:var(--white)}
+.sal-facecard img{width:84px;height:108px;object-fit:cover;border-radius:10px}
+.sal-facecard .idc-btn{padding:5px 10px;font-size:.74rem}
 /* design tokens come from dashboard/base.html */
 .sal-toolbar{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-bottom:20px; }
 .sal-toolbar h2{ color:var(--white); font-weight:600; margin:0; font-size:1.15rem; }
@@ -73,6 +88,27 @@
   <a href="{% url 'school_settings:home' %}#clock-qr" class="sal-rule-link">Change</a>
 </div>
 
+{% if attempts %}
+<div class="sal-card warn" id="faces">
+  <h3><i class="bi bi-person-bounding-box"></i> Face did not match ({{ attempts|length }} waiting)</h3>
+  <p class="sal-dim" style="margin:0 0 8px;font-size:.8rem">Look at each pair. If it really was them (bad light, glasses, a new haircut), accept it and the clock-in is recorded at the time they tried.</p>
+  {% for a in attempts %}<div class="sal-face">
+    <div class="sal-pair">
+      <figure>{% if a.selfie %}<img src="{% url 'idcards:clock_photo' 'attempt' a.pk %}" alt="Photo at clock-in">{% else %}<span>No photo</span>{% endif %}<figcaption>At clock-in</figcaption></figure>
+      {% with ref=reference|get_item:a.staff_id %}<figure>{% if ref %}<img src="{% url 'idcards:clock_photo' 'face' ref.pk %}" alt="Their face">{% else %}<span>None</span>{% endif %}<figcaption>Their face</figcaption></figure>{% endwith %}
+    </div>
+    <div class="sal-face-txt"><b>{{ a.staff.full_name }}</b>
+      <span class="sal-dim">{{ a.created_at|date:"D j M, g:i A" }} · {% if a.method == 'PHONE' %}clock in by phone{% else %}reception QR{% endif %}{% if a.face_score is not None %} · match {{ a.face_score|floatformat:2 }}{% endif %}{% if a.device %} · {{ a.device }}{% endif %}</span>
+      <form method="post" class="sal-face-acts">{% csrf_token %}<input type="hidden" name="attempt" value="{{ a.pk }}">
+        <button class="idc-btn" name="action" value="accept_attempt"><i class="bi bi-check2"></i> It was them</button>
+        <button class="idc-btn" name="action" value="accept_reference" title="Accept and use this photo as their face from now on"><i class="bi bi-person-check"></i> It was them, use this photo</button>
+        <button class="idc-btn sal-ghost" name="action" value="dismiss_attempt"><i class="bi bi-x-lg"></i> Not them</button>
+      </form>
+    </div>
+  </div>{% endfor %}
+</div>
+{% endif %}
+
 {% if refused %}
 <div class="sal-card warn">
   <h3><i class="bi bi-shield-exclamation"></i> Refused clock-ins on {{ selected_date }} ({{ refused|length }})</h3>
@@ -91,7 +127,7 @@
 <div class="sal-table-wrap">
 <table class="sal-table">
   <thead>
-    <tr><th>Staff</th><th>Role</th><th>Status</th><th>Time</th><th>Phone</th><th>Internet address</th></tr>
+    <tr><th>Staff</th><th>Role</th><th>Status</th><th>Time</th><th>Selfie</th><th>Phone</th><th>Internet address</th></tr>
   </thead>
   <tbody>
     {% for log in page_obj %}
@@ -100,11 +136,12 @@
       <td data-label="Role">{{ log.staff.get_role_display }}</td>
       <td data-label="Status"><span class="badge {% if log.direction == 'IN' %}in{% else %}out{% endif %}">{{ log.get_direction_display }}</span></td>
       <td data-label="Time">{{ log.scanned_at|date:"g:i A" }}</td>
+      <td data-label="Selfie">{% if log.selfie %}<a href="{% url 'idcards:clock_photo' 'log' log.pk %}" target="_blank" rel="noopener"><img class="sal-thumb" src="{% url 'idcards:clock_photo' 'log' log.pk %}" alt="Selfie" loading="lazy"></a>{% if log.face_score is not None %} <span class="sal-dim">{{ log.face_score|floatformat:2 }}</span>{% endif %}{% else %}<span class="sal-dim">—</span>{% endif %}</td>
       <td data-label="Phone"><span class="sal-dim">{{ log.device|default:"—" }}{% if log.device_id %} <code>#{{ log.device_id|slice:":6" }}</code>{% endif %}</span></td>
       <td data-label="Internet address"><span class="sal-dim">{{ log.ip|default:"—" }}</span></td>
     </tr>
     {% empty %}
-    <tr><td colspan="6" style="text-align:center; color:var(--slate); padding:30px;">No clock-ins for this date.</td></tr>
+    <tr><td colspan="7" style="text-align:center; color:var(--slate); padding:30px;">No clock-ins for this date.</td></tr>
     {% endfor %}
   </tbody>
 </table>
@@ -119,6 +156,19 @@
     <a href="?page={{ page_obj.next_page_number }}&date={{ selected_date }}">Next &raquo;</a>
   {% endif %}
 </div>
+
+{% if cfg.clock_selfie != 'OFF' or faces_list %}
+<div class="sal-card"{% if not attempts %} id="faces"{% endif %}>
+  <h3><i class="bi bi-person-badge"></i> Staff faces{% if cfg.clock_selfie == 'MATCH' %} <span class="sal-dim">· matching {% if faces_ready %}on{% else %}not set up on the server yet{% endif %}</span>{% endif %}</h3>
+  {% if faces_list %}<div class="sal-faces">{% for f in faces_list %}<form method="post" class="sal-facecard">{% csrf_token %}
+    <input type="hidden" name="action" value="reset_face"><input type="hidden" name="face" value="{{ f.pk }}">
+    <img src="{% url 'idcards:clock_photo' 'face' f.pk %}" alt="{{ f.staff.full_name }}" loading="lazy">
+    <b>{{ f.staff.full_name }}</b><span class="sal-dim">since {{ f.created_at|date:"j M Y" }}</span>
+    <button class="idc-btn sal-ghost" onclick="return confirm('Reset {{ f.staff.full_name|escapejs }}\'s face? Their next clock-in selfie becomes their face.')"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+  </form>{% endfor %}</div>
+  {% else %}<p class="sal-dim" style="margin:0">No faces yet. Each member of staff's first clock-in selfie becomes their face.</p>{% endif %}
+</div>
+{% endif %}
 
 <div class="sal-card" id="phones">
   <h3><i class="bi bi-phone"></i> Registered phones{% if not cfg.clock_own_phone_only %} <span class="sal-dim">(used when "Own phone only" is on)</span>{% endif %}</h3>
