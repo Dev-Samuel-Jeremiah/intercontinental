@@ -128,3 +128,51 @@ def clean_score(raw, top, label):
     if value > top:
         raise AssessmentError(f'{label} is out of {top}, so {value:g} is too high.')
     return value
+
+
+def clearable(tenant, term, structure):
+    """When the only reason a structure can't be saved is that columns switched Off still have marks this
+    term: [(key, label, number of results)]. Otherwise (nothing to clear, or another kind of problem) []."""
+    clash = conflicts(tenant, term, structure)
+    if not clash or any(top for _, top in clash.values()):
+        return []
+    by_label = {label: key for key, (label, _) in structure.items()}
+    return [(by_label[label], label, n) for label, (n, _) in clash.items() if label in by_label]
+
+
+def clear_and_save(tenant, structure, term, kept=None, by=None, request=None):
+    """Clear this term's marks in the columns being switched Off, recalculate those results, and save the
+    structure — all or nothing. The cleared marks are kept in the audit trail. Returns (scheme, results changed)."""
+    from django.db import transaction
+    from .locks import ScoresLocked, check_open
+    check(structure)
+    clash = conflicts(tenant, term, structure)
+    lowered = [label for label, (_, top) in clash.items() if top]
+    if lowered:
+        raise AssessmentError(f'{", ".join(lowered)} would be lower than marks students already have. Only the '
+                              'marks of columns switched Off can be cleared here; correct the others in score entry.')
+    try:
+        check_open(term)
+    except ScoresLocked as problem:
+        raise AssessmentError(f'{problem} Marks cannot be cleared while score entry is closed.')
+    off = [key for key, (_, top) in structure.items() if top == 0]
+    before = {}
+    with transaction.atomic():
+        if term and off:
+            has_marks = Q()
+            for key in off:
+                has_marks |= Q(**{f'{key}_score__gt': 0})
+            for tr in (TermResult.objects.select_for_update()
+                       .filter(tenant=tenant, term=term).filter(has_marks)):
+                before[tr.pk] = {key: getattr(tr, f'{key}_score') for key in off if getattr(tr, f'{key}_score')}
+                for key in off:
+                    setattr(tr, f'{key}_score', 0)
+                tr.save()                                   # total, grade and remark are worked out again
+        scheme = save(tenant, structure, term, kept)
+    if before:
+        from security import services as svc
+        labels = ', '.join(label for key, (label, top) in structure.items() if key in off)
+        svc.log_event('RESULTS', f'Marks cleared in {labels} for {len(before)} result(s) of {term} '
+                                 f'(columns switched off in the assessment structure)', request=request, user=by,
+                      changes={'cleared_marks': {str(k): v for k, v in before.items()}}, category='RESULTS')
+    return scheme, len(before)

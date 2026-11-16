@@ -236,3 +236,50 @@ class OnOffColumnTests(Base):
         self._result(ca3_score=5, exam_score=50)
         r = self._post('/results/assessment/', data, follow=True)
         self.assertContains(r, 'Class Part. is switched Off but 1 result already has marks in it')
+
+
+class ClearMarksTests(OnOffColumnTests):
+    """When a column being switched Off still has marks this term, the page offers to clear them and save."""
+
+    def test_clear_the_marks_and_save(self):
+        from security.models import AuditEvent
+        tr = self._result(ca1_score=8, ca2_score=9, exam_score=60)
+        self.assertEqual(tr.total_score, 77)
+        self.client.force_login(self.admin)
+        data = self.form(ca1=True, ca3=True)                         # Homework Off; TRT 20 + Class Part. 10 + Exam 70
+        data['ca1_max'] = 20
+        page = self._post('/results/assessment/', data, follow=True)
+        self.assertContains(page, 'Homework is switched Off but 1 result already has marks in it')
+        self.assertContains(page, 'Clear these marks and save')
+        self.assertContains(page, 'Homework in 1 result')
+        self.assertFalse(AssessmentScheme.objects.exists())
+        page = self._post('/results/assessment/', dict(data, clear_marks='1'), follow=True)
+        self.assertContains(page, 'Marks cleared in 1 result and the assessment structure saved')
+        tr.refresh_from_db()
+        self.assertEqual((tr.ca2_score, tr.ca1_score, tr.exam_score, tr.total_score), (0, 8, 60, 68))
+        scheme = AssessmentScheme.objects.get()
+        self.assertEqual([c['label'] for c in scheme.columns], ['TRT', 'Class Part.', 'Exam'])
+        event = AuditEvent.objects.get(summary__contains='Marks cleared in Homework')
+        self.assertEqual(event.changes['cleared_marks'][str(tr.pk)], {'ca2': 9.0})
+
+    def test_not_offered_when_a_kept_column_is_lowered(self):
+        self._result(ca1_score=10, ca2_score=9, exam_score=60)
+        self.client.force_login(self.admin)
+        data = self.form(ca1=True, ca3=True, essay=True)            # Homework Off, but TRT lowered to 5
+        data.update(ca1_max=5, essay_max=15)
+        page = self._post('/results/assessment/', data, follow=True)
+        self.assertNotContains(page, 'Clear these marks and save')
+        page = self._post('/results/assessment/', dict(data, clear_marks='1'), follow=True)
+        self.assertContains(page, 'would be lower than marks students already have')
+        self.assertFalse(AssessmentScheme.objects.exists())
+
+    def test_not_when_score_entry_is_closed(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from results.locks import set_deadline
+        self._result(ca2_score=9, exam_score=60)
+        set_deadline(self.term, timezone.localdate() - timedelta(days=1))
+        self.client.force_login(self.admin)
+        page = self._post('/results/assessment/', dict(self.form(ca1=True, ca3=True), ca1_max=20, clear_marks='1'),
+                          follow=True)
+        self.assertContains(page, 'Marks cannot be cleared while score entry is closed')

@@ -22,6 +22,7 @@ def assessment_settings(request):
     term = get_active_term()
     scheme = AssessmentScheme.for_tenant(request.tenant)
     posted = None
+    clear_offer = []
     if request.method == 'POST':
         try:
             kept = {}
@@ -30,11 +31,20 @@ def assessment_settings(request):
             else:
                 structure = assessment.parse_form(request.POST, kept)
             posted = {k: (label, top or kept.get(k, 0), bool(top)) for k, (label, top) in structure.items()}
+            if request.POST.get('clear_marks') == '1':
+                _, changed = assessment.clear_and_save(request.tenant, structure, term, kept, by=request.user,
+                                                       request=request)
+                messages.success(request, f'Marks cleared in {changed} result{"s" if changed != 1 else ""} and the '
+                                          'assessment structure saved. Totals and grades were worked out again.')
+                return redirect('results:assessment')
             assessment.save(request.tenant, structure, term, kept)
             messages.success(request, 'Assessment structure saved. Score entry and report cards now use it.')
             return redirect('results:assessment')
         except assessment.AssessmentError as problem:
             messages.error(request, str(problem))
+            if posted and request.POST.get('clear_marks') != '1':
+                structure = {k: (v[0], v[1] if v[2] else 0) for k, v in posted.items()}
+                clear_offer = assessment.clearable(request.tenant, term, structure)
     rows = []
     for key in AssessmentScheme.COLUMNS:
         if posted:
@@ -49,6 +59,6 @@ def assessment_settings(request):
                               'essay': 'Extra paper (theory, essay or practical)',
                               'exam': 'Examination'}[key]})
     return render(request, 'results/assessment.html', {
-        'scheme': scheme, 'rows': rows, 'presets': assessment.PRESETS, 'term': term,
+        'scheme': scheme, 'rows': rows, 'presets': assessment.PRESETS, 'term': term, 'clear_offer': clear_offer,
         'saved': scheme.pk is not None,
     })

@@ -24,6 +24,13 @@
   .msgs .m{padding:.7rem .9rem;border-radius:12px;margin-bottom:.8rem;font-size:.86rem;border:1px solid var(--rim2)}
   .msgs .success{border-color:var(--green-border);color:var(--green);background:var(--green-dim)}
   .msgs .error{border-color:var(--red-border);color:var(--red);background:var(--red-dim)}
+  .clear-box{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;margin:0 0 1.2rem;padding:1rem 1.2rem;border-radius:16px;
+    background:rgba(255,107,107,.08);border:1px solid var(--red-border, rgba(255,107,107,.4))}
+  .clear-box .cb-ic{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;font-size:1.3rem;color:#ff8a8a;background:rgba(255,107,107,.12);flex-shrink:0}
+  .clear-box .cb-txt{flex:1;min-width:260px}
+  .clear-box b{color:var(--white);font-size:.98rem}
+  .clear-box p{margin:.3rem 0 0;font-size:.84rem;color:var(--slate2);line-height:1.55}
+  .clear-box p strong{color:var(--white)}
   @media(max-width:700px){.col-row{grid-template-columns:auto 1fr 80px}.col-row .what{grid-column:1/-1;order:-1}}
 </style>
 <div class="fin-head"><div>
@@ -31,6 +38,21 @@
   <h1 class="fin-title">Assessment <em>structure</em></h1>
   <p class="fin-sub">How each subject's 100 marks are made up. Score entry won't accept marks above these limits, and report cards use these column names.</p>
 </div></div>
+{% if clear_offer %}
+<div class="clear-box" id="clearBox">
+  <div class="cb-ic"><i class="bi bi-eraser-fill"></i></div>
+  <div class="cb-txt">
+    <b>Clear the marks and save?</b>
+    <p>To switch {% for key, label, n in clear_offer %}<strong>{{ label }}</strong>{% if not forloop.last %}{% if forloop.revcounter == 2 %} and {% else %}, {% endif %}{% endif %}{% endfor %} Off now,
+      the marks already entered in {% if clear_offer|length > 1 %}them{% else %}it{% endif %} for {{ term.name }} must be cleared:
+      {% for key, label, n in clear_offer %}{{ label }} in {{ n }} result{{ n|pluralize }}{% if not forloop.last %}, {% endif %}{% endfor %}.
+      Each student's total and grade are worked out again. The cleared marks are kept in the audit trail.</p>
+  </div>
+  <button type="submit" form="ca-form" name="clear_marks" value="1" class="fin-btn fin-btn-danger"
+          onclick="return confirm('Clear these marks for {{ term.name|escapejs }} and save the new structure? Totals and grades will change.')">
+    <i class="bi bi-eraser"></i> Clear these marks and save</button>
+</div>
+{% endif %}
 <div class="fin-grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
   <div class="panel"><div class="panel-h"><h3><i class="bi bi-ui-checks-grid"></i> Columns</h3><span class="hint">{% if saved %}Now: {{ scheme.summary }}{% else %}Using the default{% endif %}</span></div><div class="panel-b">
     <form method="post" class="fin-form" id="ca-form">{% csrf_token %}
