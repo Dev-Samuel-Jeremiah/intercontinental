@@ -140,6 +140,10 @@ class StaffClockLog(TenantModelMixin, models.Model):
     longitude   = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     distance_m  = models.PositiveIntegerField(null=True, blank=True,
                                               help_text='How far from the school the phone reported.')
+    # Which phone was used: the portal's own code for that phone, its internet address and a short description
+    device_id   = models.CharField(max_length=40, blank=True, db_index=True)
+    ip          = models.GenericIPAddressField(null=True, blank=True)
+    device      = models.CharField(max_length=120, blank=True)
 
     objects = TenantManager()
 
@@ -148,3 +152,17 @@ class StaffClockLog(TenantModelMixin, models.Model):
 
     def __str__(self):
         return f"{self.staff.full_name} — {self.get_direction_display()} @ {self.scanned_at:%Y-%m-%d %H:%M}"
+
+
+class StaffClockDevice(TenantModelMixin, models.Model):
+    """A staff member's registered phone for clocking in (used when the school turns on "Own phone only")."""
+    staff = models.OneToOneField('users.Staff', on_delete=models.CASCADE, related_name='clock_device')
+    device_id = models.CharField(max_length=40, db_index=True)
+    device = models.CharField(max_length=120, blank=True)
+    registered_at = models.DateTimeField(auto_now_add=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+
+    objects = TenantManager()
+
+    def __str__(self):
+        return f"{self.staff.full_name} — {self.device or 'phone'}"

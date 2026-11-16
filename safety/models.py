@@ -29,6 +29,11 @@ class SafetySettings(TenantModelMixin, models.Model):
     school_longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     clock_radius_m = models.PositiveIntegerField(default=150,
                                                  help_text='How close to the school a phone must be.')
+    clock_one_person_per_phone = models.BooleanField(
+        default=True, help_text='A phone used to clock in one member of staff cannot clock in anyone else that day.')
+    clock_own_phone_only = models.BooleanField(
+        default=False, help_text="Each member of staff can clock in only with their own registered phone "
+                                 "(the first phone they use). An administrator can reset it.")
     qr_on_premises = models.BooleanField(
         default=False, help_text='The reception clock-in QR works only when the phone is on school grounds, '
                                  'so a photo or photocopy of it is no use from home.')

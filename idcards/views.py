@@ -313,35 +313,52 @@ def reception_clock(request, uid):
         if as_json:
             return JsonResponse({'ok': False, 'message': message})
         return render(request, 'idcards/scan_error.html', {'message': message})
+    from safety import clock_devices as phones
     from safety.clock import ClockError, on_school_grounds
     from safety.services import settings_for
     from safety.staff_attendance import ClockClosed
+    device_id, new_phone = phones.device_of(request)
+
+    def done(response):                                     # the phone keeps its own code on every answer
+        return phones.remember_phone(response, request, device_id, new_phone)
+
     position = None
     if settings_for(station.tenant).qr_on_premises:          # a photo of the code is no use away from school
         data = request.POST if request.method == 'POST' else request.GET
         if not data.get('lat'):
             if as_json:
-                return JsonResponse({'ok': False, 'need_location': True,
-                                     'message': 'This code works only on school grounds. Allow location and scan again.'})
-            return render(request, 'idcards/reception_locate.html', {'station': station})
+                return done(JsonResponse({'ok': False, 'need_location': True,
+                                          'message': 'This code works only on school grounds. Allow location and scan again.'}))
+            return done(render(request, 'idcards/reception_locate.html', {'station': station}))
         try:
             position = on_school_grounds(settings_for(station.tenant), data.get('lat'), data.get('lng'),
                                          data.get('accuracy'))
         except ClockError as problem:
             if as_json:
-                return JsonResponse({'ok': False, 'message': str(problem)})
-            return render(request, 'idcards/scan_error.html', {
+                return done(JsonResponse({'ok': False, 'message': str(problem)}))
+            return done(render(request, 'idcards/scan_error.html', {
                 'message': str(problem), 'eyebrow': 'Not on school grounds', 'icon': 'bi-geo-alt',
-                'help': 'This code works only at school. If you are at school, turn on GPS / location and scan again.'})
+                'help': 'This code works only at school. If you are at school, turn on GPS / location and scan again.'}))
+    cfg = settings_for(station.tenant)
+    try:
+        phones.check(staff, device_id, cfg)                 # one person per phone; own phone only
+    except phones.DeviceRefused as problem:
+        phones.refused(staff, device_id, request, str(problem))
+        if as_json:
+            return done(JsonResponse({'ok': False, 'message': str(problem)}))
+        return done(render(request, 'idcards/scan_error.html', {
+            'message': str(problem), 'eyebrow': 'Use your own phone', 'icon': 'bi-phone',
+            'help': 'The school has been told about this attempt.'}))
     try:
         log = record_staff_clock(staff, station=station, position=position)
     except ClockClosed as closed:
         if request.GET.get('format') == 'json':
-            return JsonResponse({'ok': False, 'message': str(closed)})
-        return render(request, 'idcards/scan_error.html', {'message': str(closed)})
+            return done(JsonResponse({'ok': False, 'message': str(closed)}))
+        return done(render(request, 'idcards/scan_error.html', {'message': str(closed)}))
+    phones.stamp(log, request, device_id, cfg)
     if request.GET.get('format') == 'json':
-        return JsonResponse(_scan_json(log, staff.full_name, 'Staff clock'))
-    return render(request, 'idcards/reception_clock_result.html', {'log': log, 'staff': staff})
+        return done(JsonResponse(_scan_json(log, staff.full_name, 'Staff clock')))
+    return done(render(request, 'idcards/reception_clock_result.html', {'log': log, 'staff': staff}))
 
 
 def _scan_json(log, name, kind):
@@ -393,17 +410,40 @@ def staff_attendance_log(request):
         messages.error(request, "You don't have permission to view staff attendance.")
         return redirect('dashboard:router')
 
+    from datetime import date as _date, timedelta
+    from safety import clock_devices as phones
+    from safety.services import settings_for
+    from security.models import AuditEvent
+    from .models import StaffClockDevice
+    tenant = get_current_tenant()
+    if request.method == 'POST' and request.POST.get('action') == 'reset_phone':
+        reg = StaffClockDevice.objects.filter(pk=request.POST.get('device')).select_related('staff').first()
+        if reg:
+            name = reg.staff.full_name
+            reg.delete()
+            from security import services as svc
+            svc.log_event('CLOCK_PHONE_RESET', f'Registered clock-in phone reset for {name}', request=request,
+                          category='ACCESS')
+            messages.success(request, f"{name}'s phone was reset. The next phone they clock in with becomes their "
+                                      'registered phone.')
+        return redirect(reverse('idcards:staff_attendance_log') + '#phones')
+
     logs = StaffClockLog.objects.select_related('staff').all()
     date_str = request.GET.get('date')
-    if date_str:
-        logs = logs.filter(scanned_at__date=date_str)
-    else:
-        logs = logs.filter(scanned_at__date=timezone.localdate())
+    try:
+        day = _date.fromisoformat(date_str) if date_str else timezone.localdate()
+    except ValueError:
+        day = timezone.localdate()
+    logs = logs.filter(scanned_at__date=day)
 
     paginator = Paginator(logs, 50)
     page_obj = paginator.get_page(request.GET.get('page'))
 
     return render(request, 'idcards/staff_attendance_log.html', {
         'page_obj': page_obj,
-        'selected_date': date_str or timezone.localdate().isoformat(),
+        'selected_date': day.isoformat(),
+        'cfg': settings_for(tenant),
+        'flags': phones.suspicious(tenant, day - timedelta(days=30), day),
+        'refused': AuditEvent.objects.filter(tenant=tenant, action='CLOCK_REFUSED', at__date=day).order_by('-at')[:50],
+        'phones': StaffClockDevice.objects.filter(tenant=tenant).select_related('staff').order_by('staff__full_name'),
     })

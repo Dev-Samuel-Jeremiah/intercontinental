@@ -560,14 +560,23 @@ def phone_clock(request):
     if not staff:
         return _deny(request, 'staff can clock in')
     if request.method == 'POST':
+        from . import clock_devices as phones
+        device_id, new_phone = phones.device_of(request)
+        cfg = svc.settings_for(request.tenant)
         try:
+            phones.check(staff, device_id, cfg)
             log = clock.clock_by_phone(staff, request.POST.get('lat'), request.POST.get('lng'),
                                        request.POST.get('accuracy'))
-            return JsonResponse({'ok': True, 'direction': log.get_direction_display(),
-                                 'time': timezone.localtime(log.scanned_at).strftime('%-I:%M %p'),
-                                 'distance': log.distance_m})
+            phones.stamp(log, request, device_id, cfg)
+            response = JsonResponse({'ok': True, 'direction': log.get_direction_display(),
+                                     'time': timezone.localtime(log.scanned_at).strftime('%-I:%M %p'),
+                                     'distance': log.distance_m})
+        except phones.DeviceRefused as problem:
+            phones.refused(staff, device_id, request, str(problem))
+            response = JsonResponse({'ok': False, 'error': str(problem)}, status=400)
         except clock.ClockError as problem:
-            return JsonResponse({'ok': False, 'error': str(problem)}, status=400)
+            response = JsonResponse({'ok': False, 'error': str(problem)}, status=400)
+        return phones.remember_phone(response, request, device_id, new_phone)
     cfg = svc.settings_for(request.tenant)
     logs = clock.today_logs(staff)
     return render(request, 'safety/phone_clock.html', {

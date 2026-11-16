@@ -1,0 +1,175 @@
+"""
+safety/clock_devices.py
+───────────────────────
+Stopping "buddy clock-ins": one member of staff clocking in for an absent colleague by signing in to the
+colleague's account on their own phone.
+
+An internet (IP) address cannot tell phones apart — every phone on the school Wi-Fi shares one — so each
+phone is given its own private, long-lasting code (a cookie) the first time it clocks in. Every clock-in
+records that code, the phone's IP address and a short description of the phone.
+
+  • One person per phone (on by default): a phone that clocked in one member of staff today cannot clock
+    in anyone else today.
+  • Own phone only (optional): each member of staff clocks in only with their registered phone — the first
+    phone they use. An administrator can reset it when someone changes phone.
+
+A refused attempt is recorded and administrators are told. Patterns the rules cannot block outright — someone
+suddenly using a phone they have never used, right after a colleague on the same connection with the same
+kind of phone (e.g. a phone whose memory was cleared) — are listed for administrators as suspicious.
+"""
+import re
+import secrets
+from datetime import timedelta
+
+from django.utils import timezone
+
+COOKIE = 'clock_device'
+COOKIE_AGE = 10 * 365 * 24 * 3600
+SUSPICIOUS_MINUTES = 10
+
+
+class DeviceRefused(Exception):
+    pass
+
+
+def device_of(request):
+    """(this phone's code, is it new?). A new code is made when the phone has none."""
+    raw = request.COOKIES.get(COOKIE, '')
+    if re.fullmatch(r'[0-9a-f]{32}', raw or ''):
+        return raw, False
+    return secrets.token_hex(16), True
+
+
+def remember_phone(response, request, device_id, new):
+    """Give the phone its code to keep (on every answer, so it is never lost)."""
+    if new or request.COOKIES.get(COOKIE) != device_id:
+        response.set_cookie(COOKIE, device_id, max_age=COOKIE_AGE, httponly=True, samesite='Lax',
+                            secure=request.is_secure())
+    return response
+
+
+def describe(user_agent):
+    """'Android phone · Chrome', 'iPhone · Safari', 'Windows computer · Edge'…"""
+    ua = user_agent or ''
+    if 'iPhone' in ua:
+        kind = 'iPhone'
+    elif 'iPad' in ua:
+        kind = 'iPad'
+    elif 'Android' in ua:
+        model = re.search(r'Android [\d.]+; ([^;)]+?)(?: Build|\))', ua)
+        kind = f'Android phone ({model.group(1).strip()})' if model and model.group(1).strip() not in ('K', 'wv') \
+            else 'Android phone'
+    elif 'Windows' in ua:
+        kind = 'Windows computer'
+    elif 'Macintosh' in ua:
+        kind = 'Mac'
+    elif 'Linux' in ua:
+        kind = 'Linux computer'
+    else:
+        kind = 'Device'
+    for name, mark in (('Edge', 'Edg/'), ('Opera', 'OPR/'), ('Samsung Internet', 'SamsungBrowser'),
+                       ('Firefox', 'Firefox/'), ('Chrome', 'Chrome/'), ('Safari', 'Safari/')):
+        if mark in ua:
+            return f'{kind} · {name}'[:120]
+    return kind[:120]
+
+
+def check(staff, device_id, cfg):
+    """Raise DeviceRefused when this phone may not clock this member of staff in or out now."""
+    from idcards.models import StaffClockDevice, StaffClockLog
+    if cfg.clock_one_person_per_phone:
+        other = (StaffClockLog.objects.filter(tenant_id=staff.tenant_id, device_id=device_id,
+                                              scanned_at__date=timezone.localdate())
+                 .exclude(staff=staff).select_related('staff').first())
+        if other:
+            raise DeviceRefused(f'This phone was already used today to clock in {other.staff.full_name}. '
+                                'Each member of staff must clock in with their own phone.')
+    if cfg.clock_own_phone_only:
+        mine = StaffClockDevice.objects.filter(staff=staff).first()
+        if mine and mine.device_id != device_id:
+            raise DeviceRefused(f'You can only clock in with your registered phone ({mine.device or "your phone"}). '
+                                'If you have changed phone, ask an administrator to reset it.')
+        theirs = (StaffClockDevice.objects.filter(tenant_id=staff.tenant_id, device_id=device_id)
+                  .exclude(staff=staff).select_related('staff').first())
+        if theirs:
+            raise DeviceRefused(f'This phone is registered to {theirs.staff.full_name} for clocking in. '
+                                'Use your own phone.')
+
+
+def stamp(log, request, device_id, cfg):
+    """Note the phone on a clock-in, and register it as the person's phone when they have none yet."""
+    from idcards.models import StaffClockDevice
+    from security.services import client_ip, user_agent
+    if getattr(log, 'repeat', False):
+        return log
+    label = describe(user_agent(request))
+    log.device_id, log.ip, log.device = device_id, client_ip(request), label
+    log.save(update_fields=['device_id', 'ip', 'device'])
+    reg = StaffClockDevice.objects.filter(staff=log.staff).first()
+    if reg is None and cfg.clock_own_phone_only:
+        StaffClockDevice.objects.create(tenant_id=log.staff.tenant_id, staff=log.staff, device_id=device_id,
+                                        device=label, last_used_at=timezone.now())
+    elif reg is not None and reg.device_id == device_id:
+        reg.last_used_at = timezone.now()
+        reg.save(update_fields=['last_used_at'])
+    return log
+
+
+def refused(staff, device_id, request, reason):
+    """Record a refused attempt and tell administrators (once per person per day)."""
+    from notifications import services as notes
+    from security import services as svc
+    from security.services import client_ip, user_agent
+    label = describe(user_agent(request))
+    svc.log_event('CLOCK_REFUSED', f'Clock-in refused for {staff.full_name}: {reason}', request=request,
+                  obj=staff, changes={'device': label, 'device_code': device_id[:8], 'ip': client_ip(request)},
+                  category='ACCESS')
+    from django.urls import reverse
+    notes.to_admins(staff.tenant, 'report', f'Clock-in refused for {staff.full_name}',
+                    body=f'{reason} ({label}).', url=reverse('idcards:staff_attendance_log'),
+                    icon='shield-exclamation', level='warning',
+                    dedupe=f'clock-refused-{staff.pk}-{timezone.localdate():%Y%m%d}')
+
+
+def suspicious(tenant, start, end):
+    """Clock-ins worth a second look between two dates: one phone used for several people on a day, and
+    the same IP address and kind of phone clocking in different people within minutes."""
+    from idcards.models import StaffClockLog
+    logs = list(StaffClockLog.objects.filter(tenant=tenant, scanned_at__date__gte=start, scanned_at__date__lte=end)
+                .exclude(device_id='').select_related('staff').order_by('scanned_at'))
+    out, seen = [], set()
+    by_phone_day = {}
+    for log in logs:
+        by_phone_day.setdefault((log.device_id, timezone.localtime(log.scanned_at).date()), []).append(log)
+    for (device_id, day), group in by_phone_day.items():
+        people = {l.staff_id: l.staff for l in group}
+        if len(people) > 1:
+            out.append({'day': day, 'why': 'The same phone clocked in more than one person',
+                        'people': sorted(p.full_name for p in people.values()), 'device': group[0].device,
+                        'ip': group[0].ip, 'logs': group})
+            seen.update(l.pk for l in group)
+    # A phone the person has never used before (when they normally use another), within minutes of a colleague
+    # on the same internet connection with the same kind of phone: the sign of a phone wiped to clock in a friend.
+    window = timedelta(minutes=SUSPICIOUS_MINUTES)
+    earlier = {}
+    for log in StaffClockLog.objects.filter(tenant=tenant, scanned_at__date__lt=start).exclude(device_id='') \
+            .values_list('staff_id', 'device_id').distinct():
+        earlier.setdefault(log[0], set()).add(log[1])
+    for i, log in enumerate(logs):
+        known = earlier.setdefault(log.staff_id, set())
+        new_phone = bool(known) and log.device_id not in known
+        known.add(log.device_id)
+        if not new_phone or log.pk in seen or not log.ip:
+            continue
+        near = [l for l in logs if l.staff_id != log.staff_id and l.ip == log.ip and l.device == log.device
+                and abs(l.scanned_at - log.scanned_at) <= window]
+        if near:
+            group = sorted([log] + near, key=lambda l: l.scanned_at)
+            out.append({'day': timezone.localtime(log.scanned_at).date(),
+                        'why': f'{log.staff.full_name} used a phone they have never used before, within '
+                               f'{SUSPICIOUS_MINUTES} minutes of a colleague on the same connection with the same '
+                               'kind of phone',
+                        'people': sorted({l.staff.full_name for l in group}), 'device': log.device, 'ip': log.ip,
+                        'logs': group})
+            seen.update(l.pk for l in group)
+    return sorted(out, key=lambda f: f['day'], reverse=True)

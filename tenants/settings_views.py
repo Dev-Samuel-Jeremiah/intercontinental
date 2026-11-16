@@ -190,6 +190,8 @@ def school_settings(request):
                 messages.error(request, "Check the school's location and the allowed distance.")
                 return redirect(_CLOCK_QR)
             cfg.qr_on_premises = bool(request.POST.get('qr_on_premises'))
+            cfg.clock_one_person_per_phone = bool(request.POST.get('clock_one_person_per_phone'))
+            cfg.clock_own_phone_only = bool(request.POST.get('clock_own_phone_only'))
             if cfg.qr_on_premises and (cfg.school_latitude is None or cfg.school_longitude is None):
                 messages.error(request, "Set the school's location first: stand in the school compound and tap "
                                         "“Use my current position”, then save.")

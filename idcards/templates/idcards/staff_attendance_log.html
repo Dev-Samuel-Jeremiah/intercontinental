@@ -5,6 +5,20 @@
 
 {% block content %}
 <style>
+.sal-rules{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin:0 0 14px}
+.sal-rule{display:inline-flex;gap:.4rem;align-items:center;font-size:.78rem;font-weight:600;padding:.35rem .75rem;border-radius:99px;
+  color:var(--slate2);background:rgba(255,255,255,.05);border:1px solid var(--rim2)}
+.sal-rule.on{color:var(--green, #2ecc71);border-color:rgba(46,204,113,.35);background:rgba(46,204,113,.08)}
+.sal-rule-link{font-size:.78rem;color:var(--gold-ink, var(--champagne))}
+.sal-card{margin:0 0 16px;padding:14px 16px;border-radius:14px;background:var(--surface2);border:1px solid var(--rim)}
+.sal-card.warn{border-color:rgba(255,170,60,.45);background:rgba(255,170,60,.06)}
+.sal-card h3{margin:0 0 8px;font-size:.92rem;color:var(--white);display:flex;gap:.45rem;align-items:center}
+.sal-line{font-size:.82rem;color:var(--white);padding:6px 0;border-bottom:1px solid var(--rim)}
+.sal-line:last-child{border-bottom:0}
+.sal-dim{color:var(--slate);font-weight:400}
+.sal-dim code{font-size:.72rem;color:var(--slate2)}
+.sal-phone{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.sal-reset{padding:6px 12px !important;font-size:.78rem}
 /* design tokens come from dashboard/base.html */
 .sal-toolbar{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:14px; margin-bottom:20px; }
 .sal-toolbar h2{ color:var(--white); font-weight:600; margin:0; font-size:1.15rem; }
@@ -52,10 +66,32 @@
   <a href="{% url 'school_settings:home' %}#clock-qr" class="idc-btn"><i class="bi bi-qr-code"></i> Reception QR</a>
 </div>
 
+<div class="sal-rules">
+  <span class="sal-rule {% if cfg.qr_on_premises %}on{% endif %}"><i class="bi bi-geo-alt"></i> School grounds only: {% if cfg.qr_on_premises %}on{% else %}off{% endif %}</span>
+  <span class="sal-rule {% if cfg.clock_one_person_per_phone %}on{% endif %}"><i class="bi bi-phone"></i> One person per phone: {% if cfg.clock_one_person_per_phone %}on{% else %}off{% endif %}</span>
+  <span class="sal-rule {% if cfg.clock_own_phone_only %}on{% endif %}"><i class="bi bi-person-lock"></i> Own phone only: {% if cfg.clock_own_phone_only %}on{% else %}off{% endif %}</span>
+  <a href="{% url 'school_settings:home' %}#clock-qr" class="sal-rule-link">Change</a>
+</div>
+
+{% if refused %}
+<div class="sal-card warn">
+  <h3><i class="bi bi-shield-exclamation"></i> Refused clock-ins on {{ selected_date }} ({{ refused|length }})</h3>
+  {% for e in refused %}<div class="sal-line"><b>{{ e.at|date:"g:i A" }}</b> {{ e.summary|cut:"Clock-in refused for " }}{% if e.changes.device %} <span class="sal-dim">· {{ e.changes.device }}{% if e.changes.ip %} · {{ e.changes.ip }}{% endif %}</span>{% endif %}</div>{% endfor %}
+</div>
+{% endif %}
+
+{% if flags %}
+<div class="sal-card warn">
+  <h3><i class="bi bi-eye"></i> Clock-ins to check (last 30 days)</h3>
+  {% for f in flags %}<div class="sal-line"><b>{{ f.day|date:"D j M" }}</b> {{ f.why }}: <b>{{ f.people|join:", " }}</b>
+    <span class="sal-dim">· {{ f.device|default:"phone" }}{% if f.ip %} · {{ f.ip }}{% endif %} · {% for l in f.logs %}{{ l.staff.full_name|truncatewords:2 }} {{ l.scanned_at|date:"g:i A" }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>{% endfor %}
+</div>
+{% endif %}
+
 <div class="sal-table-wrap">
 <table class="sal-table">
   <thead>
-    <tr><th>Staff</th><th>Role</th><th>Status</th><th>Time</th></tr>
+    <tr><th>Staff</th><th>Role</th><th>Status</th><th>Time</th><th>Phone</th><th>Internet address</th></tr>
   </thead>
   <tbody>
     {% for log in page_obj %}
@@ -64,9 +100,11 @@
       <td data-label="Role">{{ log.staff.get_role_display }}</td>
       <td data-label="Status"><span class="badge {% if log.direction == 'IN' %}in{% else %}out{% endif %}">{{ log.get_direction_display }}</span></td>
       <td data-label="Time">{{ log.scanned_at|date:"g:i A" }}</td>
+      <td data-label="Phone"><span class="sal-dim">{{ log.device|default:"—" }}{% if log.device_id %} <code>#{{ log.device_id|slice:":6" }}</code>{% endif %}</span></td>
+      <td data-label="Internet address"><span class="sal-dim">{{ log.ip|default:"—" }}</span></td>
     </tr>
     {% empty %}
-    <tr><td colspan="4" style="text-align:center; color:var(--slate); padding:30px;">No clock-ins for this date.</td></tr>
+    <tr><td colspan="6" style="text-align:center; color:var(--slate); padding:30px;">No clock-ins for this date.</td></tr>
     {% endfor %}
   </tbody>
 </table>
@@ -80,5 +118,16 @@
   {% if page_obj.has_next %}
     <a href="?page={{ page_obj.next_page_number }}&date={{ selected_date }}">Next &raquo;</a>
   {% endif %}
+</div>
+
+<div class="sal-card" id="phones">
+  <h3><i class="bi bi-phone"></i> Registered phones{% if not cfg.clock_own_phone_only %} <span class="sal-dim">(used when "Own phone only" is on)</span>{% endif %}</h3>
+  {% if phones %}
+  {% for p in phones %}<form method="post" class="sal-line sal-phone">{% csrf_token %}
+    <input type="hidden" name="action" value="reset_phone"><input type="hidden" name="device" value="{{ p.pk }}">
+    <span><b>{{ p.staff.full_name }}</b> <span class="sal-dim">· {{ p.device|default:"phone" }} <code>#{{ p.device_id|slice:":6" }}</code> · registered {{ p.registered_at|date:"j M Y" }}{% if p.last_used_at %} · last used {{ p.last_used_at|date:"j M, g:i A" }}{% endif %}</span></span>
+    <button type="submit" class="idc-btn sal-reset" onclick="return confirm('Reset {{ p.staff.full_name|escapejs }}\'s phone? The next phone they clock in with becomes their registered phone.')"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
+  </form>{% endfor %}
+  {% else %}<p class="sal-dim" style="margin:0">No phones registered yet. {% if cfg.clock_own_phone_only %}Each member of staff's first clock-in registers their phone.{% else %}Switch on "Own phone only" in Clock-in settings to register each person's phone.{% endif %}</p>{% endif %}
 </div>
 {% endblock %}
