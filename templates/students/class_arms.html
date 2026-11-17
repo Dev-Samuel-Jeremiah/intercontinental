@@ -31,6 +31,9 @@
   .ft-row:hover{background:rgba(255,255,255,.05);color:var(--white)}
   .arm .ft-row input{width:auto;margin:0;accent-color:#f4d21f;flex-shrink:0}
   .ft-row:has(input:checked){color:var(--white);font-weight:600}
+  .ft-row[hidden]{display:none}
+  .ft-row mark{background:rgba(244,210,31,.35);color:inherit;border-radius:3px;padding:0 1px}
+  .ft-none{padding:.4rem .35rem;font-size:.78rem;color:var(--slate2)}
   .add-two{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:1rem;margin-bottom:1.2rem}
   .add-two .panel{margin:0}
   .arm-actions{display:flex;align-items:center;gap:1.1rem;margin-top:.45rem}
@@ -170,9 +173,39 @@
       sum.textContent = names.length ? names.join(', ') : 'Choose form teachers';
       sum.classList.toggle('none', !names.length);
     });
+    // Search: as letters are typed, show only the matching names, those whose first or other name starts with
+    // the letters first, with the matching letters highlighted.
     if (find) find.addEventListener('input', function () {
-      var q = find.value.trim().toLowerCase();
-      box.querySelectorAll('.ft-row').forEach(function (row) { row.hidden = q && row.textContent.toLowerCase().indexOf(q) < 0; });
+      build(box);
+      var q = find.value.trim().toLowerCase().replace(/\s+/g, ' '), shown = 0, list = box.querySelector('.ft-list');
+      list.querySelectorAll('.ft-row').forEach(function (row) {
+        var span = row.querySelector('span'), name = row.dataset.name || (row.dataset.name = span.textContent);
+        var at = q ? name.toLowerCase().indexOf(q) : 0;
+        row.hidden = at < 0;
+        span.textContent = '';
+        if (at < 0 || !q) { span.textContent = name; row.style.order = ''; if (at >= 0) shown++; return; }
+        shown++;
+        var starts = at === 0 || name.charAt(at - 1) === ' ';
+        row.style.order = row.querySelector('input').checked ? -2 : (starts ? -1 : 0);
+        var mark = document.createElement('mark'); mark.textContent = name.substr(at, q.length);
+        span.append(name.slice(0, at), mark, name.slice(at + q.length));
+      });
+      var none = list.querySelector('.ft-none');
+      if (!none) { none = document.createElement('div'); none.className = 'ft-none'; none.textContent = 'No teacher matches.'; list.appendChild(none); }
+      none.hidden = shown > 0 || !q;
+      list.scrollTop = 0;
+    });
+    // Enter in the search box ticks the top suggestion (instead of saving the form) and clears the search
+    if (find) find.addEventListener('keydown', function (e) {
+      if (e.key !== 'Enter') return;
+      e.preventDefault();
+      var rows = Array.prototype.filter.call(box.querySelectorAll('.ft-row'), function (r) { return !r.hidden; })
+        .sort(function (a, b) { return (+a.style.order || 0) - (+b.style.order || 0); });
+      var top = rows.filter(function (r) { return !r.querySelector('input').checked; })[0];
+      if (!top || !find.value.trim()) return;
+      top.querySelector('input').checked = true;
+      box.dispatchEvent(new Event('change'));
+      find.value = ''; find.dispatchEvent(new Event('input'));
     });
   });
 </script>
