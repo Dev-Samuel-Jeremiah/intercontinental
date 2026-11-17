@@ -64,6 +64,26 @@ class Base(TenantTestCase):
         set_current_tenant(self.school)
 
 
+class HostelFormTests(Base):
+
+    def test_create_and_edit_a_hostel_with_a_warden(self):
+        """Saving a hostel with a warden used to crash (a second import made get_user_model a local name)."""
+        self.client.force_login(self.admin)
+        page = self._post('/hostel/hostels/new/', {'name': 'Amina Hall', 'gender': 'FEMALE', 'warden': self.warden.pk,
+                                                   'address': 'North campus'})
+        self.assertEqual(page.status_code, 302)
+        self.again()
+        hall = Hostel.objects.get(name='Amina Hall')
+        self.assertEqual(hall.warden, self.warden)
+        page = self._post(f'/hostel/hostels/{hall.pk}/edit/', {'name': 'Amina Hall', 'gender': 'FEMALE',
+                                                              'warden': self.warden.pk, 'address': 'South campus'})
+        self.assertEqual(page.status_code, 302)
+        self.again()
+        hall.refresh_from_db()
+        self.assertEqual(hall.address, 'South campus')
+        self.assertEqual(self._get('/hostel/hostels/new/').status_code, 200)
+
+
 class BedMapAndRollCallTests(Base):
 
     def test_bed_map_and_assign(self):

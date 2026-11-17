@@ -153,9 +153,9 @@ def hostel_create_edit(request, hostel_id=None):
             messages.success(request, f'Hostel "{name}" created.')
         return redirect('hostel:hostel_detail', hostel_id=hostel.id)
 
-    from django.contrib.auth import get_user_model
-    User = get_user_model()
-    staff_users = User.objects.filter(tenant=request.tenant, is_staff_user=True).order_by('username')
+    # get_user_model is imported at the top of the file. (Importing it again here made it a local name for the
+    # whole function, so saving a hostel with a warden crashed before reaching this line.)
+    staff_users = get_user_model().objects.filter(tenant=request.tenant, is_staff_user=True).order_by('username')
     return render(request, 'hostel/hostel_form.html', {
         'hostel': hostel, 'staff_users': staff_users,
     })
