@@ -81,7 +81,8 @@ def class_arms(request):
     return render(request, 'students/class_arms.html', {
         'levels': roster.classes_by_level(request.tenant),
         'suggestions': [n for n, _ in GRADE_CHOICES if n.lower() not in taken],
-        'staff': Staff.objects.order_by('full_name'),
+        'staff': (staff := list(Staff.objects.order_by('full_name').only('id', 'full_name'))),
+        'staff_count': len(staff),
         'unlevelled': Class.objects.filter(level='').count(),
     })
 

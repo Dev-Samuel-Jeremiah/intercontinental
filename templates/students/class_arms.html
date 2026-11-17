@@ -99,13 +99,13 @@
       {% with names=c.form_teacher_names %}<div class="hint">{% if names %}Form teacher{{ c.form_teachers.all|length|pluralize }}: {{ names }}{% else %}No form teacher{% endif %}</div>{% endwith %}
       <form method="post">{% csrf_token %}
         <input type="hidden" name="action" value="update"><input type="hidden" name="class_id" value="{{ c.id }}">
-        <details class="ft">
+        <details class="ft" data-ids="{% for t in c.form_teachers.all %}{{ t.id }}{% if not forloop.last %},{% endif %}{% endfor %}">
           <summary><i class="bi bi-people"></i><span class="ft-sum{% if not c.form_teacher_names %} none{% endif %}">{{ c.form_teacher_names|default:"Choose form teachers" }}</span><i class="bi bi-chevron-down"></i></summary>
+          {# The current choice, so Save keeps it even if the list is never opened; replaced by the ticks once it is. #}
+          <span class="ft-current">{% for t in c.form_teachers.all %}<input type="hidden" name="form_teachers" value="{{ t.id }}">{% endfor %}</span>
           <div class="ft-box">
-            {% if staff|length > 8 %}<input class="ft-find" type="search" placeholder="Find a teacher…" aria-label="Find a teacher">{% endif %}
-            <div class="ft-list">
-              {% for s in staff %}<label class="ft-row"><input type="checkbox" name="form_teachers" value="{{ s.id }}"{% if s in c.form_teachers.all %} checked{% endif %}><span>{{ s.full_name }}</span></label>{% empty %}<span class="hint">No staff yet.</span>{% endfor %}
-            </div>
+            {% if staff_count > 8 %}<input class="ft-find" type="search" placeholder="Find a teacher…" aria-label="Find a teacher">{% endif %}
+            <div class="ft-list"></div>
           </div>
         </details>
         <button class="fin-btn fin-btn-sm" type="submit">Save</button>
@@ -135,6 +135,7 @@
 {% empty %}
 <div class="panel"><div class="empty"><i class="bi bi-building"></i><p>No classes yet. Add a class, or a level and its arms, above.</p></div></div>
 {% endfor %}
+<template id="ft-staff">{% for s in staff %}<label class="ft-row"><input type="checkbox" name="form_teachers" value="{{ s.id }}"><span>{{ s.full_name }}</span></label>{% empty %}<span class="hint">No staff yet.</span>{% endfor %}</template>
 <script>
   // Edit: open the class's edit form on its card
   document.querySelectorAll('[data-edit]').forEach(function (btn) {
@@ -148,9 +149,21 @@
       form.reset(); form.hidden = true; btn.setAttribute('aria-expanded', 'false');
     });
   });
-  // Form teacher picker: show the ticked names on the closed list, and filter by name
+  // Form teacher picker. The staff list is sent once (in #ft-staff) and copied into a class's picker only when
+  // it is opened: a school with hundreds of staff and a hundred classes would otherwise load tens of thousands
+  // of tick boxes and make the page hang.
+  var staffList = document.getElementById('ft-staff');
+  function build(box) {
+    if (box.dataset.built) return;
+    box.dataset.built = '1';
+    var list = box.querySelector('.ft-list'), ids = (box.dataset.ids || '').split(',');
+    list.appendChild(staffList.content.cloneNode(true));
+    list.querySelectorAll('input').forEach(function (i) { i.checked = ids.indexOf(i.value) >= 0; });
+    var current = box.querySelector('.ft-current'); if (current) current.remove();
+  }
   document.querySelectorAll('.ft').forEach(function (box) {
     var sum = box.querySelector('.ft-sum'), find = box.querySelector('.ft-find');
+    box.addEventListener('toggle', function () { if (box.open) build(box); });
     box.addEventListener('change', function () {
       var names = Array.prototype.map.call(box.querySelectorAll('.ft-list input:checked'),
         function (i) { return i.nextElementSibling.textContent; });

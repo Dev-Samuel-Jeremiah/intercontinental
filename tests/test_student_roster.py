@@ -331,6 +331,29 @@ class PageTests(RosterBase):
         self.assertEqual(list(self.jss1.form_teachers.all()), [staff[0]])
         self.assertFalse(teaches(staff[1], self.jss1))
 
+    def test_staff_list_is_sent_once_not_once_per_class(self):
+        """With hundreds of staff and many classes the page used to carry a tick box per staff member per class
+        and hung; now the list comes once and each class carries only its current form teachers."""
+        from users.models import Staff
+        for i in range(4):
+            make_class(self.school, f'JSS 3{"ABCD"[i]}')
+        users = [make_teacher(self.school, username=f'st{i}', full_name=f'Staff {i}') for i in range(12)]
+        set_current_tenant(self.school)
+        staff = list(Staff.objects.filter(user__in=users).order_by('full_name'))
+        self.jss1.form_teachers.set(staff[:2])
+        self.client.force_login(self.admin)
+        html = self._get('/classes/arms/').content.decode()
+        classes = Class.objects.count()
+        self.assertEqual(html.count('<template id="ft-staff">'), 1)
+        self.assertEqual(html.count(f'value="{staff[5].pk}"><span>'), 1)                 # one tick box per person
+        self.assertLess(html.count('name="form_teachers"'), Staff.objects.count() + classes * 2 + 1)
+        self.assertIn(f'data-ids="{staff[0].pk},{staff[1].pk}"', html)
+        self.assertIn(f'<input type="hidden" name="form_teachers" value="{staff[0].pk}">', html)
+        # Save without opening the list: the hidden values keep the current form teachers
+        self._post('/classes/arms/', {'action': 'update', 'class_id': self.jss1.id,
+                                      'form_teachers': [staff[0].pk, staff[1].pk]})
+        self.assertEqual(set(self.jss1.form_teachers.all()), set(staff[:2]))
+
     def test_a_name_too_long_shows_a_message_not_an_error_page(self):
         self.client.force_login(self.admin)
         page = self._post('/classes/arms/', {'action': 'arms', 'level': 'Grade 1', 'arms': 'Y' * 31}, follow=True)
