@@ -15,11 +15,16 @@
   <div style="display:grid;gap:1.2rem">
     <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}
       <h3 style="margin:0 0 .6rem">Talk to a counsellor</h3>
-      {% if asked %}<p>You have asked to see a counsellor. They will find a quiet time to see you soon.</p>{% else %}
-      <p class="hint">Only the school counsellors will see this. If you are in danger right now, tell any teacher straight away.</p>
+      <p class="hint">Only the school counsellors will see this. You can ask as many times as you need to. If you are in danger right now, tell any teacher straight away.</p>
       <div><label>It's about</label><select name="reason">{% for k, v in reasons %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
       <div><label>Anything you want to say first (optional)</label><input name="text" maxlength="255"></div>
-      <button class="fin-btn fin-btn-gold" type="submit">Ask to talk</button>{% endif %}
+      <button class="fin-btn fin-btn-gold" type="submit">Ask to talk</button>
+      {% if my_requests %}<div style="margin-top:1rem">
+        <label>Your requests</label>
+        {% for c in my_requests %}<p style="margin:.3rem 0;font-size:.85rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap">
+          {% if c.status == 'REQUESTED' %}<span class="chip gold">Waiting</span>{% elif c.status == 'OPEN' %}<span class="chip green">A counsellor is seeing you</span>{% else %}<span class="chip">Closed</span>{% endif %}
+          {{ c.get_reason_display }} <small class="hint">{{ c.opened_at|date:"j M Y, g:i A" }}</small></p>{% endfor %}
+      </div>{% endif %}
       <p class="hint" style="margin:.6rem 0 0">Being bullied? You can also <a href="{% url 'studentlife:report' %}">report it anonymously</a>.</p>
     </form>
     {% if teams or bests %}<div class="panel"><div class="panel-h"><h3>Sport</h3></div><div class="panel-b">

@@ -754,14 +754,15 @@ def mine(request):
     if request.method == 'POST':
         try:
             svc.request_help(st, request.POST.get('reason'), request.POST.get('text'))
-            messages.success(request, 'Thank you for telling us. A counsellor will find a quiet time to see you.')
+            messages.success(request, 'Thank you for telling us. A counsellor will find a quiet time to see you. '
+                                      'You can ask again any time.')
         except svc.WelfareError as problem:
             messages.error(request, str(problem))
         return redirect('welfare:mine')
     return render(request, 'welfare/mine.html', {
         'st': st, 'pts': svc.points(st), 'resources': svc.resources_for(request.tenant, 'STUDENTS'),
         'teams': st.teams.select_related('team'), 'bests': svc.personal_bests(st),
-        'asked': CounsellingCase.objects.filter(student=st, status='REQUESTED').exists(),
+        'my_requests': CounsellingCase.objects.filter(student=st, self_referred=True)[:10],
         'reasons': CounsellingCase.REASONS})
 
 

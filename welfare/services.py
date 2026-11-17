@@ -614,12 +614,17 @@ def save_restorative(tenant, user, students, data, incident=None):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def request_help(student, reason, text=''):
-    if CounsellingCase.objects.filter(student=student, status='REQUESTED').exists():
-        raise WelfareError('You have already asked — a counsellor will find you soon.')
+    """A student asks to see a counsellor. They may ask as often as they need to; only the same request sent
+    again within two minutes (a double tap) is not saved twice."""
+    reason = reason if reason in dict(CounsellingCase.REASONS) else 'OTHER'
+    summary = (text or '').strip()[:255]
+    recent = CounsellingCase.objects.filter(student=student, self_referred=True, reason=reason, summary=summary,
+                                            opened_at__gte=timezone.now() - timedelta(minutes=2)).first()
+    if recent:
+        return recent
     case = CounsellingCase.objects.create(
         tenant_id=student.tenant_id, student=student, status='REQUESTED', self_referred=True,
-        reason=reason if reason in dict(CounsellingCase.REASONS) else 'OTHER', summary=(text or '').strip()[:255],
-        opened_by=student.user)
+        reason=reason, summary=summary, opened_by=student.user)
     for e in _emails(student.tenant, 'counsellors', admins=False):
         _email(e, 'A student would like to talk',
                f'<p>{escape(student.full_name)} ({escape(str(student.class_assigned or ""))}) asked to see a '

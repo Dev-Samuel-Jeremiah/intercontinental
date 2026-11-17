@@ -321,6 +321,23 @@ class CareTests(Base):
         case.refresh_from_db()
         self.assertEqual((case.status, case.risk, case.notes.count()), ('OPEN', 'MEDIUM', 1))
 
+    def test_a_student_can_ask_for_a_counsellor_again_and_again(self):
+        self.client.force_login(self.ada.user)
+        self._post('/welfare/me/', {'reason': 'MOOD', 'text': 'Feeling low'})
+        self._post('/welfare/me/', {'reason': 'MOOD', 'text': 'Feeling low'})             # double tap: saved once
+        self._post('/welfare/me/', {'reason': 'FRIENDS', 'text': 'Trouble at break'})     # still waiting: may ask again
+        self.again()
+        self.assertEqual(CounsellingCase.objects.filter(student=self.ada, status='REQUESTED').count(), 2)
+        first = CounsellingCase.objects.get(reason='MOOD')
+        CounsellingCase.objects.filter(pk=first.pk).update(status='CLOSED')
+        page = self._get('/welfare/me/')
+        self.assertContains(page, 'Ask to talk')                                          # the form is always there
+        self.assertContains(page, 'Waiting')
+        self.assertContains(page, 'Closed')
+        self._post('/welfare/me/', {'reason': 'MOOD', 'text': 'Feeling low again'})
+        self.again()
+        self.assertEqual(CounsellingCase.objects.filter(student=self.ada).count(), 3)
+
     def test_safeguarding(self):
         mail.outbox.clear()
         self.client.force_login(self.teacher)
