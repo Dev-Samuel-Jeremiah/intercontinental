@@ -138,6 +138,19 @@ class TranslationTests(Base):
 
 class ChatTests(Base):
 
+    def test_a_class_with_no_teachers_can_still_reach_the_school_office(self):
+        office = Staff.objects.create(tenant=self.school, user=self.admin, full_name='THE HEAD', role='ADMIN')
+        self.assertEqual(cn.chat_teachers(self.ben), [office])            # JSS 2A has no teachers yet
+        self.assertEqual(cn.chat_teachers(self.ada), [self.teacher])      # a class with teachers: only them
+        self.client.force_login(self.parent)
+        page = self._get('/communications/chat/')
+        self.assertContains(page, 'THE HEAD (school office)')
+        with mock.patch('communications.connect.in_office_hours', return_value=True):
+            self._post('/communications/chat/', {'student': self.ben.pk, 'teacher': office.pk,
+                                                 'subject': 'Timetable', 'body': 'Who teaches Ben?'})
+        self.again()
+        self.assertEqual(office.conversations.get().student, self.ben)
+
     def test_parent_and_teacher_talk(self):
         self.assertEqual(cn.chat_teachers(self.ada), [self.teacher])
         self.assertEqual(cn.chat_teachers(self.ben), [])

@@ -159,13 +159,21 @@ DAY_CODES = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
 
 
 def chat_teachers(student):
+    """Who a parent can message about this child: the class's form teachers and subject teachers. When the class
+    has none yet, the school office (staff with the Administrator role) instead, so a parent is never stuck."""
     ids = set()
     cls = student.class_assigned
     if cls:
         ids.update(cls.form_teachers.values_list('pk', flat=True))
-    if cls:
         ids.update(StaffSubjectClass.objects.filter(school_class=cls).values_list('staff_id', flat=True))
-    return list(Staff.objects.filter(pk__in=ids, user__is_active=True).order_by('full_name'))
+    teachers = list(Staff.objects.filter(pk__in=ids, user__is_active=True).order_by('full_name'))
+    if teachers:
+        return teachers
+    office = list(Staff.objects.filter(tenant_id=student.tenant_id, role='ADMIN', user__is_active=True)
+                  .order_by('full_name'))
+    for s in office:
+        s.office = True
+    return office
 
 
 def in_office_hours(tenant, when=None):
