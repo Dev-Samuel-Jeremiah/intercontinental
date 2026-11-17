@@ -26,7 +26,7 @@ NEEDS_SWITCH = {
     'cbt:timetables': 'can_manage_exams', 'cbt:halls': 'can_manage_exams', 'cbt:questions_overview': 'can_manage_exams',
     'results:bundles': 'can_view_all_results',
     'results:manual_term_attendance': 'can_mark_attendance', 'idcards:gate_scan_log': 'can_mark_attendance',
-    'safety:pickup_desk': 'can_mark_attendance', 'users:attendance_home': 'can_mark_attendance',
+    'safety:pickup_desk': 'can_mark_attendance',
     'idcards:id_card_directory': 'can_manage_students', 'idcards:bulk_print_cards': 'can_manage_students',
 }
 
@@ -78,6 +78,11 @@ def _has_classes(user, tenant, staff):
     return StaffSubjectClass.objects.filter(staff=staff).exists() or _form_teacher(user, tenant, staff)
 
 
+def _takes_registers(user, tenant, staff):
+    """Attendance: with the "Mark attendance" switch (every class), or as a form teacher (their own class)."""
+    return getattr(staff, 'can_mark_attendance', False) or _form_teacher(user, tenant, staff)
+
+
 def _store_keeper(user, tenant, staff):
     from facilities.services import is_store
     return is_store(user, tenant)
@@ -90,6 +95,7 @@ def _maintenance(user, tenant, staff):
 
 # Links that depend on the person's job at the school
 NEEDS_JOB = {
+    'users:attendance_home': _takes_registers,
     'teaching:class_dashboard': _form_teacher,
     'teaching:my_classes': _has_classes, 'results:manual_score_entry': _enters_scores, 'results:cbt_scores_reference': _enters_scores,
     'results:broadsheet': _broadsheet,
@@ -146,7 +152,7 @@ SWITCH_LABEL = {name: label for _, rows in SWITCHES for name, label in rows}
 
 JOB_LABEL = {
     _form_teacher: 'form teachers', _head_of_department: 'heads of department',
-    _broadsheet: 'form teachers, or “See all results”', _nurse: 'nurses (Health & Welfare settings)',
+    _broadsheet: 'form teachers, or “See all results”', _takes_registers: 'form teachers, or “Mark attendance”', _nurse: 'nurses (Health & Welfare settings)',
     _librarian: 'librarians', _transport_manager: 'transport managers (Transport settings)',
     _bus_crew: 'bus drivers and attendants', _store_keeper: 'store keepers (Facilities settings)',
     _maintenance: 'the maintenance team (Facilities settings)',

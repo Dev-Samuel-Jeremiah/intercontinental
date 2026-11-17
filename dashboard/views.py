@@ -212,8 +212,10 @@ def teacher_dashboard(request):
         'recent_exams':    Exam.objects.order_by('-id')[:5],
     }
     from . import insights
+    from users.views import register_scope
+    every, mine = register_scope(request.user)
     context.update(ins=insights.teacher(request, staff), greeting=insights.greeting(), staff=staff,
-                   progress=insights.term_progress(active_term))
+                   progress=insights.term_progress(active_term), takes_registers=every or bool(mine))
     return render(request, 'dashboard/teacher.html', context)
 
 

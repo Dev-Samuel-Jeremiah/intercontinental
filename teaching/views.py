@@ -90,7 +90,9 @@ def home(request):
 @_staff_only
 def my_classes(request):
     """Every class I teach, with an Enter scores button for each subject."""
+    from users.views import register_scope
     data = svc.my_classes_overview(request.me, request.tenant)
+    data['register_all'], data['register_ids'] = register_scope(request.user)
     return render(request, 'teaching/my_classes.html', data)
 
 
@@ -101,7 +103,9 @@ def my_class(request, class_id):
     if not (request.admin or svc.teaches(request.me, cls)):
         return _deny(request, 'You do not teach that class.')
     data = svc.class_roster(request.me, cls, request.tenant, all_subjects=request.admin)
-    data.update(cls=cls, form=cls.has_form_teacher(request.me), q=request.GET.get('q', '').strip()[:60])
+    from users.views import may_take_register
+    data.update(cls=cls, form=cls.has_form_teacher(request.me), q=request.GET.get('q', '').strip()[:60],
+                can_register=may_take_register(request.user, cls.pk))
     return render(request, 'teaching/my_class.html', data)
 
 

@@ -1453,20 +1453,38 @@ def remove_student_subject(request, student_id, subject_id):
 # -------------------------------------------------
 # Attendance Home (Choose Mark or View)
 # -------------------------------------------------
+def register_scope(user):
+    """(may take every class's register?, ids of the classes this person may take the register for).
+    Administrators and staff with the "Mark attendance" switch take any class's register; a form teacher
+    always takes the register of their own class(es), without the switch."""
+    staff = getattr(user, 'staff', None)
+    if user.is_superuser or (staff and (staff.role == 'ADMIN' or getattr(staff, 'can_mark_attendance', False))):
+        return True, set()
+    if not staff:
+        return False, set()
+    return False, set(staff.form_classes.values_list('pk', flat=True))
+
+
+def may_take_register(user, class_id):
+    every, mine = register_scope(user)
+    try:
+        return every or int(class_id) in mine
+    except (TypeError, ValueError):
+        return False
+
+
+_NOT_YOUR_REGISTER = ("You can take the register only for your own class. Ask an administrator to make you its "
+                      "form teacher, or to switch on \u201cMark attendance\u201d for you.")
+
+
 @login_required
 def attendance_home(request):
     """
     Landing page after clicking Attendance from sidebar.
     User chooses to Mark or View attendance.
     """
-    # 🔐 PERMISSION CHECK
-    staff = getattr(request.user, 'staff', None)
-    can_mark = (
-        request.user.is_superuser or
-        (staff and staff.role == 'ADMIN') or
-        (staff and getattr(staff, 'can_mark_attendance', False))
-    )
-    if not can_mark:
+    every, mine = register_scope(request.user)
+    if not (every or mine):
         messages.error(request, "You do not have permission to access attendance.")
         return redirect('dashboard:router')
     return render(request, "attendance/home.html")
@@ -1477,21 +1495,20 @@ def attendance_home(request):
 # -------------------------------------------------
 @login_required
 def select_class_mark(request):
-    # 🔐 PERMISSION CHECK
-    staff = getattr(request.user, 'staff', None)
-    can_mark = (
-        request.user.is_superuser or
-        (staff and staff.role == 'ADMIN') or
-        (staff and getattr(staff, 'can_mark_attendance', False))
-    )
-    if not can_mark:
-        messages.error(request, "You do not have permission to mark attendance.")
+    every, mine = register_scope(request.user)
+    if not (every or mine):
+        messages.error(request, _NOT_YOUR_REGISTER)
         return redirect('dashboard:router')
 
-    classes = Class.objects.all()
+    classes = Class.objects.all() if every else Class.objects.filter(pk__in=mine).order_by('name')
+    if not every and len(mine) == 1 and request.method != "POST":       # one class: straight to its register
+        return redirect("users:mark_attendance", class_id=next(iter(mine)))
 
     if request.method == "POST":
         class_id = request.POST.get("class_id")
+        if not may_take_register(request.user, class_id):
+            messages.error(request, _NOT_YOUR_REGISTER)
+            return redirect("users:select_class_mark")
         return redirect("users:mark_attendance", class_id=class_id)
 
     return render(request, "attendance/select_class_mark.html", {
@@ -1523,15 +1540,8 @@ def select_class_view(request):
 # -------------------------------------------------
 @login_required
 def mark_attendance(request, class_id):
-    # 🔐 PERMISSION CHECK
-    _staff = getattr(request.user, 'staff', None)
-    _can_mark = (
-        request.user.is_superuser or
-        (_staff and _staff.role == 'ADMIN') or
-        (_staff and getattr(_staff, 'can_mark_attendance', False))
-    )
-    if not _can_mark:
-        messages.error(request, "You do not have permission to mark attendance.")
+    if not may_take_register(request.user, class_id):
+        messages.error(request, _NOT_YOUR_REGISTER)
         return redirect('dashboard:router')
 
     school_class = get_object_or_404(Class, id=class_id)
@@ -1656,14 +1666,8 @@ def attendance_summary(request):
 @login_required
 def edit_attendance(request, class_id, date):
     # 🔐 PERMISSION CHECK
-    _staff = getattr(request.user, 'staff', None)
-    _can_mark = (
-        request.user.is_superuser or
-        (_staff and _staff.role == 'ADMIN') or
-        (_staff and getattr(_staff, 'can_mark_attendance', False))
-    )
-    if not _can_mark:
-        messages.error(request, "You do not have permission to edit attendance.")
+    if not may_take_register(request.user, class_id):
+        messages.error(request, "You do not have permission to edit attendance for this class.")
         return redirect('dashboard:router')
 
     school_class = get_object_or_404(Class, id=class_id)
@@ -1701,14 +1705,8 @@ def edit_attendance(request, class_id, date):
 @login_required
 def delete_attendance(request, class_id, student_id, date):
     # 🔐 PERMISSION CHECK
-    _staff = getattr(request.user, 'staff', None)
-    _can_mark = (
-        request.user.is_superuser or
-        (_staff and _staff.role == 'ADMIN') or
-        (_staff and getattr(_staff, 'can_mark_attendance', False))
-    )
-    if not _can_mark:
-        messages.error(request, "You do not have permission to delete attendance records.")
+    if not may_take_register(request.user, class_id):
+        messages.error(request, "You do not have permission to delete attendance records for this class.")
         return redirect('dashboard:router')
 
     record = get_object_or_404(Attendance, school_class_id=class_id, student_id=student_id, date=date)
