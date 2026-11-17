@@ -58,7 +58,9 @@ from .forms import AnnouncementForm
 
 
 def is_staff(user):
-    return user.is_staff
+    """School staff and administrators. (Django's is_staff alone only lets in the developer's account, so school
+    administrators and staff were sent back to their dashboard from the Announcements link.)"""
+    return bool(user.is_superuser or user.is_staff or getattr(user, 'is_staff_user', False))
 
 
 @login_required
