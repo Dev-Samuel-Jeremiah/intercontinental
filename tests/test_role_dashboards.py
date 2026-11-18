@@ -50,7 +50,8 @@ class Base(TenantTestCase):
 class RoutingTests(Base):
 
     def test_each_role_lands_on_its_own_dashboard(self):
-        for user, target in ((self.superadmin, '/dashboard/super-admin/'), (self.head, '/dashboard/admin/'),
+        # Anyone with the Administrator role has a full administrator account: the administrators' dashboard
+        for user, target in ((self.superadmin, '/dashboard/super-admin/'), (self.head, '/dashboard/super-admin/'),
                              (self.owner, '/dashboard/proprietor/'), (self.teacher, '/dashboard/teacher/'),
                              (self.ada.user, '/dashboard/student/'), (self.parent, '/parent/dashboard/')):
             page = self.get(user, '/dashboard/')

@@ -16,10 +16,13 @@ class TenantsConfig(AppConfig):
         from django.contrib import admin
 
         def has_permission(self, request):
+            # Only the super admin (the developer's account): a superuser who also has is_staff. School
+            # administrators are superusers in this app but never get the Django admin.
             return bool(
                 request.user
                 and request.user.is_active
                 and request.user.is_superuser
+                and request.user.is_staff
             )
 
         admin.site.has_permission = has_permission.__get__(admin.site, admin.site.__class__)

@@ -545,11 +545,15 @@ def create_staff(request):
         user_form = UserForm(request.POST)
         staff_form = StaffForm(request.POST)
 
-        if user_form.is_valid() and staff_form.is_valid():
+        if user_form.is_valid() and staff_form.is_valid() and staff_form.cleaned_data.get('role') == 'ADMIN' \
+                and not request.user.is_superuser:
+            # The Administrator role is a full administrator account: only administrators give it
+            messages.error(request, 'Only an administrator can make someone an Administrator. Choose another role.')
+        elif user_form.is_valid() and staff_form.is_valid():
             with transaction.atomic():
                 user = user_form.save(commit=False)
                 user.set_password(user_form.cleaned_data['password'])
-                user.is_staff = True
+                user.is_staff = False          # Django's is_staff is only the super admin's (the Django admin)
                 user.is_staff_user = True
                 user.tenant = request.tenant  # scope user to this school
                 user.save()

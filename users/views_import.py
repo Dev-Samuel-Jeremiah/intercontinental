@@ -51,7 +51,12 @@ def _labels(kind):
 def _validate(request, kind, rows, create_classes):
     if kind == 'students':
         return bi.validate_students(request.tenant, rows, create_classes)
-    return bi.validate_staff(request.tenant, rows), []
+    checks = bi.validate_staff(request.tenant, rows)
+    if not request.user.is_superuser:          # an Administrator row makes a full administrator account
+        for c in checks:
+            if c.data.get('role') == 'ADMIN':
+                c.errors.append('Only an administrator can make someone an Administrator.')
+    return checks, []
 
 
 @login_required

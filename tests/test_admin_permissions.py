@@ -101,3 +101,54 @@ class AdminPermissionTests(TenantTestCase):
 
     def again(self):
         set_current_tenant(self.school)
+
+
+class AdminAccountTests(TenantTestCase):
+    """The Administrator role is a full administrator account, never a teacher account, and never the super admin."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        self.main = make_admin(self.school)
+        self.t_user = make_teacher(self.school, username='tolu', full_name='TOLU ADE')
+        set_current_tenant(self.school)
+        self.staff = Staff.objects.get(user=self.t_user)
+
+    def as_user(self, user, method, path, data=None, **kw):
+        c = Client()
+        c.force_login(user)
+        return getattr(c, method)(path, data or {}, HTTP_HOST=self.host(self.school), **kw)
+
+    def test_promoting_makes_a_full_admin_account_and_demoting_takes_it_away(self):
+        self.assertFalse(self.t_user.is_superuser)
+        self.assertRedirects(self.as_user(self.t_user, 'get', '/dashboard/'), '/dashboard/teacher/',
+                             fetch_redirect_response=False)
+        self.as_user(self.main, 'post', '/security/menu/', {'staff': self.staff.pk, 'action': 'account', 'role': 'ADMIN'})
+        self.t_user.refresh_from_db()
+        self.assertTrue(self.t_user.is_superuser)
+        self.assertFalse(self.t_user.is_staff)                             # never the super admin
+        self.assertRedirects(self.as_user(self.t_user, 'get', '/dashboard/'), '/dashboard/super-admin/',
+                             fetch_redirect_response=False)
+        self.assertRedirects(self.as_user(self.t_user, 'get', '/dashboard/teacher/'), '/dashboard/',
+                             fetch_redirect_response=False)                # an old bookmark: not the teacher's
+        self.assertEqual(self.as_user(self.t_user, 'get', '/staff/logins/').status_code, 200)
+        self.assertEqual(self.as_user(self.t_user, 'get', '/security/administrators/').status_code, 302)  # super admin's
+        set_current_tenant(self.school)
+        self.as_user(self.main, 'post', '/security/menu/', {'staff': self.staff.pk, 'action': 'account', 'role': 'TEACHER'})
+        self.t_user.refresh_from_db()
+        self.assertFalse(self.t_user.is_superuser)
+        self.assertRedirects(self.as_user(self.t_user, 'get', '/dashboard/'), '/dashboard/teacher/',
+                             fetch_redirect_response=False)
+
+    def test_school_admins_cannot_open_the_django_admin(self):
+        from django.urls import reverse
+        self.assertTrue(self.main.is_superuser and not self.main.is_staff)
+        self.assertEqual(self.as_user(self.main, 'get', reverse('admin:index')).status_code, 302)
+
+    def test_only_admins_give_the_admin_role(self):
+        Staff.objects.filter(pk=self.staff.pk).update(can_create_staff=True)
+        page = self.as_user(self.t_user, 'post', '/staff/create/', {
+            'username': 'new.admin', 'email': 'na@example.com', 'password': 'Strong-pass-123', 'full_name': 'NEW ADMIN',
+            'role': 'ADMIN', 'is_staff_user': 'on'})
+        set_current_tenant(self.school)
+        self.assertFalse(User.objects.filter(username='new.admin', is_superuser=True).exists())

@@ -506,7 +506,7 @@ def import_staff(tenant, checks):
             first, last = _first_last(d['full_name'])
             try:
                 user = User.objects.create(username=d['username'], password=quick_hash(temp), email=d['email'],
-                                           first_name=first, last_name=last, is_staff=True, is_staff_user=True,
+                                           first_name=first, last_name=last, is_staff=False, is_staff_user=True,
                                            must_change_password=True, tenant=tenant)
             except IntegrityError:
                 raise ImportFileError(f'Row {c.number}: username {d["username"]} was taken meanwhile — '

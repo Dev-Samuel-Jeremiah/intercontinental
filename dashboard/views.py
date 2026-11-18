@@ -186,6 +186,10 @@ def teacher_dashboard(request):
     from users.models import User, Student, Staff, Subject, Class, StaffSubjectClass
 
     staff = request.user.staff
+    # An administrator (even one who still teaches) gets the administrator's dashboard, not the teacher's —
+    # also when a bookmark or the phone app opens this address directly.
+    if request.user.is_superuser or (staff is not None and staff.role == 'ADMIN'):
+        return redirect('dashboard:router')
     if staff is None:
         return redirect('dashboard:router')
 

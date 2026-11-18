@@ -211,7 +211,27 @@ class Staff(TenantModelMixin, models.Model):
         unique_together = ('tenant', 'user')
     def save(self, *args, **kwargs):
         self.full_name = upper_name(self.full_name)
+        old_role = (Staff.everyone.filter(pk=self.pk).values_list('role', flat=True).first()
+                    if self.pk else None)
         super().save(*args, **kwargs)
+        self.sync_admin_account(old_role)
+
+    def sync_admin_account(self, old_role=None):
+        """The Administrator role IS an administrator account: everything in the portal that is for
+        administrators is theirs (the super admin can still limit them on Administrator Permissions). Moving
+        someone off the role takes the administrator account away again. The super admin's own account (the
+        developer's, which can open the Django admin) is never changed here."""
+        user = self.user
+        if user is None or (user.is_superuser and user.is_staff):          # the super admin
+            return
+        if self.role == 'ADMIN':
+            if not user.is_superuser or user.is_staff or not user.is_staff_user:
+                # Django's is_staff is only ever the super admin's: an administrator never gets it
+                user.is_superuser, user.is_staff, user.is_staff_user = True, False, True
+                user.save(update_fields=['is_superuser', 'is_staff', 'is_staff_user'])
+        elif old_role == 'ADMIN' and user.is_superuser:
+            user.is_superuser = False
+            user.save(update_fields=['is_superuser'])
 
     def __str__(self):
         return f"{self.full_name} ({self.role})"

@@ -1098,7 +1098,7 @@ def admin_access(request):
         lim = (r.limits or {}) if r else {}
         rows.append({'staff': a, 'limited': bool(r), 'open': len(offered) - len(hidden), 'total': len(offered),
                      'read_only': lim.get('read_only'), 'no_delete': lim.get('no_delete'),
-                     'kind': 'Main administrator' if a.user.is_superuser else 'Administrator'})
+                     'kind': 'Administrator'})
     ctx = {'rows': rows, 'person': person}
     if person:
         r = rules.get(person.pk)

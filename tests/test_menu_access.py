@@ -199,16 +199,18 @@ class OnePermissionsPageTests(TenantTestCase):
         page = self.go('get', f'/security/menu/?staff={self.ada.pk}')
         self.assertContains(page, 'An administrator sees and can open everything')
 
-    def test_an_admin_role_cannot_make_admins_or_change_themselves(self):
+    def test_an_admin_role_is_a_full_admin_but_cannot_change_themselves(self):
         office = make_teacher(self.school, username='office', full_name='OFFICE')
         o = Staff.objects.get(user=office)
         o.role = 'ADMIN'
         o.save()
+        office.refresh_from_db()
+        self.assertTrue(office.is_superuser and not office.is_staff)       # a full administrator account
         self.client.force_login(office)
         self.client.post('/security/menu/', {'staff': self.ada.pk, 'action': 'account', 'role': 'ADMIN'},
                          HTTP_HOST=self.host(self.school))
         self.ada.refresh_from_db()
-        self.assertEqual(self.ada.role, 'TEACHER')
+        self.assertEqual(self.ada.role, 'ADMIN')                             # administrators can make administrators
         self.client.post('/security/menu/', {'staff': o.pk, 'action': 'account', 'role': 'TEACHER'},
                          HTTP_HOST=self.host(self.school))
         o.refresh_from_db()
