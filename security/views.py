@@ -1031,3 +1031,83 @@ def activity(request):
         stats, rows = act.overview(t, start, end, ctx['kind'], ctx['q'], request.get_host().split(':')[0].lower())
         ctx.update({'stats': stats, 'rows': rows})
     return render(request, 'security/activity.html', ctx)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Administrator permissions — the super admin limits what each school administrator can do
+# ─────────────────────────────────────────────────────────────────────────────
+
+@login_required
+def admin_access(request):
+    """Only the super admin (the developer's account). Every school administrator, and for one of them: the
+    pages they may open (unticked pages leave their menu and are closed), whether they may change things, and
+    whether they may delete records. 'Give full access again' removes every limit."""
+    from django.db.models import Q
+
+    from dashboard import access, menu
+    from maintenance.services import is_super_admin
+    from users.models import Staff
+    from .models import MenuRule
+    if not is_super_admin(request.user):
+        return _deny(request, 'Only the super admin can set what administrators may do.')
+    t = request.tenant
+    admins = list(Staff.objects.filter(tenant=t).filter(Q(role='ADMIN') | Q(user__is_superuser=True))
+                  .exclude(user__is_superuser=True, user__is_staff=True).select_related('user').order_by('full_name'))
+    rules = {r.staff_id: r for r in MenuRule._default_manager.filter(tenant=t, staff__in=admins)}
+    person = None
+    if request.GET.get('staff') or request.POST.get('staff'):
+        person = next((a for a in admins if str(a.pk) == (request.POST.get('staff') or request.GET.get('staff'))), None)
+        if person is None:
+            messages.error(request, 'Choose an administrator from the list.')
+            return redirect('security:admin_access')
+    sections = menu.sections_for(menu.ADMIN)
+    offered = {i['name'] for g in sections for i in g['items']}
+
+    if request.method == 'POST' and person:
+        if request.POST.get('action') == 'reset':
+            MenuRule._default_manager.filter(tenant=t, staff=person).delete()
+            svc.log_event('PERMISSIONS', f'Super admin gave {person.full_name} full administrator access again',
+                          request=request, obj=person)
+            messages.success(request, f'{person.full_name} has full administrator access again.')
+        else:
+            allowed = set(request.POST.getlist('allow'))
+            hidden = sorted(offered - allowed)
+            limits = {k: True for k, field in (('read_only', 'can_change'), ('no_delete', 'can_delete'))
+                      if not request.POST.get(field)}
+            if limits.get('read_only'):
+                limits.pop('no_delete', None)                  # view-only already rules out deleting
+            if not hidden and not limits:
+                MenuRule._default_manager.filter(tenant=t, staff=person).delete()
+                messages.success(request, f'{person.full_name} has full administrator access.')
+            else:
+                menu.save(t, menu.ADMIN, hidden, request.user, staff=person)
+                MenuRule._default_manager.filter(tenant=t, staff=person).update(limits=limits)
+                messages.success(request, f'Saved. {person.full_name} can open {len(offered) - len(hidden)} of '
+                                          f'{len(offered)} pages' + (', view-only' if limits.get('read_only') else
+                                          ', cannot delete records' if limits.get('no_delete') else '') + '.')
+            svc.log_event('PERMISSIONS', f'Super admin set limits for administrator {person.full_name}',
+                          request=request, obj=person,
+                          changes={'pages_hidden': len(hidden), 'limits': sorted(limits)})
+        access.forget(person.user, t)
+        return redirect(f'{request.path}?staff={person.pk}')
+
+    rows = []
+    for a in admins:
+        r = rules.get(a.pk)
+        hidden = set(r.hidden) & offered if r else set()
+        lim = (r.limits or {}) if r else {}
+        rows.append({'staff': a, 'limited': bool(r), 'open': len(offered) - len(hidden), 'total': len(offered),
+                     'read_only': lim.get('read_only'), 'no_delete': lim.get('no_delete'),
+                     'kind': 'Main administrator' if a.user.is_superuser else 'Administrator'})
+    ctx = {'rows': rows, 'person': person}
+    if person:
+        r = rules.get(person.pk)
+        hidden = set(r.hidden) if r else set()
+        lim = (r.limits or {}) if r else {}
+        for g in sections:
+            for i in g['items']:
+                i['on'] = i['name'] not in hidden
+            g['on'] = sum(1 for i in g['items'] if i['on'])
+        ctx.update(sections=sections, can_change=not lim.get('read_only'), can_delete=not lim.get('no_delete'),
+                   limited=bool(r), total=len(offered), open=len(offered - hidden))
+    return render(request, 'security/admin_access.html', ctx)

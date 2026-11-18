@@ -475,6 +475,9 @@ class MenuRule(TenantModelMixin, models.Model):
     hidden = models.JSONField(default=list, blank=True,
                               help_text='Sidebar links (e.g. "admissions:board") and dashboard cards '
                                         '(e.g. "teacher:exams") this role does not see')
+    # For an administrator limited by the super admin: {'read_only': True} (can look, not change),
+    # {'no_delete': True} (can change, not delete)
+    limits = models.JSONField(default=dict, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
     updated_by = models.ForeignKey(USER, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
 

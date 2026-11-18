@@ -121,7 +121,7 @@
 <div class="ma-who">
   <i class="bi bi-person-badge" style="font-size:1.5rem;color:var(--gold-ink, var(--champagne))"></i>
   <div style="flex:1;min-width:220px"><b>{{ person.full_name }}</b> · {{ person.get_role_display }}{% if person.user.restricted %} · <span style="color:var(--red)">restricted</span>{% endif %}<br>
-    <span class="hint">{% if admin_person %}An administrator sees and can open everything. Change the role below to limit what they see.{% elif person_has_own %}Has their own settings: changes to {{ role_label|lower }} do not affect them.{% else %}Follows the {{ role_label|lower }} settings. Saving below gives them their own.{% endif %}</span></div>
+    <span class="hint">{% if admin_person %}An administrator sees and can open everything{% if request.user.is_superuser and request.user.is_staff %} — unless you limit them on <a href="{% url 'security:admin_access' %}?staff={{ person.pk }}" style="color:var(--champagne)">Administrator Permissions</a>{% else %}, unless the super admin limits them{% endif %}. Or change the role below.{% elif person_has_own %}Has their own settings: changes to {{ role_label|lower }} do not affect them.{% else %}Follows the {{ role_label|lower }} settings. Saving below gives them their own.{% endif %}</span></div>
 </div>
 <form method="post" class="panel" style="padding:1rem 1.1rem;margin-bottom:1.2rem;display:flex;gap:1rem;align-items:flex-end;flex-wrap:wrap">{% csrf_token %}
   <input type="hidden" name="staff" value="{{ person.pk }}"><input type="hidden" name="action" value="account">

@@ -24,8 +24,13 @@ from django.urls import Resolver404, resolve
 ROLES = [('TEACHER', 'Teachers'), ('ACCOUNT', 'Account officers'), ('LIB', 'Librarians'),
          ('PROPRIETOR', 'Proprietors')]
 
+# School administrators see everything — unless the super admin (the developer's account) limits one of them on
+# Security → Administrator Permissions. Their limits are a person rule with this role.
+ADMIN = 'ADMIN'
+SUPER_ONLY = {'security:admin_access'}          # never offered to anyone else, so never limited away
+
 # Which dashboard each role lands on (see dashboard.views.dashboard_router)
-DASHBOARD_OF = {'TEACHER': 'teacher', 'ACCOUNT': 'admin', 'LIB': 'admin', 'PROPRIETOR': 'proprietor'}
+DASHBOARD_OF = {'TEACHER': 'teacher', 'ACCOUNT': 'admin', 'LIB': 'admin', 'PROPRIETOR': 'proprietor', ADMIN: 'admin'}
 
 CARDS = {
     'teacher': [('kpis', 'Numbers at the top'), ('today', "Today's timetable"), ('marking', 'Marking & tasks'),
@@ -137,7 +142,10 @@ def sections_for(role):
     from dashboard.access import ADMIN_ONLY
     out = []
     for g in sidebar():
-        items = [i for i in g['items'] if role in i['roles'] and i['name'] not in LOCKED and i['name'] not in ADMIN_ONLY]
+        if role == ADMIN:                         # administrators can be given (or refused) every page
+            items = [i for i in g['items'] if i['name'] not in LOCKED and i['name'] not in SUPER_ONLY]
+        else:
+            items = [i for i in g['items'] if role in i['roles'] and i['name'] not in LOCKED and i['name'] not in ADMIN_ONLY]
         if items:
             out.append({'id': g['id'], 'label': g['label'], 'items': items})
     return out
@@ -199,11 +207,21 @@ def expand(role, hidden):
     return out
 
 
+def is_admin_account(user, staff):
+    return bool(user.is_superuser or (staff is not None and staff.role == ADMIN))
+
+
 def restricted_role(user, tenant):
-    """The role whose menu is limited, or None (administrators, students, parents, platform staff)."""
-    if not getattr(user, 'is_authenticated', False) or user.is_superuser or tenant is None:
+    """The role whose menu is limited, or None (unlimited administrators, students, parents, platform staff).
+    An administrator is limited only when the super admin has set limits for them."""
+    if not getattr(user, 'is_authenticated', False) or tenant is None:
+        return None
+    from maintenance.services import is_super_admin
+    if is_super_admin(user):
         return None
     staff = getattr(user, 'staff', None)
+    if is_admin_account(user, staff):
+        return ADMIN if staff is not None and person_rule(tenant, staff) else None
     if staff is None or staff.role not in dict(ROLES):
         return None
     return staff.role
@@ -216,6 +234,10 @@ def hidden_for(request):
         role = restricted_role(getattr(request, 'user', None), tenant)
         request._menu_hidden = expand(role, saved_hidden(tenant, role, request.user.staff)) if role else frozenset()
         request._menu_role = role
+        request._menu_limits = {}
+        if role == ADMIN:
+            rule = person_rule(tenant, request.user.staff)
+            request._menu_limits = dict(rule.limits or {}) if rule else {}
     return request._menu_hidden
 
 
@@ -225,7 +247,7 @@ def not_shown(request):
     if not hasattr(request, '_menu_not_shown'):
         hidden = hidden_for(request)
         role = request._menu_role
-        if role:
+        if role and role != ADMIN:                    # admin-only pages are theirs unless the super admin hid them
             from dashboard.access import closed_to
             user, tenant = request.user, request.tenant
             hidden = expand(role, set(hidden) | closed_to(user, tenant, user.staff))
@@ -266,6 +288,9 @@ class MenuAccessMiddleware:
 
     def __call__(self, request):
         hidden = hidden_for(request)
+        refused = _admin_limit(request)
+        if refused:
+            return _refuse(request, refused)
         if hidden:
             try:
                 view_name = resolve(request.path_info).view_name
@@ -273,10 +298,56 @@ class MenuAccessMiddleware:
                 view_name = None
             if blocked(request._menu_role, hidden, view_name) and not (
                     view_name in OWN_CLASS_VIEWS and _teaches(request)):
-                text = 'The school has not given your role access to that page.'
+                text = ('The super admin has not given you access to that page.' if request._menu_role == ADMIN
+                        else 'The school has not given your role access to that page.')
                 if request.headers.get('x-requested-with') == 'XMLHttpRequest' or \
                         'application/json' in request.headers.get('Accept', ''):
                     return JsonResponse({'ok': False, 'message': text}, status=403)
                 messages.error(request, text)
                 return redirect('dashboard:router')
         return self.get_response(request)
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Administrators limited by the super admin: look but don't change, or change but don't delete
+# ─────────────────────────────────────────────────────────────────────────────
+
+# Things anyone may still do while view-only: their own account, reading and reacting, notifications and chat
+VIEW_ONLY_ALLOWED = ALWAYS_OPEN | {'announcements:like', 'announcements:react', 'announcements:mark_read',
+                                  'announcements:detail', 'users:my_profile', 'users:profile_update'}
+VIEW_ONLY_ALLOWED_NAMESPACES = {'notifications', 'staffchat', 'dashboard', 'schoolai'}
+_DELETE = re.compile(r'(^|[_:-])(delete|remove|destroy|purge|wipe)([_-]|$)')
+
+
+def _admin_limit(request):
+    """The message for a refused request from a limited administrator, or ''."""
+    if request.method != 'POST' or getattr(request, '_menu_role', None) != ADMIN:
+        return ''
+    limits = getattr(request, '_menu_limits', {}) or {}
+    if not limits:
+        return ''
+    try:
+        view_name = resolve(request.path_info).view_name or ''
+    except Resolver404:
+        return ''
+    if limits.get('read_only'):
+        if view_name in VIEW_ONLY_ALLOWED or view_name.split(':')[0] in VIEW_ONLY_ALLOWED_NAMESPACES:
+            return ''
+        return 'The super admin has given you view-only access: you can look, but not make changes.'
+    if limits.get('no_delete'):
+        action = (request.POST.get('action') or '').lower()
+        if _DELETE.search(view_name.split(':')[-1]) or _DELETE.search(action) or request.POST.get('delete'):
+            return 'The super admin has not allowed you to delete records.'
+    return ''
+
+
+def _refuse(request, text):
+    if request.headers.get('x-requested-with') == 'XMLHttpRequest' or \
+            'application/json' in request.headers.get('Accept', ''):
+        return JsonResponse({'ok': False, 'message': text}, status=403)
+    messages.error(request, text)
+    back = request.META.get('HTTP_REFERER') or ''
+    from django.utils.http import url_has_allowed_host_and_scheme
+    if back and url_has_allowed_host_and_scheme(back, allowed_hosts={request.get_host()}):
+        return redirect(back)
+    return redirect('dashboard:router')

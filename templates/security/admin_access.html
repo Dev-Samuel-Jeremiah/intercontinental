@@ -1,0 +1,132 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Administrator permissions{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .aa-note{display:flex;gap:.7rem;align-items:flex-start;padding:.85rem 1rem;border-radius:14px;margin-bottom:1.1rem;
+    background:rgba(244,210,31,.08);border:1px solid rgba(244,210,31,.3);font-size:.86rem}
+  .aa-note i{color:var(--champagne);font-size:1.1rem;margin-top:.1rem}
+  .aa-row{display:flex;gap:.9rem;align-items:center;padding:.85rem 1.1rem;border-top:1px solid var(--rim)}
+  .aa-row:first-child{border-top:0}
+  .aa-row .who{flex:1;min-width:0}
+  .aa-row .who b{display:block;color:var(--white)}
+  .aa-row .who small{color:var(--slate2)}
+  .aa-av{width:40px;height:40px;border-radius:12px;background:rgba(244,210,31,.15);display:grid;place-items:center;font-weight:800;color:var(--champagne);flex-shrink:0}
+  .aa-state{display:flex;gap:.3rem;flex-wrap:wrap;justify-content:flex-end}
+  .pill{font-size:.7rem;font-weight:700;padding:.2rem .55rem;border-radius:99px;background:rgba(255,255,255,.07);color:var(--slate2);white-space:nowrap}
+  .pill.full{background:rgba(46,204,113,.15);color:#5ee09a}.pill.lim{background:rgba(245,158,11,.16);color:#f6b54a}
+  .pill.ro{background:rgba(239,68,68,.15);color:#ff8a8a}
+  .aa-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:1.2rem;align-items:start}
+  @media(max-width:1000px){.aa-grid{grid-template-columns:1fr}}
+  .aa-sec{border-top:1px solid var(--rim)}
+  .aa-sec:first-child{border-top:0}
+  .aa-sec summary{display:flex;align-items:center;gap:.7rem;padding:.75rem 1.1rem;cursor:pointer;list-style:none}
+  .aa-sec summary::-webkit-details-marker{display:none}
+  .aa-sec summary b{flex:1;color:var(--white);font-size:.92rem}
+  .aa-sec summary .hint{font-size:.76rem}
+  .aa-sec summary .bi-chevron-down{color:var(--slate2);transition:transform .15s}
+  .aa-sec[open] summary .bi-chevron-down{transform:rotate(180deg)}
+  .aa-items{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:.15rem .8rem;padding:0 1.1rem .9rem 2.4rem}
+  .aa-items label{display:flex;gap:.5rem;align-items:center;font-size:.84rem;color:var(--slate2);padding:.25rem 0;cursor:pointer}
+  .aa-items label:has(input:checked){color:var(--white)}
+  .aa-items input,.aa-sec summary input{width:auto;accent-color:#f4d21f}
+  .aa-sw{display:flex;gap:.8rem;align-items:flex-start;padding:.9rem 1.1rem;border-top:1px solid var(--rim);cursor:pointer}
+  .aa-sw:first-of-type{border-top:0}
+  .aa-sw input{width:auto;margin-top:.25rem;accent-color:#f4d21f;transform:scale(1.2)}
+  .aa-sw b{display:block;color:var(--white);font-size:.9rem}
+  .aa-sw small{color:var(--slate2);font-size:.78rem;line-height:1.45}
+  .aa-tools{display:flex;gap:.4rem;flex-wrap:wrap;padding:.8rem 1.1rem;border-bottom:1px solid var(--rim)}
+  .aa-count{font-size:2rem;font-family:'Cormorant Garamond',serif;color:var(--white);line-height:1}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Super admin</div>
+  <h1 class="fin-title">Administrator <em>permissions</em></h1>
+  <p class="fin-sub">Decide what each school administrator can open and do. Unticked pages leave their menu and are closed to them even if they type the address. Only you, the super admin, can see this page.</p>
+</div></div>
+
+{% if not person %}
+<div class="aa-note"><i class="bi bi-shield-lock-fill"></i><div>Administrators have every page until you set limits for them here. Making a teacher an administrator is done on <a href="{% url 'security:menu_access' %}?view=staff">Module Permissions</a> (change their role to Administrator); then come back here to choose what they can do.</div></div>
+<div class="panel">
+  {% for r in rows %}
+  <div class="aa-row">
+    <span class="aa-av">{{ r.staff.full_name|slice:":1" }}</span>
+    <div class="who"><b>{{ r.staff.full_name }}</b><small>{{ r.kind }} · {{ r.staff.user.username }}</small></div>
+    <div class="aa-state">
+      {% if not r.limited %}<span class="pill full"><i class="bi bi-check2-circle"></i> Full access</span>
+      {% else %}<span class="pill lim">{{ r.open }} of {{ r.total }} pages</span>{% if r.read_only %}<span class="pill ro">View only</span>{% elif r.no_delete %}<span class="pill ro">No deleting</span>{% endif %}{% endif %}
+    </div>
+    <a class="fin-btn fin-btn-sm fin-btn-gold" href="?staff={{ r.staff.pk }}"><i class="bi bi-sliders"></i> Set permissions</a>
+  </div>
+  {% empty %}
+  <div class="empty"><i class="bi bi-people"></i><p>There are no other administrators yet.</p></div>
+  {% endfor %}
+</div>
+{% else %}
+<p><a class="fin-btn fin-btn-sm" href="{% url 'security:admin_access' %}"><i class="bi bi-arrow-left"></i> All administrators</a></p>
+<form method="post" id="aa-form">{% csrf_token %}<input type="hidden" name="staff" value="{{ person.pk }}">
+<div class="aa-note"><i class="bi bi-person-gear"></i><div><b style="color:var(--white)">{{ person.full_name }}</b> · {% if person.user.is_superuser %}Main administrator{% else %}Administrator{% endif %}<br>
+  {% if limited %}Limited: can open <b id="aa-open">{{ open }}</b> of {{ total }} pages.{% else %}Full access today. Untick anything they should not open, then press Save.{% endif %}</div></div>
+<div class="aa-grid">
+  <div class="panel">
+    <div class="aa-tools">
+      <button type="button" class="fin-btn fin-btn-sm" data-all="1"><i class="bi bi-check2-all"></i> Tick everything</button>
+      <button type="button" class="fin-btn fin-btn-sm" data-all="0"><i class="bi bi-x-lg"></i> Untick everything</button>
+      <span class="hint" style="margin-left:auto;align-self:center">Tick a section to tick all its pages.</span>
+    </div>
+    {% for g in sections %}
+    <details class="aa-sec"{% if g.on != g.items|length %} open{% endif %}>
+      <summary><input type="checkbox" class="aa-g" aria-label="All of {{ g.label }}"{% if g.on == g.items|length %} checked{% endif %}><b>{{ g.label }}</b><span class="hint"><span class="aa-n">{{ g.on }}</span> of {{ g.items|length }}</span><i class="bi bi-chevron-down"></i></summary>
+      <div class="aa-items">{% for i in g.items %}<label><input type="checkbox" name="allow" value="{{ i.name }}"{% if i.on %} checked{% endif %}> {{ i.label }}</label>{% endfor %}</div>
+    </details>
+    {% endfor %}
+  </div>
+  <div style="display:grid;gap:1.2rem">
+    <div class="panel">
+      <div class="panel-h"><h3><i class="bi bi-toggles"></i> What they may do</h3></div>
+      <label class="aa-sw"><input type="checkbox" name="can_change" value="1" id="aa-change"{% if can_change %} checked{% endif %}>
+        <span><b>Can make changes</b><small>Untick for view-only: they can open their pages and look, but cannot save, send, approve or change anything.</small></span></label>
+      <label class="aa-sw"><input type="checkbox" name="can_delete" value="1" id="aa-delete"{% if can_delete %} checked{% endif %}>
+        <span><b>Can delete records</b><small>Untick to stop them deleting students, staff, classes, payments and other records. They can still add and edit.</small></span></label>
+    </div>
+    <div class="panel" style="padding:1.1rem">
+      <div class="hint">Pages they can open</div>
+      <div class="aa-count"><span id="aa-live">{{ open }}</span> <small style="font-size:1rem;color:var(--slate2)">of {{ total }}</small></div>
+      <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:1rem">
+        <button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2"></i> Save</button>
+        {% if limited %}<button class="fin-btn" type="submit" name="action" value="reset" onclick="return confirm('Give {{ person.full_name|escapejs }} full administrator access again?')"><i class="bi bi-unlock"></i> Give full access again</button>{% endif %}
+      </div>
+      <p class="hint" style="margin:.8rem 0 0">Changes apply the next time they open a page. Every change is kept in the audit trail.</p>
+    </div>
+  </div>
+</div>
+</form>
+<script>
+(function () {
+  var form = document.getElementById('aa-form');
+  function count() {
+    form.querySelectorAll('.aa-sec').forEach(function (sec) {
+      var boxes = sec.querySelectorAll('input[name=allow]'), on = sec.querySelectorAll('input[name=allow]:checked').length;
+      sec.querySelector('.aa-n').textContent = on;
+      var g = sec.querySelector('.aa-g'); g.checked = on === boxes.length; g.indeterminate = on > 0 && on < boxes.length;
+    });
+    document.getElementById('aa-live').textContent = form.querySelectorAll('input[name=allow]:checked').length;
+    var del = document.getElementById('aa-delete'), ch = document.getElementById('aa-change');
+    del.disabled = !ch.checked; if (!ch.checked) del.checked = false;
+  }
+  form.querySelectorAll('.aa-g').forEach(function (g) {
+    g.addEventListener('click', function (e) { e.stopPropagation(); });
+    g.addEventListener('change', function () {
+      g.closest('.aa-sec').querySelectorAll('input[name=allow]').forEach(function (i) { i.checked = g.checked; }); count();
+    });
+  });
+  form.querySelectorAll('[data-all]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      form.querySelectorAll('input[name=allow]').forEach(function (i) { i.checked = b.dataset.all === '1'; }); count();
+    });
+  });
+  form.addEventListener('change', count);
+  count();
+})();
+</script>
+{% endif %}
+{% endblock %}
