@@ -149,6 +149,7 @@ TEMPLATES = [{
         'tenants.context_processors.tenant_context',
         'saas_admin.context_processors.platform',
         'dashboard.menu.context',
+        'announcement.context.announcements',
     ]},
 }]
 

@@ -279,12 +279,11 @@ def hide(msg, admin, hidden=True):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def announcement_students(ann):
-    if ann.audience == 'students':
+    """The students whose families an announcement is for (none for student-only or staff-only ones)."""
+    if ann.audience in ('students', 'staff'):
         return Student.objects.none()
-    qs = Student.objects.filter(tenant_id=ann.tenant_id, status__in=ENROLLED_STATUSES)
-    if ann.school_class_id:
-        qs = qs.filter(class_assigned_id=ann.school_class_id)
-    return qs.select_related('class_assigned').order_by('full_name')
+    from announcement.services import target_students
+    return target_students(ann)
 
 
 def _reader_keys(ann):

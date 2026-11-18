@@ -67,8 +67,8 @@ def _ann_before(sender, instance, **kwargs):
 @safely
 def announcement_published(sender, instance, created, **kwargs):
     was = getattr(instance, '_notify_before', {}).get('published', False)
-    if not instance.published or (was and not created):
-        return
+    if not instance.published or (was and not created) or getattr(instance, '_via_service', False):
+        return              # announcements made in the composer are sent by announcement.services.deliver
     a = instance
     body = ' '.join((a.message or '').split())[:200]
     url = _url('announcements:detail', a.pk)

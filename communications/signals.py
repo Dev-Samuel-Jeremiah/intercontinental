@@ -89,8 +89,8 @@ def announcement_notify_parents(sender, instance, created, **kwargs):
     When a new Announcement is saved with notify_parents=True,
     email/SMS all relevant parents.
     """
-    if not created:
-        return
+    if not created or getattr(instance, '_via_service', False):
+        return              # announcements made in the composer are sent by announcement.services.deliver
     # Only if the model has a notify_parents field (we add it via migration)
     if not getattr(instance, 'notify_parents', False):
         return

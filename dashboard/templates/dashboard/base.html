@@ -824,6 +824,10 @@
         {% if 'blog:feed' not in menu_hidden %}<a href="{% url 'blog:feed' %}" class="nav-item" data-tooltip="School Blog">
           <i class="bi bi-journal-richtext"></i><span class="ni-label">School Blog</span>
         </a>{% endif %}
+        {% if 'announcements:announcement_list' not in menu_hidden %}<a href="{% url 'announcements:announcement_list' %}" class="nav-item" data-tooltip="Announcements">
+          <i class="bi bi-megaphone-fill"></i><span class="ni-label">Announcements</span>
+          {% if ann_unread %}<span class="ni-badge" style="margin-left:auto">{% if ann_unread > 99 %}99+{% else %}{{ ann_unread }}{% endif %}</span>{% endif %}
+        </a>{% endif %}
         {% if user.is_superuser or user.is_staff_user %}
         {% if user.staff or user.is_superuser %}
         {% if 'platform_school:help' not in menu_hidden %}<a href="{% url 'platform_school:help' %}" class="nav-item" data-tooltip="Help Centre">
@@ -2321,9 +2325,6 @@
         {% if 'labs:my' not in menu_hidden %}<a href="{% url 'labs:my' %}" class="nav-item" data-tooltip="Practicals">
           <i class="bi bi-eyedropper"></i><span class="ni-label">Practicals</span>
         </a>{% endif %}
-        {% if 'announcements:announcement_list' not in menu_hidden %}<a href="{% url 'announcements:announcement_list' %}" class="nav-item" data-tooltip="Announcements">
-          <i class="bi bi-bell-fill"></i><span class="ni-label">Announcements</span>
-        </a>{% endif %}
         {% if 'assistant:my_plan' not in menu_hidden %}<a href="{% url 'assistant:my_plan' %}" class="nav-item" data-tooltip="Study Plan">
           <i class="bi bi-calendar2-week-fill"></i><span class="ni-label">Study Plan</span>
         </a>{% endif %}
@@ -2424,6 +2425,25 @@
 
 
   <main class="content-area" id="content">
+    {% if ann_urgent and '/announcement/' not in request.path %}
+    <a class="ann-urgent" href="{% url 'announcements:detail' ann_urgent.0 %}" role="alert">
+      <span class="au-ic"><i class="bi bi-megaphone-fill"></i></span>
+      <span class="au-t"><small>Urgent announcement</small><b>{{ ann_urgent.1 }}</b></span>
+      <span class="au-go">Read now <i class="bi bi-arrow-right"></i></span>
+    </a>
+    <style>
+      .ann-urgent{display:flex;align-items:center;gap:.8rem;margin:0 0 1.1rem;padding:.75rem 1rem;border-radius:14px;text-decoration:none;
+        background:linear-gradient(90deg,#b91c1c,#ef4444);color:#fff;box-shadow:0 10px 30px -12px rgba(239,68,68,.7);animation:auPulse 2.4s ease-in-out infinite}
+      .ann-urgent .au-ic{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.18);display:grid;place-items:center;font-size:1.1rem;flex-shrink:0}
+      .ann-urgent .au-t{flex:1;min-width:0;display:grid}
+      .ann-urgent .au-t small{font-size:.68rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;opacity:.85}
+      .ann-urgent .au-t b{font-size:.98rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+      .ann-urgent .au-go{font-weight:700;font-size:.85rem;white-space:nowrap;background:#fff;color:#b91c1c;padding:.35rem .75rem;border-radius:99px}
+      @keyframes auPulse{0%,100%{box-shadow:0 10px 30px -12px rgba(239,68,68,.7)}50%{box-shadow:0 10px 34px -6px rgba(239,68,68,.95)}}
+      @media (max-width:560px){.ann-urgent .au-go{display:none}}
+      @media (prefers-reduced-motion:reduce){.ann-urgent{animation:none}}
+    </style>
+    {% endif %}
     {% if messages %}
     <div class="dashboard-messages">
       {% for message in messages %}

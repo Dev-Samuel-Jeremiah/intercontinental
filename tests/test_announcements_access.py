@@ -19,11 +19,14 @@ class AnnouncementAccessTests(TenantTestCase):
         self.client.force_login(user)
         return self.client.get(path, HTTP_HOST=self.host(self.school))
 
-    def test_admin_and_staff_can_open_the_list_and_the_form(self):
+    def test_admin_and_staff_can_open_the_announcements_page(self):
         self.assertFalse(self.admin.is_staff)
         for user in (self.admin, self.teacher):
             self.assertEqual(self.get(user, '/announcement/').status_code, 200)
-            self.assertEqual(self.get(user, '/announcement/create/').status_code, 200)
+        self.assertContains(self.get(self.admin, '/announcement/'), 'id="compose"')      # administrators can post
+        self.assertRedirects(self.get(self.admin, '/announcement/create/'), '/announcement/#compose',
+                             fetch_redirect_response=False)
 
-    def test_parents_cannot(self):
-        self.assertEqual(self.get(self.parent, '/announcement/').status_code, 302)
+    def test_parents_read_announcements_there_too(self):
+        self.assertEqual(self.get(self.parent, '/announcement/').status_code, 200)
+        self.assertNotContains(self.get(self.parent, '/announcement/'), 'id="compose"')

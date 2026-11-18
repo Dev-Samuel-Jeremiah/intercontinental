@@ -428,35 +428,14 @@ def parent_dashboard(request):
     # ----------------------------
     # ANNOUNCEMENTS
     # ----------------------------
-    # First get all filtered announcements
-    announcements_qs = Announcement.objects.filter(
-        published=True
-    ).filter(
-        Q(audience='parents') | Q(audience='both')
-    ).filter(
-        Q(school_class=student.class_assigned) | Q(school_class__isnull=True)
-    ).filter(
-        Q(expires_at__gte=now) | Q(expires_at__isnull=True)
-    ).order_by('-published_at')
- 
-    # Track which announcements the parent has read
-    read_ids = set(
-        AnnouncementRead.objects.filter(user=request.user).values_list('announcement_id', flat=True)
-    )
- 
-    # Convert queryset to list so we can safely slice and mark read
-    announcements = []
-    for ann in announcements_qs:
-        if len(announcements) >= 5:  # Limit to 5 latest
-            break
-        announcements.append(ann)
- 
-        # Mark as read if not already
-        if ann.id not in read_ids:
-            AnnouncementRead.objects.get_or_create(announcement=ann, user=request.user)
- 
-    # Count unread announcements for bell
-    unread_announcements_count = sum(1 for ann in announcements if ann.id not in read_ids)
+    # The same announcements as the Announcements page (whole school, or any child's class), newest and pinned
+    # first. Listing them here does not count as reading them: that happens when the parent opens them.
+    from announcement import services as ann_svc
+    announcements = list(ann_svc.visible(request.user, request.tenant)[:5])
+    read_ids = ann_svc.read_ids(request.user, [a.pk for a in announcements])
+    for ann in announcements:
+        ann.is_new = ann.pk not in read_ids
+    unread_announcements_count = sum(1 for ann in announcements if ann.is_new)
  
     # ----------------------------
     # CONTEXT

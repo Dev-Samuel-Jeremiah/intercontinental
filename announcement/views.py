@@ -1,5 +1,6 @@
 from django.contrib.auth.decorators import login_required, user_passes_test
 from django.shortcuts import get_object_or_404, render, redirect
+from django.urls import reverse
 from django.utils import timezone
 from django.contrib import messages
 from django.db.models import Q, Count
@@ -64,36 +65,102 @@ def is_staff(user):
 
 
 @login_required
-@user_passes_test(is_staff)
 def announcement_list(request):
-    announcements = Announcement.objects.all()
+    """One page for everyone. People who may post get the quick composer and every announcement with its reach
+    and reads; parents, students and staff see the announcements meant for them, newest first, new ones marked."""
+    import json
 
-    return render(request, 'announcements/announcement_list.html', {
-        'announcements': announcements
-    })
+    from . import services as svc
+    t = request.tenant
+    svc.release_due(t)
+    poster = svc.can_post(request.user, t)
+    if svc.role_of(request.user, t) is None and not poster:
+        messages.error(request, 'Announcements are for staff, parents and students.')
+        return redirect('dashboard:router')
+
+    if request.method == 'POST' and poster:
+        return _manage(request)
+
+    tab = request.GET.get('tab') or 'all'
+    if poster and tab == 'drafts':
+        anns = list(Announcement.objects.filter(tenant=t, published=False).order_by('scheduled_for', '-created_at'))
+    else:
+        anns = list(svc.visible(request.user, t, include_all=poster))
+    seen = svc.read_ids(request.user, [a.pk for a in anns])
+    if tab == 'unread':
+        anns = [a for a in anns if a.pk not in seen]
+    for a in anns:
+        a.is_new = a.published and a.pk not in seen
+        a.label = svc.audience_label(a)
+    likes, mine = svc.like_counts(anns, request.user)
+    reads = svc.read_counts(anns) if poster else {}
+    for a in anns:
+        a.like_count, a.liked, a.read_count = likes.get(a.pk, 0), a.pk in mine, reads.get(a.pk, 0)
+    svc.mark_read(request.user, [a for a in anns if a.published], tenant=t)     # opening the list counts as reading
+
+    edit = None
+    if poster and request.GET.get('edit'):
+        edit = Announcement.objects.filter(tenant=t, pk=request.GET.get('edit')).first()
+        if edit:
+            edit.class_ids = svc.class_ids(edit)
+    from users.models import Class
+    ctx = {'anns': anns, 'tab': tab, 'poster': poster, 'edit': edit,
+           'unread_count': sum(1 for a in anns if a.is_new)}
+    if poster:
+        ctx.update(classes=Class.objects.filter(tenant=t).order_by('name'), starters=svc.STARTERS,
+                   reach_json=json.dumps(svc.reach(t)),
+                   drafts=Announcement.objects.filter(tenant=t, published=False).count(),
+                   audiences=Announcement.AUDIENCES, priorities=Announcement.PRIORITIES)
+    return render(request, 'announcements/feed.html', ctx)
+
+
+def _manage(request):
+    from . import services as svc
+    t, action = request.tenant, request.POST.get('action') or 'send'
+    ann = None
+    if request.POST.get('id'):
+        ann = get_object_or_404(Announcement, pk=request.POST.get('id'), tenant=t)
+    if action in ('send', 'draft'):
+        try:
+            ann, sent = svc.save(t, request.user, request.POST, request.FILES, ann=ann)
+        except svc.AnnouncementError as problem:
+            messages.error(request, str(problem))
+            return redirect(request.get_full_path())
+        if sent:
+            extra = ' Parents are getting it by ' + {'BOTH': 'SMS and email', 'SMS': 'SMS', 'EMAIL': 'email'}[ann.notify_channel] \
+                + ' too.' if ann.notify_parents else ''
+            messages.success(request, f'"{ann.title}" is out: it is in the portal, the notification bell and the '
+                                      f'school\'s phone app now.{extra}')
+        elif ann.scheduled_for:
+            messages.success(request, f'"{ann.title}" will go out on {timezone.localtime(ann.scheduled_for):%a %d %b at %I:%M %p}.')
+        elif not ann.published:
+            messages.success(request, f'"{ann.title}" is saved as a draft.')
+        else:
+            messages.success(request, f'"{ann.title}" is updated.')
+        return redirect('announcements:announcement_list')
+    if ann is None:
+        return redirect('announcements:announcement_list')
+    if action == 'publish' and not ann.published:
+        svc.publish(ann)
+        messages.success(request, f'"{ann.title}" is out now.')
+    elif action == 'unpublish' and ann.published:
+        Announcement.objects.filter(pk=ann.pk).update(published=False, pinned=False)
+        messages.success(request, f'"{ann.title}" is hidden. Publish it again from Drafts if you need to.')
+    elif action == 'pin':
+        Announcement.objects.filter(pk=ann.pk).update(pinned=not ann.pinned)
+        messages.success(request, f'"{ann.title}" is {"no longer pinned" if ann.pinned else "pinned to the top"}.')
+    elif action == 'delete':
+        title = ann.title
+        ann.delete()
+        messages.success(request, f'"{title}" is deleted.')
+    svc.forget_badges(t)
+    return redirect('announcements:announcement_list')
 
 
 @login_required
-@user_passes_test(is_staff)
 def create_announcement(request):
-    if request.method == 'POST':
-        form = AnnouncementForm(request.POST)
-        if form.is_valid():
-            announcement = form.save(commit=False)
-            announcement.created_by = request.user
-
-            if announcement.published:
-                announcement.published_at = timezone.now()
-
-            announcement.save()
-            messages.success(request, "Announcement created successfully.")
-            return redirect('announcements:announcement_list')
-    else:
-        form = AnnouncementForm()
-
-    return render(request, 'announcements/create_announcement.html', {
-        'form': form
-    })
+    """The old form page: the quick composer on the Announcements page does it all now."""
+    return redirect(reverse('announcements:announcement_list') + '#compose')
 
 
 
@@ -124,85 +191,22 @@ from .models import Announcement
 
 @login_required
 def announcement_detail(request, pk):
-    """Display a single announcement along with parent/student info."""
-    
-    announcement = get_object_or_404(Announcement, pk=pk)
-    # Opening it counts as reading it (read receipts for staff, F259).
-    AnnouncementRead.objects.get_or_create(announcement=announcement, user=request.user,
-                                           defaults={'tenant_id': announcement.tenant_id})
-
-    # ----------------------------
-    # LINKED STUDENTS
-    # ----------------------------
-    parent_email = request.user.email
-    students = Student.objects.filter(parent_email=parent_email)
-    if not students.exists():
-        return render(request, "parents/error.html", {"message": "No students linked to your account."})
-
-    selected_student_id = request.GET.get("student")
-    if selected_student_id:
-        student = get_object_or_404(students, id=selected_student_id)
-    else:
-        student = students.first()
-
-    # ----------------------------
-    # ANNOUNCEMENTS
-    # ----------------------------
-    now = timezone.now()
-    # Fetch latest announcements visible to this parent/student
-    announcements_qs = Announcement.objects.filter(
-        published=True
-    ).filter(
-        Q(audience='parents') | Q(audience='both')
-    ).filter(
-        Q(school_class=student.class_assigned) | Q(school_class__isnull=True)
-    ).filter(
-        Q(expires_at__gte=now) | Q(expires_at__isnull=True)
-    ).order_by('-published_at')
-
-    # Track read announcements
-    read_ids = set(
-        AnnouncementRead.objects.filter(user=request.user).values_list('announcement_id', flat=True)
-    )
-
-    # Limit to 5 latest announcements
-    announcements = []
-    for ann in announcements_qs:
-        if len(announcements) >= 5:
-            break
-        announcements.append(ann)
-
-        # Mark as read if not already
-        if ann.id not in read_ids:
-            AnnouncementRead.objects.get_or_create(announcement=ann, user=request.user)
-
-    unread_announcements_count = sum(1 for ann in announcements if ann.id not in read_ids)
-
-    # ----------------------------
-    # LIKES
-    # ----------------------------
-    like_count = announcement.reactions.filter(liked=True).count()
-    user_liked = announcement.reactions.filter(user=request.user, liked=True).exists()
-
-    # ----------------------------
-    # CONTEXT
-    # ----------------------------
+    """One announcement in full (the link in the bell, emails and SMS). Opening it counts as reading it."""
+    from . import services as svc
+    announcement = get_object_or_404(Announcement, pk=pk, tenant=request.tenant)
+    poster = svc.can_post(request.user, request.tenant)
+    if not (announcement.published or poster) or not svc.can_see(request.user, request.tenant, announcement):
+        messages.error(request, 'That announcement is not available.')
+        return redirect('announcements:announcement_list')
+    svc.mark_read(request.user, [announcement], tenant=request.tenant)
+    likes, mine = svc.like_counts([announcement], request.user)
     translations = list(announcement.translations.filter(approved=True))
     chosen = next((t for t in translations if t.language == request.GET.get('lang')), None)
-
-    context = {
-        "translations": translations,
-        "chosen": chosen,
-        "announcement": announcement,
-        "like_count": like_count,
-        "user_liked": user_liked,
-        "students": students,
-        "student": student,
-        "announcements": announcements,
-        "unread_announcements_count": unread_announcements_count,
-    }
-
-    return render(request, 'announcements/detail.html', context)
+    return render(request, 'announcements/detail.html', {
+        'announcement': announcement, 'label': svc.audience_label(announcement), 'poster': poster,
+        'like_count': likes.get(announcement.pk, 0), 'user_liked': announcement.pk in mine,
+        'reads': svc.read_counts([announcement]).get(announcement.pk, 0) if poster else 0,
+        'translations': translations, 'chosen': chosen})
 
 
 

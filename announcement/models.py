@@ -30,15 +30,25 @@ class Announcement(TenantModelMixin, models.Model):
         null=True
     )
 
-    audience = models.CharField(
-        max_length=10,
-        choices=(
-            ('students', 'Students'),
-            ('parents', 'Parents'),
-            ('both', 'Students & Parents'),
-        ),
-        default='both'
+    AUDIENCES = (
+        ('parents', 'Parents'),
+        ('students', 'Students'),
+        ('both', 'Students & Parents'),
+        ('staff', 'Staff'),
+        ('everyone', 'Everyone'),
     )
+    audience = models.CharField(max_length=10, choices=AUDIENCES, default='both')
+    # Several classes (none = the whole school). `school_class` above is kept for older announcements.
+    classes = models.ManyToManyField(Class, blank=True, related_name='targeted_announcements')
+
+    PRIORITIES = (('normal', 'Normal'), ('important', 'Important'), ('urgent', 'Urgent'))
+    priority = models.CharField(max_length=10, choices=PRIORITIES, default='normal',
+                                help_text='Urgent ones show as a banner on every page until they are read')
+    pinned = models.BooleanField(default=False, help_text='Kept at the top of the list')
+    attachment = models.FileField(upload_to='announcements/%Y/%m/', blank=True, null=True)
+    scheduled_for = models.DateTimeField(null=True, blank=True, help_text='Send later: published at this time')
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    delivery = models.JSONField(default=dict, blank=True)     # {'sms': n, 'email': n, 'families': n}
 
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL,
@@ -65,7 +75,7 @@ class Announcement(TenantModelMixin, models.Model):
     )
 
     class Meta:
-        ordering = ['-published_at', '-created_at']
+        ordering = ['-pinned', '-published_at', '-created_at']
 
     def publish(self):
         self.published = True
@@ -79,6 +89,14 @@ class Announcement(TenantModelMixin, models.Model):
 
     def __str__(self):
         return self.title
+
+    @property
+    def is_image(self):
+        return bool(self.attachment) and self.attachment.name.lower().rsplit('.', 1)[-1] in ('jpg', 'jpeg', 'png', 'webp', 'gif')
+
+    @property
+    def attachment_name(self):
+        return self.attachment.name.rsplit('/', 1)[-1] if self.attachment else ''
 
 
 # announcements/models.py
