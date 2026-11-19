@@ -50,7 +50,7 @@ class SidebarLayoutTests(TenantTestCase):
         school = make_school('alpha')
         page = self.client
         page.force_login(make_admin(school))
-        home = page.get('/dashboard/admin/', HTTP_HOST=self.host(school))
+        home = page.get('/dashboard/super-admin/', HTTP_HOST=self.host(school))
         for gid in ('grp-welfare', 'grp-transport', 'grp-library', 'grp-facilities', 'grp-hr'):
             self.assertContains(home, f'id="{gid}"')
         self.assertContains(home, f'href="{reverse("transport:home")}"')

@@ -11,31 +11,31 @@
           <h1>{{ greeting }}, <em>{{ request.user.first_name|default:request.user.username }}</em></h1>
           <p>{% now "l j F Y" %}{% if active_session %} · {{ active_session.name }}{% endif %}{% if active_term %} · {{ active_term.name }}{% endif %}{% if picked_campus %} · showing {{ picked_campus.name }}{% endif %}</p></div></div>
       <div class="db-actions">
-        <a class="db-btn" href="{% url 'security:platform' %}"><i class="bi bi-hdd-stack"></i> Backups &amp; health</a>
-        <a class="db-btn" href="{% url 'security:audit' %}"><i class="bi bi-journal-text"></i> Audit trail</a>
-        <a class="db-btn" href="{% url 'security:roles' %}"><i class="bi bi-person-gear"></i> Roles</a>
+        {% if not closed.platform %}<a class="db-btn" href="{% url 'security:platform' %}"><i class="bi bi-hdd-stack"></i> Backups &amp; health</a>{% endif %}
+        {% if not closed.audit %}<a class="db-btn" href="{% url 'security:audit' %}"><i class="bi bi-journal-text"></i> Audit trail</a>{% endif %}
+        {% if not closed.roles %}<a class="db-btn" href="{% url 'security:roles' %}"><i class="bi bi-person-gear"></i> Roles</a>{% endif %}
         {% if request.user.is_superuser and request.user.is_staff %}<a class="db-btn" href="{% url 'security:admin_access' %}"><i class="bi bi-person-fill-lock"></i> Admin permissions</a>{% endif %}
-        <a class="db-btn" href="{% url 'platform_school:campuses' %}"><i class="bi bi-diagram-3"></i> Sections</a>
-        <a class="db-btn pri" href="/settings/"><i class="bi bi-gear"></i> School settings</a>
+        {% if not closed.sections %}<a class="db-btn" href="{% url 'platform_school:campuses' %}"><i class="bi bi-diagram-3"></i> Sections</a>{% endif %}
+        {% if not closed.settings %}<a class="db-btn pri" href="/settings/"><i class="bi bi-gear"></i> School settings</a>{% endif %}
       </div>
     </div>
     {% if progress %}<div class="db-term"><small>{{ active_term.name }} · week {{ progress.week }} of {{ progress.weeks }}</small><div class="bar"><span style="width:{{ progress.percent }}%"></span></div><small>{{ progress.days_left }} days left</small></div>{% endif %}
   </section>
 
   <div class="db-kpis">
-    <a class="db-kpi" href="{% url 'users:all_students' %}"><span class="ic"><i class="bi bi-mortarboard-fill"></i></span><div class="v">{{ ins.people.students|default:total_students }}</div><div class="l">Students on roll</div><div class="s">{{ ins.people.classes|default:total_classes }} classes</div></a>
-    <a class="db-kpi" href="{% url 'security:menu_access' %}?view=staff"><span class="ic"><i class="bi bi-person-badge-fill"></i></span><div class="v">{{ ins.people.staff|default:total_staff }}</div><div class="l">Staff</div><div class="s">{{ total_teachers }} teachers</div></a>
+    <a class="db-kpi"{% if not closed.students %} href="{% url 'users:all_students' %}"{% endif %}><span class="ic"><i class="bi bi-mortarboard-fill"></i></span><div class="v">{{ ins.people.students|default:total_students }}</div><div class="l">Students on roll</div><div class="s">{{ ins.people.classes|default:total_classes }} classes</div></a>
+    <a class="db-kpi"{% if not closed.staff %} href="{% url 'security:menu_access' %}?view=staff"{% endif %}><span class="ic"><i class="bi bi-person-badge-fill"></i></span><div class="v">{{ ins.people.staff|default:total_staff }}</div><div class="l">Staff</div><div class="s">{{ total_teachers }} teachers</div></a>
     <div class="db-kpi"><span class="ic"><i class="bi bi-people-fill"></i></span><div class="v">{{ ins.people.parents|default:0 }}</div><div class="l">Parent accounts</div><div class="s">{{ total_users }} sign-ins in all</div></div>
     <div class="db-kpi"><span class="ic"><i class="bi bi-broadcast"></i></span><div class="v">{{ ins.people.online|default:0 }}</div><div class="l">Online now</div><div class="s">active in the last 15 minutes</div></div>
     <div class="db-kpi"><span class="ic"><i class="bi bi-calendar-check-fill"></i></span><div class="v">{% if ins.attendance.rate is not None %}{{ ins.attendance.rate }}%{% else %}—{% endif %}</div><div class="l">Present today</div>
       <div class="s {% if ins.attendance.unmarked %}warn{% endif %}">{% if ins.attendance.unmarked %}{{ ins.attendance.unmarked|length }} register{{ ins.attendance.unmarked|length|pluralize }} not taken{% else %}{{ ins.attendance.present }} of {{ ins.attendance.roll }} marked present{% endif %}</div></div>
-    <a class="db-kpi" href="{% url 'analytics:fees' %}"><span class="ic"><i class="bi bi-cash-coin"></i></span><div class="v">{% if ins.fees.rate is not None %}{{ ins.fees.rate }}%{% else %}—{% endif %}</div><div class="l">Fees collected</div><div class="s">{% if ins.fees.outstanding %}₦{{ ins.fees.outstanding|floatformat:"0g" }} outstanding{% else %}this term{% endif %}</div>
-      {% if ins.fees.rate is not None %}<div class="meter"><span style="width:{{ ins.fees.rate }}%"></span></div>{% endif %}</a>
+    {% if not closed.fees %}<a class="db-kpi" href="{% url 'analytics:fees' %}"><span class="ic"><i class="bi bi-cash-coin"></i></span><div class="v">{% if ins.fees.rate is not None %}{{ ins.fees.rate }}%{% else %}—{% endif %}</div><div class="l">Fees collected</div><div class="s">{% if ins.fees.outstanding %}₦{{ ins.fees.outstanding|floatformat:"0g" }} outstanding{% else %}this term{% endif %}</div>
+      {% if ins.fees.rate is not None %}<div class="meter"><span style="width:{{ ins.fees.rate }}%"></span></div>{% endif %}</a>{% endif %}
   </div>
 
   <div class="db-grid">
     {% include "dashboard/_attention.html" with items=ins.approvals %}
-    <div class="db-card c8"><div class="db-card-h"><h3><i class="bi bi-heart-pulse"></i> System health</h3><a href="{% url 'security:platform' %}">Open →</a></div>
+    {% if not closed.platform %}<div class="db-card c8"><div class="db-card-h"><h3><i class="bi bi-heart-pulse"></i> System health</h3><a href="{% url 'security:platform' %}">Open →</a></div>
       <div class="db-card-b" style="display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap">
         <div class="db-ring" style="--p:{% if ins.health_counts %}{% widthratio ins.health_counts.ok ins.health|length 100 %}{% else %}0{% endif %};--c:{% if ins.health_counts.bad %}var(--red){% elif ins.health_counts.warn %}var(--amber){% else %}var(--green){% endif %}"><span><b>{{ ins.health_counts.ok|default:0 }}/{{ ins.health|length }}</b><small>checks fine</small></span></div>
         <div style="flex:1;min-width:240px">
@@ -43,8 +43,8 @@
             {% if ins.health_counts.bad %}<span class="db-tag red">{{ ins.health_counts.bad }} need action</span>{% endif %}{% if ins.health_counts.warn %}<span class="db-tag amber">{{ ins.health_counts.warn }} to look at</span>{% endif %}</div>
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.35rem .9rem">{% for c in ins.health %}<span style="font-size:.8rem;color:var(--white)" title="{{ c.detail }}"><i class="bi bi-{% if c.level == 'ok' %}check-circle-fill{% elif c.level == 'warn' %}exclamation-triangle-fill{% else %}x-octagon-fill{% endif %}" style="color:{% if c.level == 'ok' %}var(--green){% elif c.level == 'warn' %}var(--amber){% else %}var(--red){% endif %}"></i> {{ c.name }}</span>{% endfor %}</div>
         </div></div></div>
-
-    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-shield-lock"></i> Security</h3><a href="{% url 'security:overview' %}">Overview →</a></div>
+{% endif %}
+    {% if not closed.security %}<div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-shield-lock"></i> Security</h3><a href="{% url 'security:overview' %}">Overview →</a></div>
       <div class="db-card-b" style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;text-align:center">
         <div><b style="font-size:1.4rem;color:{% if ins.security.failed_24h %}var(--amber){% else %}var(--white){% endif %}">{{ ins.security.failed_24h|default:0 }}</b><div class="hint" style="font-size:.7rem">failed sign-ins 24h</div></div>
         <div><b style="font-size:1.4rem;color:{% if ins.security.denied_7d %}var(--red){% else %}var(--white){% endif %}">{{ ins.security.denied_7d|default:0 }}</b><div class="hint" style="font-size:.7rem">access refused 7d</div></div>
@@ -52,29 +52,29 @@
       {% for e in ins.security.recent %}<div class="db-row"><span class="ico {% if e.action == 'DENIED' or e.action == 'DELETED' %}red{% elif e.category == 'MONEY' %}green{% else %}blue{% endif %}"><i class="bi bi-{% if e.action == 'DENIED' %}slash-circle{% elif e.action == 'DELETED' %}trash{% elif e.category == 'MONEY' %}cash{% elif e.category == 'RESULTS' %}journal-check{% else %}pencil-square{% endif %}"></i></span>
         <div class="t"><b>{{ e.summary|truncatechars:70 }}</b><span>{{ e.username|default:"System" }} · {{ e.at|timesince }} ago</span></div></div>{% empty %}<div class="db-empty">Nothing notable recorded.</div>{% endfor %}</div>
 
-
-    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-cpu"></i> School intelligence</h3><a href="{% url 'schoolai:dashboard' %}">Open →</a></div>
+{% endif %}
+    {% if not closed.ai %}<div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-cpu"></i> School intelligence</h3><a href="{% url 'schoolai:dashboard' %}">Open →</a></div>
       <div class="db-card-b" style="display:flex;gap:1rem;align-items:center">
         <div class="db-ring" style="--p:{{ ins.ai.progress|default:0 }}"><span><b>{{ ins.ai.progress|default:0 }}%</b><small>{{ ins.ai.label|default:"—" }}</small></span></div>
         <div style="font-size:.82rem;color:var(--slate2);line-height:1.6">{{ ins.ai.stats.terms|default:0 }} terms remembered<br>{{ ins.ai.stats.knowledge|default:0 }} things it knows<br>
-          {% if ins.risk %}<a href="{% url 'schoolai:students' %}?band=HIGH" style="color:var(--red);text-decoration:none"><b>{{ ins.risk.high }}</b> students at high risk</a>{% endif %}</div></div></div>
-
-    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-diagram-3"></i> Sections</h3><a href="{% url 'platform_school:campuses' %}">Manage →</a></div>
+          {% if ins.risk and not closed.risk %}<a href="{% url 'schoolai:students' %}?band=HIGH" style="color:var(--red);text-decoration:none"><b>{{ ins.risk.high }}</b> students at high risk</a>{% endif %}</div></div></div>
+{% endif %}
+    {% if not closed.sections %}<div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-diagram-3"></i> Sections</h3><a href="{% url 'platform_school:campuses' %}">Manage →</a></div>
       <div class="db-card-b">{% if ins.sections %}<div class="db-bars">{% for s in ins.sections %}<div>
         <div style="display:flex;justify-content:space-between;font-size:.84rem;color:var(--white);margin-bottom:.3rem"><b>{{ s.name }}</b><span class="hint">{{ s.students }} students</span></div>
         <div class="db-hbar"><span class="hint">Attendance</span><span class="tr"><span class="green" style="width:{{ s.attendance|default:0 }}%"></span></span><em>{{ s.attendance|default:"—" }}{% if s.attendance is not None %}%{% endif %}</em></div>
         <div class="db-hbar"><span class="hint">Fees paid</span><span class="tr"><span style="width:{{ s.fees|default:0 }}%"></span></span><em>{{ s.fees|default:"—" }}{% if s.fees is not None %}%{% endif %}</em></div></div>{% endfor %}</div>
       {% else %}<p class="hint" style="margin:0">No sections set up. <a href="{% url 'platform_school:campuses' %}" style="color:var(--acc2)">Add Nursery &amp; Primary, Secondary…</a></p>{% endif %}</div></div>
-
-    <div class="db-card c8"><div class="db-card-h"><h3><i class="bi bi-activity"></i> Live activity</h3><a href="{% url 'analytics:activity' %}">All →</a></div>
+{% endif %}
+    {% if not closed.activity %}<div class="db-card c8"><div class="db-card-h"><h3><i class="bi bi-activity"></i> Live activity</h3><a href="{% url 'analytics:activity' %}">All →</a></div>
       {% for a in ins.activity %}<div class="db-row"><span class="ico"><i class="bi {{ a.icon }}"></i></span><div class="t"><b>{{ a.text }}</b></div><span class="end">{{ a.when|timesince }} ago</span></div>
       {% empty %}<div class="db-empty"><i class="bi bi-activity"></i>Quiet for now.</div>{% endfor %}</div>
-
+{% endif %}
     <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-clipboard-x"></i> Registers not taken today</h3></div>
       {% for c in ins.attendance.unmarked|slice:":8" %}<div class="db-row"><span class="ico amber"><i class="bi bi-easel2"></i></span><div class="t"><b>{{ c.name }}</b></div></div>
       {% empty %}<div class="db-empty"><i class="bi bi-check2-circle"></i>Every class has its register.</div>{% endfor %}
-      <div class="db-card-h" style="border-top:1px solid var(--rim)"><h3><i class="bi bi-person-plus"></i> Newest students</h3><a href="{% url 'users:all_students' %}">All →</a></div>
-      {% for s in recent_students %}<a class="db-row" href="{% url 'users:student_profile' s.id %}"><span class="ico blue"><i class="bi bi-person"></i></span><div class="t"><b>{{ s.full_name }}</b><span>{{ s.class_assigned.name|default:"No class" }}</span></div></a>{% empty %}<div class="db-empty">No students yet.</div>{% endfor %}</div>
+      <div class="db-card-h" style="border-top:1px solid var(--rim)"><h3><i class="bi bi-person-plus"></i> Newest students</h3>{% if not closed.students %}<a href="{% url 'users:all_students' %}">All →</a>{% endif %}</div>
+      {% for s in recent_students %}<a class="db-row"{% if not closed.students %} href="{% url 'users:student_profile' s.id %}"{% endif %}><span class="ico blue"><i class="bi bi-person"></i></span><div class="t"><b>{{ s.full_name }}</b><span>{{ s.class_assigned.name|default:"No class" }}</span></div></a>{% empty %}<div class="db-empty">No students yet.</div>{% endfor %}</div>
   </div>
 </div>
 {% endblock %}

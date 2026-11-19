@@ -280,6 +280,23 @@ def context(request):
     return {'menu_hidden': not_shown(request)}
 
 
+def can_open(request, target):
+    """May the signed-in person open this page? target is a URL name ('security:audit') or a path ('/settings/').
+    The same rule that closes pages (what the super admin or the school has hidden), so dashboards can leave out
+    buttons and cards that would only turn them away."""
+    hidden = hidden_for(request)
+    role = getattr(request, '_menu_role', None)
+    if not role or not target:
+        return True
+    name = target
+    if target.startswith('/'):
+        try:
+            name = resolve(target.split('?')[0].split('#')[0]).view_name
+        except Resolver404:
+            return True
+    return not blocked(role, hidden, name)
+
+
 class MenuAccessMiddleware:
     """Closes the pages of hidden sections and links for the roles they are hidden from."""
 

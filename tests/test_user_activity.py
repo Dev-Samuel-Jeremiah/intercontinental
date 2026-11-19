@@ -91,7 +91,7 @@ class UserActivityTests(TenantTestCase):
             self.client.force_login(user)
             self.assertEqual(self.client.get(URL, HTTP_HOST=self.host()).status_code, 302)
             self.assertNotContains(self.client.get('/dashboard/', HTTP_HOST=self.host(), follow=True), f'href="{URL}"')
-        self.assertContains(self.as_admin('/dashboard/admin/'), f'href="{URL}"')
+        self.assertContains(self.as_admin('/dashboard/super-admin/'), f'href="{URL}"')
 
     def test_another_schools_people_are_not_shown(self):
         other = make_school('beta')

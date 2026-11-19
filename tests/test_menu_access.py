@@ -50,7 +50,7 @@ class MenuAccessTests(TenantTestCase):
         self.assertNotContains(self.get(self.teacher, '/dashboard/teacher/'), f'href="{board}"')
         self.assertRedirects(self.get(self.teacher, board), '/dashboard/', fetch_redirect_response=False)
         self.assertContains(self.get(self.teacher, board, follow=True), 'has not given your role access')
-        self.assertContains(self.get(self.admin, '/dashboard/admin/'), f'href="{board}"')
+        self.assertContains(self.get(self.admin, '/dashboard/super-admin/'), f'href="{board}"')
         self.assertEqual(self.get(self.admin, board).status_code, 200)
 
     def test_hiding_a_section_and_a_dashboard_card(self):
@@ -72,7 +72,8 @@ class MenuAccessTests(TenantTestCase):
         office = Staff.objects.get(user=self.teacher)
         office.role = 'ADMIN'
         office.save()
-        self.assertContains(self.get(self.teacher, '/dashboard/admin/'), 'Fees this term')   # administrators see all
+        self.assertRedirects(self.get(self.teacher, '/dashboard/admin/'), '/dashboard/super-admin/',
+                             fetch_redirect_response=False)                # administrators get the Command Centre
 
     def test_recommended_and_always_open_pages(self):
         self.save('TEACHER', [])                                                  # untick everything

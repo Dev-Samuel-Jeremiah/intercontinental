@@ -134,9 +134,24 @@ def super_admin_dashboard(request):
         'recent_exams':    exams.select_related('subject').prefetch_related('classes').order_by('-id')[:5],
     }
     from . import insights
-    context.update(ins=insights.super_admin(request), greeting=insights.greeting(),
+    from .menu import can_open
+    ins = insights.super_admin(request)
+    # An administrator the super admin has limited: leave out the buttons, cards and to-dos of pages closed to them
+    closed = {key: True for key, page in DASHBOARD_PAGES.items() if not can_open(request, page)}
+    if isinstance(ins, dict) and ins.get('approvals'):
+        ins['approvals'] = [a for a in ins['approvals'] if can_open(request, a.get('url') or '')]
+    context.update(ins=ins, closed=closed, greeting=insights.greeting(),
                    progress=insights.term_progress(active_term))
     return render(request, 'dashboard/super_admin.html', context)
+
+
+# The pages the Command Centre's buttons and cards open (hidden when the page is closed to the viewer)
+DASHBOARD_PAGES = {
+    'platform': 'security:platform', 'audit': 'security:audit', 'roles': 'security:roles',
+    'sections': 'platform_school:campuses', 'settings': 'school_settings:home', 'students': 'users:all_students',
+    'staff': 'security:menu_access', 'fees': 'analytics:fees', 'security': 'security:overview',
+    'ai': 'schoolai:dashboard', 'risk': 'schoolai:students', 'activity': 'analytics:activity',
+}
 
 
 # ─── admin dashboard ──────────────────────────────────────────────────────────
@@ -147,8 +162,8 @@ def admin_dashboard(request):
     # Administrators all have the same dashboard as the super admin (the Command Centre), also when a tab,
     # bookmark or the phone app opens this address. This one is for the office: account officers, librarians.
     staff = request.user.staff
-    if request.user.is_superuser or (staff is not None and staff.role == 'ADMIN'):
-        return redirect('dashboard:super_admin')
+    if request.user.is_superuser:                  # administrators: the Command Centre (only it can show it to them,
+        return redirect('dashboard:super_admin')   # so an account not yet made an administrator stays here — no loop)
     if staff is None or staff.role == 'TEACHER':
         return redirect('dashboard:router')
 

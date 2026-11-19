@@ -66,6 +66,31 @@ class AdminPermissionTests(TenantTestCase):
         self.assertEqual(self.as_user(self.main, 'get', '/students/all/').status_code, 200)
         self.assertTrue(AuditEvent.objects.filter(action='PERMISSIONS').exists())
 
+    def test_their_dashboard_leaves_out_closed_pages(self):
+        button = 'class="db-btn pri" href="/settings/"'
+        self.assertContains(self.as_user(self.t_user, 'get', '/dashboard/super-admin/'), button)
+        self.limit(hide={'school_settings:home', 'security:audit'}, can_change=True, can_delete=True)
+        self.again()
+        page = self.as_user(self.t_user, 'get', '/dashboard/super-admin/')
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, button)
+        self.assertNotContains(page, 'href="/security/audit/"')
+        self.assertContains(page, 'Backups &amp; health')                  # what they still have stays
+        self.assertContains(self.as_user(self.main, 'get', '/dashboard/super-admin/'), button)   # others unchanged
+        # General Settings is closed to them too, not only left out of the menu
+        page = self.as_user(self.t_user, 'get', '/settings/', follow=True)
+        self.assertContains(page, 'The super admin has not given you access to that page.')
+        self.assertEqual(self.as_user(self.main, 'get', '/settings/').status_code, 200)
+
+    def test_unticking_the_school_settings_section_closes_general_settings(self):
+        section = {'school_settings:home', 'platform_school:branding', 'platform_school:campuses',
+                   'academics:manage_sessions', 'academics:manage_terms'}
+        self.limit(hide=section, can_change=True, can_delete=True)
+        self.again()
+        page = self.as_user(self.t_user, 'get', '/dashboard/super-admin/')
+        for gone in ('href="/settings/"', 'href="/account/sections/"', '> Sections</a>'):
+            self.assertNotContains(page, gone)
+
     def test_view_only(self):
         self.limit()                                                       # no switches ticked = view-only
         self.again()

@@ -48,7 +48,7 @@ class ClockQrTests(TenantTestCase):
         self.assertContains(page, 'id="clock-qr"')
         self.assertContains(page, f'/idcards/reception-qr/{self.station.station_uid}.png?download=1')
         self.assertContains(page, 'Only works on school grounds')
-        self.assertNotContains(self.as_user(self.admin, 'get', '/dashboard/admin/'), 'href="/idcards/reception/"')
+        self.assertNotContains(self.as_user(self.admin, 'get', '/dashboard/super-admin/'), 'href="/idcards/reception/"')
         png = self.as_user(self.admin, 'get', f'/idcards/reception-qr/{self.station.station_uid}.png?download=1')
         self.assertEqual(png['Content-Type'], 'image/png')
         self.assertIn('attachment', png['Content-Disposition'])
