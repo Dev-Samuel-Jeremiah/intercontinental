@@ -12,7 +12,7 @@ class ApplicationForm(TenantScopedFormMixin, forms.ModelForm):
     class Meta:
         model = Application
         fields = [
-            'full_name', 'gender', 'date_of_birth', 'applying_for', 'previous_school',
+            'full_name', 'gender', 'date_of_birth', 'class_wanted', 'previous_school',
             'passport', 'parent_name', 'relationship', 'parent_phone', 'parent_email',
             'address', 'source', 'source_detail',
         ]
@@ -20,10 +20,12 @@ class ApplicationForm(TenantScopedFormMixin, forms.ModelForm):
             'date_of_birth': forms.DateInput(attrs={'type': 'date'}),
             'address': forms.Textarea(attrs={'rows': 2}),
             'source_detail': forms.TextInput(attrs={'placeholder': 'Optional — who or where?'}),
+            'class_wanted': forms.TextInput(attrs={'placeholder': 'e.g. JSS 1, Primary 3, Nursery 2', 'maxlength': 80,
+                                                   'autocomplete': 'off'}),
         }
         labels = {
             'full_name': "Child's full name",
-            'applying_for': 'Class applying for',
+            'class_wanted': 'Class applying for',
             'previous_school': 'Previous school (if any)',
             'passport': 'Passport photograph',
             'parent_name': 'Parent / guardian name',
@@ -37,14 +39,27 @@ class ApplicationForm(TenantScopedFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['applying_for'].queryset = self.fields['applying_for'].queryset.order_by('name')
-        self.fields['applying_for'].required = True
+        self.fields['class_wanted'].required = True          # written by the parent, not picked from a list
         self.fields['parent_name'].required = True
         self.fields['parent_phone'].required = True
         for name, field in self.fields.items():
             field.widget.attrs.setdefault('class', 'f-input')
-            if name in ('full_name', 'parent_name', 'parent_phone'):
+            if name in ('full_name', 'parent_name', 'parent_phone', 'class_wanted'):
                 field.widget.attrs['required'] = 'required'
+
+    def clean_class_wanted(self):
+        text = ' '.join((self.cleaned_data.get('class_wanted') or '').split())
+        if not text:
+            raise forms.ValidationError('Write the class you are applying for.')
+        return text[:80]
+
+    def save(self, commit=True):
+        application = super().save(commit=False)
+        from .services import match_class                    # the school's class when the words match one
+        application.applying_for = match_class(application.class_wanted)
+        if commit:
+            application.save()
+        return application
 
     def clean_parent_phone(self):
         phone = (self.cleaned_data.get('parent_phone') or '').strip()

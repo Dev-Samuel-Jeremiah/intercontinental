@@ -32,7 +32,7 @@ class PublicApplicationTests(TenantTestCase):
     def _payload(self, **overrides):
         data = {
             'full_name': 'AMARA NWOSU', 'gender': 'Female', 'date_of_birth': '2015-04-12',
-            'applying_for': self.jss1.id, 'previous_school': 'Little Steps',
+            'class_wanted': 'jss-1', 'previous_school': 'Little Steps',
             'parent_name': 'NGOZI NWOSU', 'relationship': 'Mother',
             'parent_phone': '08031234567', 'parent_email': 'ngozi@example.com',
             'address': '12 Awolowo Road', 'source': 'SOCIAL', 'source_detail': 'Facebook',
@@ -48,6 +48,28 @@ class PublicApplicationTests(TenantTestCase):
         self.assertEqual(application.status, Application.NEW)
         self.assertEqual(application.tenant, self.school)
         self.assertContains(response, application.reference)
+        self.assertEqual(application.class_wanted, 'jss-1')
+        self.assertEqual(application.applying_for, self.jss1)          # the written class matched JSS 1
+
+    def test_the_class_is_written_not_chosen(self):
+        page = self.client.get('/apply/', HTTP_HOST=self.host(self.school))
+        self.assertContains(page, 'name="class_wanted"')
+        self.assertNotContains(page, '<select name="applying_for"')
+        self.client.post('/apply/', self._payload(full_name='BAYO ADE', class_wanted='Primary 4'),
+                         HTTP_HOST=self.host(self.school))
+        set_current_tenant(self.school)
+        application = Application.objects.get(full_name='BAYO ADE')
+        self.assertEqual((application.class_wanted, application.applying_for), ('Primary 4', None))
+        admin = make_admin(self.school)
+        self.client.force_login(admin)
+        detail = self.client.get(f'/admissions/{application.pk}/', HTTP_HOST=self.host(self.school))
+        self.assertContains(detail, '“Primary 4” (as the parent wrote it)')
+        self.assertContains(detail, 'choose the class below')
+        self.client.logout()
+        self.client.post('/apply/', self._payload(full_name='CHI OBI', class_wanted=''),
+                         HTTP_HOST=self.host(self.school))
+        set_current_tenant(self.school)
+        self.assertFalse(Application.objects.filter(full_name='CHI OBI').exists())   # still required
 
     def test_the_form_is_hidden_when_admissions_are_closed(self):
         self.settings_obj.applications_open = False

@@ -11,6 +11,24 @@ from datetime import date
 from decimal import Decimal
 
 from django.db import transaction
+
+
+def _plain(text):
+    return re.sub(r'[^a-z0-9]', '', (text or '').lower())
+
+
+def match_class(text):
+    """The school's class a parent's words name ("jss 1", "JSS-1" → JSS 1), or None when no single class matches
+    (the admissions office then chooses it on the application)."""
+    from users.models import Class
+    want = _plain(text)
+    if not want:
+        return None
+    classes = list(Class.objects.all().only('id', 'name'))
+    exact = [c for c in classes if _plain(c.name) == want]
+    if len(exact) == 1:
+        return exact[0]
+    return None
 from django.db.models import Count
 from django.utils.crypto import get_random_string
 

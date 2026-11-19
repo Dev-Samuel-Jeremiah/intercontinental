@@ -114,6 +114,8 @@ class Application(TenantModelMixin, models.Model):
     passport = models.ImageField(upload_to='admissions/passports/', storage=signed_storage, blank=True, null=True)
     applying_for = models.ForeignKey('users.Class', on_delete=models.SET_NULL, null=True,
                                      blank=True, related_name='applications')
+    class_wanted = models.CharField(max_length=80, blank=True,
+                                    help_text='The class the parent wrote on the form (matched to a class when it can be)')
     session = models.ForeignKey('academics.AcademicSession', on_delete=models.SET_NULL,
                                 null=True, blank=True, related_name='applications')
     previous_school = models.CharField(max_length=255, blank=True)

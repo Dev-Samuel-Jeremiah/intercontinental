@@ -9,7 +9,7 @@
     <h1 class="adm-title">{{ application.full_name }}</h1>
     <p class="adm-sub">
       <span class="chip {% if application.status == 'ENROLLED' %}green{% elif application.status == 'REJECTED' or application.status == 'WITHDRAWN' %}red{% else %}gold{% endif %}">{{ application.get_status_display }}</span>
-      {% if application.applying_for %}<span class="chip">{{ application.applying_for.name }}</span>{% endif %}
+      {% if application.applying_for %}<span class="chip">{{ application.applying_for.name }}</span>{% elif application.class_wanted %}<span class="chip">{{ application.class_wanted }}</span>{% endif %}
       {% if application.sibling_of %}<span class="chip gold"><i class="bi bi-people-fill"></i> Sibling of {{ application.sibling_of.full_name }}</span>{% endif %}
       {% if seats_left is not None %}<span class="chip {% if seats_left %}blue{% else %}red{% endif %}">{{ seats_left }} seat{{ seats_left|pluralize }} left</span>{% endif %}
     </p>
@@ -34,7 +34,7 @@
           <dt>Full name</dt><dd>{{ application.full_name }}</dd>
           <dt>Gender</dt><dd>{{ application.gender|default:"—" }}</dd>
           <dt>Date of birth</dt><dd>{{ application.date_of_birth|date:"j F Y"|default:"—" }}{% if application.age %} · {{ application.age }} years{% endif %}</dd>
-          <dt>Class applied for</dt><dd>{{ application.applying_for.name|default:"—" }}</dd>
+          <dt>Class applied for</dt><dd>{% if application.class_wanted %}“{{ application.class_wanted }}” (as the parent wrote it){% if application.applying_for %} → {{ application.applying_for.name }}{% else %} — <b>choose the class below</b>{% endif %}{% else %}{{ application.applying_for.name|default:"—" }}{% endif %}</dd>
           <dt>Previous school</dt><dd>{{ application.previous_school|default:"—" }}</dd>
           <dt>Applied on</dt><dd>{{ application.created_at|date:"j F Y, g:i a" }}</dd>
           {% if application.source %}<dt>Heard about us</dt><dd>{{ application.get_source_display }}{% if application.source_detail %} — {{ application.source_detail }}{% endif %}</dd>{% endif %}
