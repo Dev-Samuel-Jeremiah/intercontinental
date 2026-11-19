@@ -6,6 +6,19 @@
 <style>
   .sl-bar{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem}
   .sl-bar .grow{flex:1}
+  .sl-find{position:relative}
+  .sl-find input{width:min(300px,70vw)}
+  .sl-sug{position:absolute;top:calc(100% + .35rem);right:0;width:max(100%,320px);max-width:92vw;z-index:30;background:var(--surface2);
+    border:1px solid var(--rim3);border-radius:12px;box-shadow:0 18px 40px -16px rgba(0,0,0,.75);padding:.3rem;max-height:360px;overflow:auto}
+  .sl-sug a{display:flex;gap:.6rem;align-items:center;padding:.5rem .6rem;border-radius:9px;text-decoration:none;color:var(--white);cursor:pointer}
+  .sl-sug a.on,.sl-sug a:hover{background:rgba(244,210,31,.12)}
+  .sl-sug .av{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:.72rem;font-weight:800;flex-shrink:0;
+    background:rgba(244,210,31,.14);color:var(--champagne)}
+  .sl-sug b{display:block;font-size:.86rem;font-weight:600}
+  .sl-sug small{display:block;font-size:.74rem;color:var(--slate2)}
+  .sl-sug mark{background:none;color:var(--champagne);font-weight:800;padding:0}
+  .sl-sug .none{padding:.6rem;font-size:.82rem;color:var(--slate2)}
+  [hidden]{display:none!important}
   .sl-bar input,.sl-bar select{padding:.55rem .8rem;border-radius:10px;background:var(--surface2);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.85rem}
   .sl-bar input{min-width:240px;max-width:100%}
   .sl-who{display:flex;gap:.75rem;align-items:center}
@@ -67,7 +80,11 @@
     {% for code, label in roles %}<option value="{{ code }}"{% if role == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
   </select>
   <span class="grow"></span>
-  <input type="search" name="q" value="{{ q }}" placeholder="Search name, username or email" aria-label="Search staff">
+  <div class="sl-find">
+    <input type="search" name="q" id="sl-q" value="{{ q }}" placeholder="Search name, username or email" aria-label="Search staff"
+           autocomplete="off" role="combobox" aria-autocomplete="list" aria-controls="sl-sug" aria-expanded="false">
+    <div class="sl-sug" id="sl-sug" role="listbox" hidden></div>
+  </div>
   <button class="fin-btn fin-btn-sm fin-btn-gold" type="submit"><i class="bi bi-search"></i> Search</button>
 </form>
 
@@ -155,4 +172,68 @@
   </tbody></table></div>
 </details>
 {% endif %}
+{{ people|json_script:"sl-people" }}
+<script>
+/* Suggestions as you type: matching staff (name, username or email) under the search box; pick one to open them */
+(function () {
+  var input = document.getElementById('sl-q'), box = document.getElementById('sl-sug');
+  var people = JSON.parse(document.getElementById('sl-people').textContent), shown = [], at = -1;
+  function esc(t) { return t.replace(/[&<>"]/g, function (c) { return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]; }); }
+  function mark(text, words) {                       // highlight the typed letters
+    var out = esc(text);
+    words.forEach(function (w) {
+      var re = new RegExp('(' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'ig');
+      out = out.replace(/(^|>)([^<]*)/g, function (_, a, b) { return a + b.replace(re, '<mark>$1</mark>'); });
+    });
+    return out;
+  }
+  function score(p, words) {                         // every word must match; names that start with it come first
+    var name = p.n.toLowerCase(), hay = (p.n + ' ' + p.u + ' ' + p.e).toLowerCase(), s = 0;
+    for (var i = 0; i < words.length; i++) {
+      if (hay.indexOf(words[i]) < 0) return -1;
+      if (name.indexOf(words[i]) === 0) s += 3; else if ((' ' + name).indexOf(' ' + words[i]) > -1) s += 2;
+      else if (p.u.toLowerCase().indexOf(words[i]) === 0) s += 1;
+    }
+    return s;
+  }
+  function close() { box.hidden = true; at = -1; input.setAttribute('aria-expanded', 'false'); }
+  function show() {
+    var q = input.value.trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean).slice(0, 5);
+    if (!words.length) { close(); return; }
+    shown = people.map(function (p) { return [score(p, words), p]; }).filter(function (x) { return x[0] >= 0; })
+      .sort(function (a, b) { return b[0] - a[0] || a[1].n.localeCompare(b[1].n); }).slice(0, 8).map(function (x) { return x[1]; });
+    at = -1;
+    box.innerHTML = shown.length ? shown.map(function (p, i) {
+      return '<a role="option" data-i="' + i + '"><span class="av">' + esc(p.n.slice(0, 2)) + '</span><span><b>' + mark(p.n, words) +
+             '</b><small>' + esc(p.r) + ' · ' + mark(p.u, words) + (p.e ? ' · ' + mark(p.e, words) : '') + '</small></span></a>';
+    }).join('') : '<div class="none">No staff match “' + esc(input.value.trim()) + '”.</div>';
+    box.hidden = false; input.setAttribute('aria-expanded', 'true');
+  }
+  function pick(i) {                                 // open that person: search by their username, in every role
+    var p = shown[i]; if (!p) return;
+    input.value = p.u; close();
+    var role = input.form.querySelector('select[name=role]'); if (role) role.value = '';
+    input.form.submit();
+  }
+  function move(d) {
+    var items = box.querySelectorAll('a'); if (!items.length) return;
+    at = (at + d + items.length) % items.length;
+    items.forEach(function (a, i) { a.classList.toggle('on', i === at); });
+    items[at].scrollIntoView({block: 'nearest'});
+  }
+  input.addEventListener('input', show);
+  input.addEventListener('focus', function () { if (input.value.trim()) show(); });
+  input.addEventListener('keydown', function (e) {
+    if (box.hidden) return;
+    if (e.key === 'ArrowDown') { e.preventDefault(); move(1); }
+    else if (e.key === 'ArrowUp') { e.preventDefault(); move(-1); }
+    else if (e.key === 'Enter' && at > -1) { e.preventDefault(); pick(at); }
+    else if (e.key === 'Escape') close();
+  });
+  box.addEventListener('mousedown', function (e) {   // before the box closes on blur
+    var a = e.target.closest('a[data-i]'); if (a) { e.preventDefault(); pick(+a.dataset.i); }
+  });
+  input.addEventListener('blur', function () { setTimeout(close, 120); });
+})();
+</script>
 {% endblock %}

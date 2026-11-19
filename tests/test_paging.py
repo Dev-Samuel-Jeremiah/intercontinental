@@ -85,6 +85,9 @@ class PagedPageTests(TenantTestCase):
         c.force_login(admin)
         first = c.get('/staff/logins/', HTTP_HOST=self.host(school))
         self.assertContains(first, 'Showing 1–50 of')
+        self.assertContains(first, 'id="sl-people"')                    # names for the suggestions as you type
+        self.assertContains(first, '"n": "TEACHER 54"')                  # every staff member, not only this page
+        self.assertContains(first, 'autocomplete="off"')
         self.assertContains(first, '<td>50</td>')
         self.assertNotContains(first, '<td>51</td>')
         second = c.get('/staff/logins/?page=2', HTTP_HOST=self.host(school))

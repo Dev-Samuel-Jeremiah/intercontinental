@@ -92,6 +92,6 @@ class StaffLoginsTests(TenantTestCase):
     def test_search_and_role(self):
         make_teacher(self.school, username='z.zed', full_name='Zainab Zed')
         page = self.get(q='musa')
-        self.assertContains(page, 't.musa')
-        self.assertNotContains(page, 'z.zed')
+        self.assertContains(page, '<span class="sl-user">t.musa</span>')
+        self.assertNotContains(page, '<span class="sl-user">z.zed</span>')   # not in the list (only in the suggestions)
         self.assertContains(self.get(role='ACCOUNT'), 'No staff match.')

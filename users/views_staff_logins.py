@@ -40,6 +40,9 @@ def staff_logins(request):
                    'hidden': sum(1 for r in every if not r['password']),
                    'never': sum(1 for r in every if not r['user'].last_login)},
         'back': request.GET.urlencode(),
+        # For the search box's suggestions as you type (names, usernames, emails and roles only)
+        'people': [{'n': r['staff'].full_name, 'u': r['user'].username, 'e': r['user'].email or '',
+                    'r': r['staff'].get_role_display()} for r in every],
         'removed': Staff.everyone.filter(tenant=tenant, left_on__isnull=False).select_related('user').order_by('-left_on'),
     })
 
