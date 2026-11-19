@@ -16,7 +16,7 @@ from django.utils import timezone
 from finance.views import _get_family_wallet_for_student
 from tenants.middleware import set_current_tenant
 from transport import services as svc
-from transport.models import (Driver, FieldTrip, FuelLog, Incident, MaintenanceLog, PickupChange, Rider, Route,
+from transport.models import (BusApplication, Driver, FieldTrip, FuelLog, Incident, MaintenanceLog, PickupChange, Rider, Route,
                               Stop, TransportBill, Trip, TripScan, Vehicle, VehicleDocument)
 from users.models import Staff, User
 
@@ -361,6 +361,105 @@ class AccessAndReportTests(Base):
         self.assertEqual(row['on_time'], 50)
         self.assertEqual(Trip.objects.count(), 2)
 
-    def test_parent_without_bus_is_turned_away(self):
+    def test_parent_without_bus_can_apply_instead(self):
         self.client.force_login(self.parent)
-        self.assertEqual(self._get('/transport/family/').status_code, 302)
+        page = self._get('/transport/family/')
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, 'Apply for the school bus')
+        self.assertContains(page, 'Lekki')
+        self.assertContains(page, 'Stop One')
+
+
+class BusApplicationTests(Base):
+    """A parent whose child is not on the bus applies, choosing the route and stop; the transport office
+    approves (the child is put on the route) or declines; the parent is told."""
+
+    def apply(self, **extra):
+        data = {'action': 'apply', 'student': self.ada.pk, 'route': self.route.pk, 'stop': self.s2.pk,
+                'direction': 'BOTH', 'plan': 'TERM', 'start_date': timezone.localdate().isoformat(),
+                'note': 'Grandma meets her'}
+        data.update(extra)
+        self.client.force_login(self.parent)
+        return self._post('/transport/family/', data, follow=True)
+
+    def test_apply_then_approve(self):
+        page = self.apply()
+        self.assertContains(page, 'sent to the transport office')
+        self.again()
+        app = BusApplication.objects.get()
+        self.assertEqual((app.status, app.route, app.stop, app.requested_by), ('PENDING', self.route, self.s2, self.parent))
+        self.assertContains(page, 'Your bus applications')
+        self.assertContains(page, 'Waiting')
+        self.assertTrue(any('School bus application' in m.subject for m in mail.outbox))   # the office is told
+        # Only one application waiting per child
+        self.assertContains(self.apply(), 'already waiting')
+        self.again()
+        self.assertEqual(BusApplication.objects.count(), 1)
+        # The office sees and approves it
+        self.client.force_login(self.admin)
+        office = self._get('/transport/pickup-changes/')
+        self.assertContains(office, 'New bus applications (1)')
+        self.assertContains(office, 'ADA OBI')
+        mail.outbox.clear()
+        self._post('/transport/pickup-changes/', {'kind': 'application', 'id': app.pk, 'action': 'approve',
+                                                  'route': self.route.pk, 'stop': self.s1.pk, 'reply': 'Welcome!'})
+        self.again()
+        app.refresh_from_db()
+        self.assertEqual(app.status, 'APPROVED')
+        rider = Rider.objects.get(student=self.ada)
+        self.assertEqual((rider.route, rider.stop, rider.active), (self.route, self.s1, True))   # office moved the stop
+        self.assertTrue(any('approved' in m.subject for m in mail.outbox))
+        # The parent now has the bus card for Ada, and can still apply for Ben
+        self.client.force_login(self.parent)
+        page = self._get('/transport/family/')
+        self.assertContains(page, 'Stop: <b>Stop One</b>')
+        self.assertContains(page, 'Approved')
+        self.assertContains(page, 'BEN OBI')
+
+    def test_decline_and_withdraw(self):
+        self.apply()
+        self.again()
+        app = BusApplication.objects.get()
+        self.client.force_login(self.admin)
+        self._post('/transport/pickup-changes/', {'kind': 'application', 'id': app.pk, 'action': 'decline',
+                                                  'reply': 'No seats this term'})
+        self.again()
+        app.refresh_from_db()
+        self.assertEqual((app.status, app.reply), ('DECLINED', 'No seats this term'))
+        self.assertFalse(Rider.objects.filter(student=self.ada).exists())
+        page = self.apply(student=self.ben.pk)                         # another child; then withdrawn
+        self.again()
+        ben_app = BusApplication.objects.get(student=self.ben)
+        self.client.force_login(self.parent)
+        self._post('/transport/family/', {'action': 'cancel_application', 'id': ben_app.pk})
+        self.again()
+        ben_app.refresh_from_db()
+        self.assertEqual(ben_app.status, 'CANCELLED')
+
+    def test_checks(self):
+        other = Route.objects.create(tenant=self.school, name='Ikoyi')
+        far = Stop.objects.create(tenant=self.school, route=other, name='Far Stop')
+        self.assertContains(self.apply(stop=far.pk), 'That stop is not on this route.')
+        self.assertContains(self.apply(stop='', address=''), 'describe where the child should be picked up')
+        self.assertContains(self.apply(start_date=(timezone.localdate() - timedelta(days=1)).isoformat()),
+                            'from today on')
+        self.assertContains(self.apply(student=self.chi.pk), 'Choose your child.')      # not this parent's child
+        self.again()
+        self.assertFalse(BusApplication.objects.exists())
+        # A stop not listed: the address is kept and goes on the rider's notes when approved
+        self.apply(stop='', address='12 Zoo Road, by the mosque')
+        self.again()
+        app = BusApplication.objects.get()
+        svc.decide_application(app, self.admin, True)
+        self.assertEqual(Rider.objects.get(student=self.ada).notes, '12 Zoo Road, by the mosque')
+
+    def test_a_full_bus_cannot_be_approved(self):
+        self.apply()
+        self.again()
+        app = BusApplication.objects.get()
+        svc.enrol(self.ben, self.route, self.s1)
+        svc.enrol(self.chi, self.route, self.s1)                       # 2 seats, both taken
+        with self.assertRaises(svc.TransportError):
+            svc.decide_application(app, self.admin, True)
+        app.refresh_from_db()
+        self.assertEqual(app.status, 'PENDING')

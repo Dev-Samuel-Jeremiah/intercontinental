@@ -18,7 +18,7 @@ from django.views.decorators.http import require_POST
 from users.models import Staff, Student
 
 from . import services as svc
-from .models import (Driver, FieldTrip, FuelLog, Incident, MaintenanceLog, PickupChange, Rider, Route, Stop,
+from .models import (BusApplication, Driver, FieldTrip, FuelLog, Incident, MaintenanceLog, PickupChange, Rider, Route, Stop,
                      TransportBill, Trip, Vehicle, VehicleDocument)
 
 
@@ -425,6 +425,17 @@ def field_trips(request):
 
 @_manager_only
 def changes(request):
+    if request.method == 'POST' and request.POST.get('kind') == 'application':
+        app = get_object_or_404(BusApplication, pk=request.POST.get('id'), tenant=request.tenant)
+        try:
+            svc.decide_application(app, request.user, request.POST.get('action') == 'approve',
+                                   Route.objects.filter(tenant=request.tenant, pk=request.POST.get('route') or 0).first(),
+                                   Stop.objects.filter(tenant=request.tenant, pk=request.POST.get('stop') or 0).first(),
+                                   request.POST.get('reply'))
+            messages.success(request, f'{app.student.full_name}: {app.get_status_display().lower()}. The parent has been told.')
+        except svc.TransportError as problem:
+            messages.error(request, str(problem))
+        return redirect('transport:changes')
     if request.method == 'POST':
         pc = get_object_or_404(PickupChange, pk=request.POST.get('id'), tenant=request.tenant)
         try:
@@ -441,9 +452,13 @@ def changes(request):
         rider = Rider.objects.filter(student=pc.student, active=True).select_related('route', 'stop').first()
         pc.rider = rider
         pc.options = rider.route.stops.all() if rider else []
+    apps = BusApplication.objects.filter(tenant=request.tenant).select_related(
+        'student__class_assigned', 'route', 'stop', 'requested_by')
     return render(request, 'transport/changes.html', {
         'pending': pending, 'done': PickupChange.objects.filter(tenant=request.tenant).exclude(status='PENDING')
-        .select_related('student')[:20]})
+        .select_related('student'),
+        'applications': list(apps.filter(status='PENDING')), 'decided_apps': apps.exclude(status='PENDING'),
+        'routes': svc.routes_open(request.tenant)})
 
 
 @login_required
@@ -512,13 +527,32 @@ def family(request):
                           'bills': TransportBill.objects.filter(student=k).exclude(status='WAIVED')[:6],
                           'stops': rider.route.stops.all(),
                           'changes': PickupChange.objects.filter(student=k)[:3]})
-    if not cards:
-        return _deny(request, 'None of your children use the school bus.')
+    riding = {c['kid'].pk for c in cards}
+    others = [k for k in kids if k.pk not in riding]            # not on the bus yet: they can apply
+    applications = list(BusApplication.objects.filter(student__in=kids).select_related('student', 'route', 'stop')[:20])
+    waiting = {a.student_id for a in applications if a.status == 'PENDING'}
+    if not kids:
+        return _deny(request, 'There is no child linked to your account yet.')
     if request.method == 'POST':
         a = request.POST.get('action')
         card = next((c for c in cards if str(c['kid'].pk) == request.POST.get('student')), None)
         try:
-            if a == 'pay' and card:
+            if a == 'apply':
+                kid = next((k for k in others if str(k.pk) == request.POST.get('student')), None)
+                if kid is None:
+                    raise svc.TransportError('Choose your child.')
+                route = Route.objects.filter(tenant=request.tenant, active=True, pk=request.POST.get('route') or 0).first()
+                stop = Stop.objects.filter(tenant=request.tenant, pk=request.POST.get('stop') or 0).first()
+                svc.apply_for_bus(kid, request.user, route, stop, request.POST.get('address'),
+                                  request.POST.get('direction') or 'BOTH', request.POST.get('plan') or 'TERM',
+                                  _date(request.POST.get('start_date')), request.POST.get('note'))
+                messages.success(request, f'Application for {kid.full_name} sent to the transport office. '
+                                          'You will be told when it is approved.')
+            elif a == 'cancel_application':
+                BusApplication.objects.filter(pk=request.POST.get('id') or 0, student__in=kids, status='PENDING') \
+                    .update(status='CANCELLED')
+                messages.success(request, 'Application withdrawn.')
+            elif a == 'pay' and card:
                 bill = get_object_or_404(TransportBill, pk=request.POST.get('id'), student=card['kid'])
                 svc.pay_from_wallet(bill, request.user)
                 messages.success(request, 'Paid from your family wallet.')
@@ -530,8 +564,11 @@ def family(request):
         except svc.TransportError as problem:
             messages.error(request, str(problem))
         return redirect('transport:family')
-    return render(request, 'transport/family.html', {'page_title': 'School bus', 'cards': cards,
-                                                     'today': timezone.localdate()})
+    return render(request, 'transport/family.html', {
+        'page_title': 'School bus', 'cards': cards, 'today': timezone.localdate(),
+        'can_apply': [k for k in others if k.pk not in waiting], 'applications': applications,
+        'routes': svc.routes_open(request.tenant) if others else [],
+        'directions': Rider.DIRECTIONS, 'plans': Rider.PLANS})
 
 
 @login_required

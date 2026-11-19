@@ -24,7 +24,7 @@ from django.utils.html import escape
 
 from users.models import Staff, Student
 
-from .models import (Driver, FieldTrip, Incident, PickupChange, Rider, Route, Stop,
+from .models import (BusApplication, Driver, FieldTrip, Incident, PickupChange, Rider, Route, Stop,
                      TransportBill, TransportSettings, Trip, TripScan, Vehicle, VehicleDocument)
 
 ZERO = Decimal('0')
@@ -530,6 +530,93 @@ def decide_change(pc, user, approve, stop=None, note=''):
         _email(pc.requested_by.email, f'Pickup change {pc.get_status_display().lower()}',
                f'<p>The pickup change for {escape(pc.student.full_name)} was {pc.get_status_display().lower()}.'
                f'{" New stop: " + escape(stop.name) if approve and stop else ""} {escape(note)}</p>')
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Bus applications: a parent asks for a child who is not on the bus yet
+# ─────────────────────────────────────────────────────────────────────────────
+
+def routes_open(tenant):
+    """Routes a parent can apply for, with their stops and seats left."""
+    out = []
+    for r in Route.objects.filter(tenant=tenant, active=True).select_related('vehicle').prefetch_related('stops'):
+        r.left = seats_left(r)
+        out.append(r)
+    return out
+
+
+def apply_for_bus(student, user, route, stop=None, address='', direction='BOTH', plan='TERM', start_date=None,
+                  note=''):
+    if Rider.objects.filter(student=student, active=True).exists():
+        raise TransportError(f'{student.full_name} already uses the school bus.')
+    if BusApplication.objects.filter(student=student, status='PENDING').exists():
+        raise TransportError(f'An application for {student.full_name} is already waiting for the transport office.')
+    if route is None or not route.active or route.tenant_id != student.tenant_id:
+        raise TransportError('Choose a route.')
+    if stop and stop.route_id != route.pk:
+        raise TransportError('That stop is not on this route.')
+    address = (address or '').strip()
+    if not stop and not address:
+        raise TransportError('Choose the stop, or describe where the child should be picked up.')
+    if direction not in dict(Rider.DIRECTIONS) or plan not in dict(Rider.PLANS):
+        raise TransportError('Choose mornings / afternoons and how you will pay.')
+    if not start_date or start_date < timezone.localdate():
+        raise TransportError('Choose the date to start, from today on.')
+    app = BusApplication.objects.create(
+        tenant_id=student.tenant_id, student=student, requested_by=user, route=route, stop=stop,
+        address=address[:255], direction=direction, plan=plan, start_date=start_date, note=(note or '').strip()[:255])
+    where = stop.name if stop else address
+    for e in manager_emails(student.tenant):
+        _email(e, f'School bus application: {student.full_name}',
+               f'<p>{escape(student.full_name)} — {escape(route.name)}, {escape(where)}, '
+               f'{escape(app.get_direction_display().lower())}, from {start_date:%d %b %Y}.'
+               f'{" " + escape(app.note) if app.note else ""}</p><p>Approve or decline it under Transport → Pickup '
+               f'changes.</p>')
+    try:
+        from django.urls import reverse
+        from notifications import services as notes
+        notes.to_admins(student.tenant, 'transport', f'School bus application: {student.full_name}',
+                        body=f'{route.name} · {where}', url=reverse('transport:changes'), icon='bus-front',
+                        actor=user)
+    except Exception:                                       # noqa: BLE001 — a notice never stops the application
+        pass
+    return app
+
+
+def decide_application(app, user, approve, route=None, stop=None, reply=''):
+    if app.status != 'PENDING':
+        raise TransportError('Already decided.')
+    reply = (reply or '').strip()[:255]
+    if approve:
+        route = route or app.route
+        stop = stop if stop is not None else app.stop
+        if route is None:
+            raise TransportError('Choose a route.')
+        if stop and stop.route_id != route.pk:
+            stop = None
+        notes = app.address if not stop else ''
+        enrol(app.student, route, stop, app.direction, app.plan, notes)   # checks the seats
+        app.route, app.stop = route, stop
+    app.status = 'APPROVED' if approve else 'DECLINED'
+    app.decided_by, app.decided_at, app.reply = user, timezone.now(), reply
+    app.save()
+    student = app.student
+    if approve:
+        text = (f'{student.full_name} can use the school bus on {app.route.name}'
+                f'{" from the " + app.stop.name + " stop" if app.stop else ""}, from {app.start_date:%d %b %Y}.')
+    else:
+        text = f'The school bus application for {student.full_name} was not approved.'
+    text += f' {reply}' if reply else ''
+    if app.requested_by and app.requested_by.email:
+        _email(app.requested_by.email, f'School bus: {app.get_status_display().lower()}', f'<p>{escape(text)}</p>')
+    try:
+        from django.urls import reverse
+        from notifications import services as notes
+        notes.to_family(student, 'transport', f'School bus application {app.get_status_display().lower()}',
+                        body=text, url=reverse('transport:family'), icon='bus-front', actor=user)
+    except Exception:                                       # noqa: BLE001
+        pass
+    return app
 
 
 # ─────────────────────────────────────────────────────────────────────────────

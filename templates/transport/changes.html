@@ -1,12 +1,35 @@
 {% extends "dashboard/base.html" %}
-{% block title %}Pickup changes{% endblock %}
+{% block title %}Pickup changes &amp; applications{% endblock %}
 {% block content %}
 <div class="fin-head"><div>
   <div class="fin-eyebrow">Transport</div>
-  <h1 class="fin-title"><em>Pickup changes</em></h1>
-  <p class="fin-sub">Parents ask on their portal. Approving moves the child to the chosen stop and emails the parent.</p>
+  <h1 class="fin-title"><em>Pickup changes</em> &amp; applications</h1>
+  <p class="fin-sub">Parents ask on their portal. Approving a pickup change moves the child to the chosen stop; approving a bus application puts the child on the route (if there is a seat). The parent is told either way.</p>
 </div></div>
 {% include "transport/_nav.html" %}
+<div class="panel" style="margin-bottom:1.2rem"><div class="panel-h"><h3><i class="bi bi-bus-front"></i> New bus applications ({{ applications|length }})</h3></div><div class="panel-b">
+  {% for a in applications %}<div style="padding:.7rem 0;border-bottom:1px solid var(--rim)">
+    <b>{{ a.student.full_name }}</b> <span class="hint">{{ a.student.class_assigned.name|default:"" }}</span> — from {{ a.start_date|date:"D j M Y" }}
+    <div class="hint">Wants: {{ a.route.name|default:"(route removed)" }} · {% if a.stop %}{{ a.stop.name }}{% else %}not listed: {{ a.address }}{% endif %} · {{ a.get_direction_display }} · pays {{ a.get_plan_display|lower }}{% if a.note %} · “{{ a.note }}”{% endif %} · by {{ a.requested_by.get_full_name|default:a.requested_by.username }}, {{ a.created_at|date:"j M" }}</div>
+    <form method="post" class="fin-form ba-decide" style="display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.4rem">{% csrf_token %}<input type="hidden" name="kind" value="application"><input type="hidden" name="id" value="{{ a.pk }}">
+      <select name="route" style="width:auto">{% for r in routes %}<option value="{{ r.pk }}"{% if r.pk == a.route_id %} selected{% endif %}>{{ r.name }}{% if r.left is not None %} ({{ r.left }} left){% endif %}</option>{% endfor %}</select>
+      <select name="stop" style="width:auto"><option value="">No stop (use the address)</option>{% for r in routes %}{% for st in r.stops.all %}<option value="{{ st.pk }}" data-route="{{ r.pk }}"{% if st.pk == a.stop_id %} selected{% endif %}>{{ st.name }}</option>{% endfor %}{% endfor %}</select>
+      <input name="reply" placeholder="Note to the parent" maxlength="255" style="flex:1;min-width:140px">
+      <button class="fin-btn fin-btn-sm fin-btn-gold" type="submit" name="action" value="approve">Approve</button>
+      <button class="fin-btn fin-btn-sm" type="submit" name="action" value="decline">Decline</button></form>
+  </div>{% empty %}<p class="empty">No applications waiting.</p>{% endfor %}
+  {% if decided_apps %}<details style="margin-top:.6rem"><summary class="hint" style="cursor:pointer">Decided applications</summary><table class="tbl" data-no-export><tbody>
+    {% paginate decided_apps 20 key="ap" %}{% for a in decided_apps %}<tr><td class="name">{{ a.student.full_name }}<br><small class="hint">{{ a.route.name|default:"" }}{% if a.reply %} · {{ a.reply }}{% endif %}</small></td><td><span class="chip{% if a.status == 'APPROVED' %} green{% elif a.status == 'DECLINED' %} red{% endif %}">{{ a.get_status_display }}</span></td><td class="hint">{{ a.decided_at|date:"j M Y"|default:a.created_at|date:"j M Y" }}</td></tr>{% endfor %}
+  </tbody></table>{% pager key="ap" %}</details>{% endif %}
+</div></div>
+<script>
+document.querySelectorAll('.ba-decide').forEach(function (f) {
+  var route = f.querySelector('[name=route]'), stop = f.querySelector('[name=stop]');
+  function sync() { Array.prototype.forEach.call(stop.options, function (o) { if (!o.dataset.route) return; var on = o.dataset.route === route.value; o.hidden = !on; o.disabled = !on; });
+    if (stop.selectedOptions[0] && stop.selectedOptions[0].disabled) stop.value = ''; }
+  route.addEventListener('change', sync); sync();
+});
+</script>
 <div class="fin-grid">
   <div class="panel"><div class="panel-h"><h3>Waiting ({{ pending|length }})</h3></div><div class="panel-b">
     {% for pc in pending %}<div style="padding:.6rem 0;border-bottom:1px solid var(--rim)"><b>{{ pc.student.full_name }}</b> — from {{ pc.from_date|date:"D j M" }}

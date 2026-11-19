@@ -2,14 +2,51 @@
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
 <style>table{width:100%;border-collapse:collapse;font-size:.88rem}td{padding:.35rem .2rem;border-bottom:1px solid var(--rim2)}.row{display:flex;gap:.6rem;flex-wrap:wrap}.row>*{flex:1;min-width:140px}
+.ba-row{display:flex;gap:.6rem;align-items:center;padding:.6rem 0;border-top:1px solid var(--rim)}.ba-row:first-of-type{border-top:0}.ba-row>div{flex:1;min-width:0}.ba-row form button{margin:0}
+.ba-routes{display:grid;gap:.4rem;margin:.6rem 0}.ba-route{border:1px solid var(--rim2);border-radius:12px;padding:.55rem .75rem}.ba-route summary{cursor:pointer;display:flex;gap:.5rem;flex-wrap:wrap;align-items:baseline}
 .map{height:220px;border-radius:12px;margin-top:.5rem;border:1px solid var(--rim2)}.ghost{width:auto;margin:0;padding:.25rem .6rem;font-size:.78rem;background:transparent;color:var(--white);border:1px solid var(--rim2)}</style>
 </head>
 <body>
 <div class="wrap">
   <a class="back" href="{% url 'users:parent_dashboard' %}"><i class="bi bi-arrow-left"></i> Back to the parent portal</a>
   <h1><em>School bus</em></h1>
-  <p class="sub">Route, pickup times, today's trips and transport fees.</p>
+  <p class="sub">Route, pickup times, today's trips and transport fees{% if can_apply %}, and applying for the bus{% endif %}.</p>
   {% for m in messages %}<div class="msg {{ m.tags }}">{{ m }}</div>{% endfor %}
+
+  {% if applications %}
+  <div class="card"><h2><i class="bi bi-envelope-paper" style="color:var(--gold-ink-lt, var(--champagne-lt))"></i> Your bus applications</h2>
+    {% for a in applications %}<div class="ba-row">
+      <div><b>{{ a.student.full_name }}</b> · {{ a.route.name|default:"Route removed" }}{% if a.stop %} · {{ a.stop.name }}{% elif a.address %} · {{ a.address }}{% endif %}
+        <div class="hint">{{ a.get_direction_display }} · {{ a.get_plan_display|lower }} · from {{ a.start_date|date:"j M Y" }} · sent {{ a.created_at|date:"j M" }}{% if a.reply %} · <b>{{ a.reply }}</b>{% endif %}</div></div>
+      <span class="chip {% if a.status == 'APPROVED' %}ok{% elif a.status == 'DECLINED' %}no{% endif %}">{{ a.get_status_display }}</span>
+      {% if a.status == 'PENDING' %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="cancel_application"><input type="hidden" name="id" value="{{ a.pk }}"><button type="submit" class="ghost" onclick="return confirm('Withdraw this application?')">Withdraw</button></form>{% endif %}
+    </div>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if can_apply %}
+  <div class="card" id="apply"><h2><i class="bi bi-bus-front" style="color:var(--gold-ink-lt, var(--champagne-lt))"></i> Apply for the school bus</h2>
+    {% if routes %}
+    <p class="hint" style="margin:0 0 .4rem">Choose the route and the stop nearest your home. The transport office will confirm, and the child is added to the bus from the date you choose.</p>
+    <div class="ba-routes">{% for r in routes %}<details class="ba-route"><summary><b>{{ r.name }}</b>
+        <span class="hint">{% if r.fee_term %}₦{{ r.fee_term|floatformat:0 }} a term{% endif %}{% if r.fee_term and r.fee_month %} · {% endif %}{% if r.fee_month %}₦{{ r.fee_month|floatformat:0 }} a month{% endif %}{% if r.left is not None %} · {% if r.left > 0 %}{{ r.left }} seat{{ r.left|pluralize }} left{% else %}<b style="color:var(--red)">full</b>{% endif %}{% endif %}</span></summary>
+      {% for st in r.stops.all %}<div class="hint">• {{ st.name }}{% if st.landmark %} ({{ st.landmark }}){% endif %}{% if st.morning_time %} · pickup about {{ st.morning_time|time:"g:i A" }}{% endif %}{% if st.afternoon_time %} · drop-off about {{ st.afternoon_time|time:"g:i A" }}{% endif %}</div>{% empty %}<div class="hint">No stops listed yet — describe your address below.</div>{% endfor %}
+    </details>{% endfor %}</div>
+    <form method="post" id="ba-form">{% csrf_token %}<input type="hidden" name="action" value="apply">
+      <label>Child</label><select name="student" required>{% for k in can_apply %}<option value="{{ k.pk }}">{{ k.full_name }}{% if k.class_assigned %} ({{ k.class_assigned.name }}){% endif %}</option>{% endfor %}</select>
+      <div class="row"><div><label>Route</label><select name="route" id="ba-route" required><option value="">Choose a route</option>{% for r in routes %}<option value="{{ r.pk }}"{% if r.left is not None and r.left <= 0 %} disabled{% endif %}>{{ r.name }}{% if r.left is not None and r.left <= 0 %} (full){% endif %}</option>{% endfor %}</select></div>
+        <div><label>Stop</label><select name="stop" id="ba-stop"><option value="">— my stop is not listed (describe below) —</option>{% for r in routes %}{% for st in r.stops.all %}<option value="{{ st.pk }}" data-route="{{ r.pk }}">{{ st.name }}{% if st.morning_time %} · {{ st.morning_time|time:"g:i A" }}{% endif %}</option>{% endfor %}{% endfor %}</select></div></div>
+      <label>Home address or landmark <span class="hint">(needed if your stop is not listed)</span></label><input name="address" id="ba-address" maxlength="255" placeholder="e.g. No 12 Zoo Road, opposite the mosque">
+      <div class="row"><div><label>Bus needed</label><select name="direction">{% for v, l in directions %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+        <div><label>Pay</label><select name="plan">{% for v, l in plans %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+        <div><label>Start from</label><input type="date" name="start_date" value="{{ today|date:'Y-m-d' }}" min="{{ today|date:'Y-m-d' }}" required></div></div>
+      <label>Anything the transport office should know <span class="hint">(optional)</span></label><input name="note" maxlength="255" placeholder="e.g. collected by grandmother at the stop">
+      <button type="submit">Send application</button>
+    </form>
+    {% else %}<p class="hint" style="margin:0">The school has not set up any bus routes yet. Please ask the school office.</p>{% endif %}
+  </div>
+  {% elif not cards and not applications %}<div class="card"><p class="hint" style="margin:0">None of your children use the school bus.</p></div>
+  {% endif %}
   {% for c in cards %}
   <div class="card">
     <h2><i class="bi bi-bus-front" style="color:var(--gold-ink-lt, var(--champagne-lt))"></i> {{ c.kid.full_name }}</h2>
@@ -57,6 +94,17 @@
       }).catch(function(){});
     },60000);
   });
+})();
+(function(){
+  var route=document.getElementById('ba-route'), stop=document.getElementById('ba-stop'), addr=document.getElementById('ba-address');
+  if(!route||!stop) return;
+  function sync(){
+    var r=route.value, any=false;
+    Array.prototype.forEach.call(stop.options,function(o){ if(!o.dataset.route) return; var on=o.dataset.route===r; o.hidden=!on; o.disabled=!on; if(on) any=true; });
+    if(stop.selectedOptions[0] && stop.selectedOptions[0].disabled) stop.value='';
+    addr.required=!stop.value;
+  }
+  route.addEventListener('change',sync); stop.addEventListener('change',sync); sync();
 })();
 </script>
 </body>

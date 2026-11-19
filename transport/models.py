@@ -283,6 +283,34 @@ class PickupChange(TenantModelMixin, models.Model):
         ordering = ['-created_at']
 
 
+class BusApplication(TenantModelMixin, models.Model):
+    """A parent asks for a child (not yet on the bus) to use the school bus, choosing the route and stop.
+    The transport office approves (the child is put on the route) or declines with a note."""
+    STATUSES = [('PENDING', 'Waiting'), ('APPROVED', 'Approved'), ('DECLINED', 'Declined'), ('CANCELLED', 'Cancelled')]
+    student = models.ForeignKey('users.Student', on_delete=models.CASCADE, related_name='bus_applications')
+    requested_by = models.ForeignKey(USER, on_delete=models.SET_NULL, null=True, related_name='+')
+    route = models.ForeignKey(Route, on_delete=models.SET_NULL, null=True, related_name='applications')
+    stop = models.ForeignKey(Stop, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    address = models.CharField(max_length=255, blank=True, help_text='Home address or landmark, if no stop suits')
+    direction = models.CharField(max_length=4, choices=Rider.DIRECTIONS, default='BOTH')
+    plan = models.CharField(max_length=5, choices=Rider.PLANS, default='TERM')
+    start_date = models.DateField()
+    note = models.CharField(max_length=255, blank=True)
+    status = models.CharField(max_length=9, choices=STATUSES, default='PENDING')
+    decided_by = models.ForeignKey(USER, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    reply = models.CharField(max_length=255, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.student} → {self.route}'
+
+
 class Incident(TenantModelMixin, models.Model):
     # Own reverse name: another app has a model with the same name, and both
     # can't be Tenant.incident_set.
