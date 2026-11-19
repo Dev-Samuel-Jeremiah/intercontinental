@@ -741,6 +741,32 @@
       .cmd-trigger { padding: .55rem .7rem; }
       .topbar-breadcrumb .crumb-home, .topbar-breadcrumb .crumb-sep, .crumb-group { display: none; }
       .to-top { right: 14px; bottom: 76px; }
+      /* Phones: the top bar always fits (the page name shortens with "…"; every button keeps its size) */
+      .topbar { gap: .45rem; }
+      .topbar-left { flex: 1 1 auto; gap: .5rem; }
+      .topbar-right { flex: 0 0 auto; gap: .4rem; }
+      .topbar-right > * { flex-shrink: 0; }
+      .user-btn { padding: .2rem; gap: 0; }
+      .user-btn .bi-chevron-down { display: none; }
+      /* Phones: nothing wider than the screen */
+      .content-area { overflow-wrap: break-word; }
+      .content-area img, .content-area video, .content-area iframe { max-width: 100%; }
+      .content-area img { height: auto; }
+      .panel-h, .db-card-h, .fin-head { flex-wrap: wrap; }
+      .tbl-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; max-width: 100%; }
+      .panel-h > div, .panel-h > form, .db-card-h > div, .db-card-h > form { max-width: 100%; min-width: 0; flex-wrap: wrap; }
+      .panel-h form input, .panel-h form select, .db-card-h form input, .db-card-h form select { min-width: 0; flex: 1 1 8rem; }
+      .content-area button, .content-area .btn, .content-area .fin-btn, .content-area .db-btn { max-width: 100%; white-space: normal; }
+      /* Number boxes with an icon beside the label: the icon goes on top, so labels keep whole words */
+      .content-area .stat-card { flex-direction: column; gap: .6rem; }
+    }
+    /* Page columns stack on small screens, even where a page sets its own columns */
+    @media (max-width: 900px) { .content-area .fin-grid { grid-template-columns: minmax(0,1fr) !important; } }
+    @media (max-width: 640px) { .content-area .row2, .content-area .row3, .content-area .g2 { grid-template-columns: minmax(0,1fr) !important; } }
+    @media (max-width: 380px) {
+      .topbar { padding: .5rem .6rem; }
+      .topbar-right { gap: .3rem; }
+      .content-area { padding: 1rem .7rem 3.5rem; }
     }
     @media (prefers-reduced-motion: reduce) {
       *, *::before, *::after { animation-duration: .001ms !important; transition-duration: .001ms !important; }
@@ -2744,6 +2770,7 @@
 </script>
 
 {% block extra_js %}{% endblock %}
+{% include "partials/_phone_fit.html" %}
 <script>
 /* Export any table (F191): every .tbl table with a few rows gets small Excel/CSV and Print buttons.
    Pages with their own server-side export (class "exp") or tables marked data-no-export are left alone. */

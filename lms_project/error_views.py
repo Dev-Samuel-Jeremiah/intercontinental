@@ -75,8 +75,10 @@ def _home_action(request):
     return '/', 'Go to homepage'
 
 
-def _render(request, key, status, ref=None, safe=False):
-    info = ERRORS[key]
+def _render(request, key, status, ref=None, safe=False, message=None):
+    info = dict(ERRORS[key])
+    if message:
+        info['message'] = message
     if _wants_json(request):
         body = {'ok': False, 'status': status, 'error': info['label'], 'message': info['message']}
         if ref:
@@ -104,6 +106,25 @@ def _render(request, key, status, ref=None, safe=False):
                 f'<div><h1>{info["title"]}</h1><p>{info["message"]}</p>'
                 f'{f"<p>Reference: {ref}</p>" if ref else ""}<p><a style="color:#ffe580" href="/">Go home</a></p></div>')
     return HttpResponse(html, status=status)
+
+
+class BrandedRefusalMiddleware:
+    """A view that refuses with a bare line of text ("Finance staff only.", status 403) gets the school's own
+    access page instead, with that sentence on it, fitted to the phone. Still a 403; JSON and hooks untouched."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        response = self.get_response(request)
+        if response.status_code != 403 or getattr(response, 'streaming', False) or request.path.startswith('/hooks/'):
+            return response
+        if not response.get('Content-Type', '').startswith('text/html'):
+            return response
+        text = response.content.decode('utf-8', 'replace').strip()
+        if not text or len(text) > 300 or '<' in text or _wants_json(request):
+            return response
+        return _render(request, 403, 403, message=text)
 
 
 def bad_request(request, exception=None):

@@ -130,6 +130,8 @@ MIDDLEWARE = [
     'security.middleware.ActivityMiddleware',
     # Last, so it sees a view's error first: a form that fails on bad input shows a message, not "Server error"
     'lms_project.friendly_errors.FriendlyFormErrorsMiddleware',
+    # A bare "Access denied." line from a view becomes the school's own access page (fits phones)
+    'lms_project.error_views.BrandedRefusalMiddleware',
 ]
 
 ROOT_URLCONF = 'lms_project.tenant_urls'

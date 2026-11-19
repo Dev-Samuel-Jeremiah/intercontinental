@@ -1,0 +1,75 @@
+{# Phones: make any page fit the screen (tables scroll sideways, squeezed columns stack, small fields get room). #}
+<script>
+/* Phones: whatever a page lays out wider than the screen is made to fit — a wide table gets its own sideways
+   scroll, a grid of columns becomes one column, a row of items wraps. Pages that already fit are left alone. */
+(function () {
+ function run() {
+  if (window.innerWidth > 700) return;
+  var area = document.querySelector('.content-area') || document.body;
+  if (!area || document.body.hasAttribute('data-keep-layout')) return;
+  function scrolls(el) {
+    for (var a = el.parentElement; a && a !== area.parentElement; a = a.parentElement) {
+      var o = getComputedStyle(a).overflowX;
+      if (o === 'auto' || o === 'scroll') return true;
+    }
+    return false;
+  }
+  function fit() {
+    var W = area.clientWidth;
+    area.querySelectorAll('table').forEach(function (t) {
+      if (t.offsetWidth <= t.parentElement.clientWidth + 2 || scrolls(t) || t.closest('.tbl-scroll')) return;
+      var box = document.createElement('div');
+      box.className = 'tbl-scroll'; box.setAttribute('data-fitted', 'table');
+      box.style.overflowX = 'auto'; box.style.maxWidth = '100%'; box.style.webkitOverflowScrolling = 'touch';
+      t.parentNode.insertBefore(box, t);
+      box.appendChild(t);
+    });
+    area.querySelectorAll('*').forEach(function (el) {
+      if (el.scrollWidth <= el.clientWidth + 2 || !el.clientWidth) return;
+      var cs = getComputedStyle(el);
+      if (cs.overflowX !== 'visible' || cs.transform !== 'none' || cs.scrollSnapType !== 'none'
+          || el.closest('.tbl-scroll, table, [data-keep-layout], .report-card-outer, .report-card, .letterhead')
+          || scrolls(el)) return;               // scrollers, tables, slideshows and printable reports: as designed
+      if (cs.display === 'grid' || cs.display === 'inline-grid') {
+        el.style.gridTemplateColumns = 'minmax(0,1fr)'; el.setAttribute('data-fitted', 'grid');
+      } else if ((cs.display === 'flex' || cs.display === 'inline-flex') && cs.flexDirection.indexOf('row') === 0
+                 && cs.flexWrap === 'nowrap') {
+        el.style.flexWrap = 'wrap'; el.setAttribute('data-fitted', 'wrap');
+      }
+    });
+  }
+  // Side-by-side boxes squeezed too narrow to use (a form or a panel in a thin column): stack them
+  function stack() {
+    area.querySelectorAll('*').forEach(function (el) {
+      if (el.closest('table, [data-keep-layout], .report-card-outer, .report-card') || scrolls(el)) return;
+      var cs = getComputedStyle(el), grid = cs.display === 'grid', flex = cs.display === 'flex' && cs.flexDirection.indexOf('row') === 0;
+      if (!(grid || flex) || el.clientWidth < 280 || el.children.length < 2) return;
+      var squeezed = Array.prototype.some.call(el.children, function (c) {
+        if (c.offsetWidth >= 200 || !c.offsetWidth) return false;
+        return c.matches('.panel, .card, .db-card, form, section, aside, fieldset')
+            || !!c.querySelector('textarea, select, input:not([type=checkbox]):not([type=radio]):not([type=hidden]), table, .panel');
+      });
+      if (!squeezed) return;
+      if (grid) { el.style.gridTemplateColumns = 'minmax(0,1fr)'; el.setAttribute('data-fitted', 'stack'); }
+      else { el.style.flexWrap = 'wrap'; Array.prototype.forEach.call(el.children, function (c) { c.style.flexBasis = '100%'; c.style.maxWidth = '100%'; });
+             el.setAttribute('data-fitted', 'stack'); }
+    });
+  }
+  // Drop-downs and text boxes squeezed too small to read or tap (filters in a row): give them room, wrapping the row
+  function roomy() {
+    area.querySelectorAll('select, input, textarea').forEach(function (f) {
+      if (/^(hidden|checkbox|radio|file|color|range|submit|button|image)$/.test(f.type) || f.closest('table')) return;
+      var w = f.getBoundingClientRect().width, small = f.type === 'number' ? 50 : 96;
+      if (!w || w >= small) return;
+      var p = f.parentElement, ps = getComputedStyle(p);
+      if (ps.display === 'flex' || ps.display === 'inline-flex') { p.style.flexWrap = 'wrap'; p.setAttribute('data-fitted', 'roomy'); }
+      else if (ps.display === 'grid') { p.style.gridTemplateColumns = 'minmax(0,1fr)'; p.setAttribute('data-fitted', 'roomy'); }
+      f.style.flex = '1 1 9rem'; f.style.minWidth = (f.type === 'number' ? 4.5 : 8) + 'rem'; f.style.maxWidth = '100%';
+    });
+  }
+  fit(); stack(); roomy();
+ }
+ if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', run); else run();
+ window.addEventListener('load', run);
+})();
+</script>
