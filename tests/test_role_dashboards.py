@@ -51,6 +51,8 @@ class RoutingTests(Base):
 
     def test_each_role_lands_on_its_own_dashboard(self):
         # Anyone with the Administrator role has a full administrator account: the administrators' dashboard
+        self.assertRedirects(self.get(self.head, '/dashboard/admin/'), '/dashboard/super-admin/',
+                             fetch_redirect_response=False)            # an old tab or bookmark
         for user, target in ((self.superadmin, '/dashboard/super-admin/'), (self.head, '/dashboard/super-admin/'),
                              (self.owner, '/dashboard/proprietor/'), (self.teacher, '/dashboard/teacher/'),
                              (self.ada.user, '/dashboard/student/'), (self.parent, '/parent/dashboard/')):
@@ -60,7 +62,7 @@ class RoutingTests(Base):
 
     def test_each_dashboard_is_different(self):
         for user, path, marker in ((self.superadmin, '/dashboard/super-admin/', 'Command centre'),
-                                   (self.head, '/dashboard/admin/', 'The school today'),
+                                   (self._staff('bursar', 'ACCOUNT', 'Mr Bursar'), '/dashboard/admin/', 'The school today'),
                                    (self.owner, '/dashboard/proprietor/', "The owner's view"),
                                    (self.teacher, '/dashboard/teacher/', 'My teaching day'),
                                    (self.ada.user, '/dashboard/student/', 'My learning hub'),
@@ -121,7 +123,7 @@ class InsightTests(Base):
             self.assertEqual(insights.safe(boom, []), [])
         with mock.patch.object(insights, 'attention_for', side_effect=RuntimeError('db down')), \
                 self.assertLogs('dashboard.insights', 'ERROR'):
-            page = self.get(self.head, '/dashboard/admin/')
+            page = self.get(self._staff('bursar', 'ACCOUNT', 'Mr Bursar'), '/dashboard/admin/')
         self.assertEqual(page.status_code, 200)
 
 

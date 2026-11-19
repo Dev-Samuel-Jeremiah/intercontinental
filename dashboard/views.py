@@ -144,9 +144,12 @@ def admin_dashboard(request):
     guard = _require_login(request)
     if guard:
         return guard
-    # The whole school's figures: the school admin and non-teaching staff only.
+    # Administrators all have the same dashboard as the super admin (the Command Centre), also when a tab,
+    # bookmark or the phone app opens this address. This one is for the office: account officers, librarians.
     staff = request.user.staff
-    if not (request.user.is_superuser or (staff is not None and staff.role != 'TEACHER')):
+    if request.user.is_superuser or (staff is not None and staff.role == 'ADMIN'):
+        return redirect('dashboard:super_admin')
+    if staff is None or staff.role == 'TEACHER':
         return redirect('dashboard:router')
 
     from users.models import User, Student, Staff, Subject, Class
