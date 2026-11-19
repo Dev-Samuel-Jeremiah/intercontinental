@@ -539,21 +539,19 @@ class WhyHeadingTests(TenantTestCase):
 
 
 class WhatsAppCommunityTests(SocialLinksTests):
-    """The WhatsApp community invite link (General Settings → Social Media) turns the small green button
-    into "Join School Community"; without it the button opens a chat with the school."""
+    """The WhatsApp community invite link (General Settings → Social Media) is for parents only: it is saved
+    here and shown on the parents' dashboard, never on the public home page (which keeps "Chat with us")."""
 
-    def test_the_join_button_follows_the_link(self):
+    def test_the_link_is_saved_but_not_on_the_home_page(self):
         self.school.phone = '0801 234 5678'
         self.school.save()
         self.assertContains(self.home(), '<span>Chat with us</span>')
         page = self.save(whatsapp_community='chat.whatsapp.com/AbCdEf123')
         self.assertContains(page, 'value="https://chat.whatsapp.com/AbCdEf123"')
         home = self.home()
-        self.assertContains(home, '<a class="wa-float" href="https://chat.whatsapp.com/AbCdEf123"')
-        self.assertContains(home, '<span>Join School Community</span>')
-        self.assertNotContains(home, '<span>Chat with us</span>')
-        self.save(whatsapp_community='')
-        self.assertContains(self.home(), '<span>Chat with us</span>')
+        self.assertNotContains(home, 'chat.whatsapp.com/AbCdEf123')
+        self.assertNotContains(home, 'Join School Community')
+        self.assertContains(home, '<span>Chat with us</span>')
 
     def test_only_whatsapp_links(self):
         self.assertContains(self.save(whatsapp_community='https://evil.example.com/join'), 'paste the invite link from WhatsApp')
@@ -561,22 +559,28 @@ class WhatsAppCommunityTests(SocialLinksTests):
 
 
 class CommunityInDashboardTests(SocialLinksTests):
-    """Once the community link is saved, every signed-in person's dashboard shows the Join button."""
+    """Once the community link is saved, the Join button is on the parents' dashboard, and nowhere else."""
 
-    def test_staff_parents_and_students_see_it(self):
+    def test_only_the_parents_dashboard_shows_it(self):
         from users.models import User
         from .factories import make_student
-        people = [self.admin, make_teacher(self.school), make_student(self.school, 'INT/0001', 'ADA OBI').user,
-                  User.objects.create_user(username='mum', password='x', tenant=self.school, is_parent=True)]
-        self.client.force_login(self.admin)
-        self.assertNotContains(self.client.get('/blog/feed/', HTTP_HOST=self.host(self.school)), 'class="wa-join"')
+        child = make_student(self.school, 'INT/0001', 'ADA OBI')
+        parent = User.objects.create_user(username=f'parent_{child.id}', password='x', tenant=self.school,
+                                          is_parent=True)
+        button = '<a href="https://chat.whatsapp.com/AbCdEf123" class="wa-join"'
+        self.client.force_login(parent)
+        self.assertNotContains(self.client.get('/parent/dashboard/', HTTP_HOST=self.host(self.school)), 'class="wa-join"')
         self.save(whatsapp_community='https://chat.whatsapp.com/AbCdEf123')
-        for user in people:
-            with self.subTest(user=user.username):
+        self.client.force_login(parent)
+        page = self.client.get('/parent/dashboard/', HTTP_HOST=self.host(self.school))
+        self.assertContains(page, button)
+        self.assertContains(page, 'Join School Community')
+        self.assertNotContains(self.client.get('/blog/feed/', HTTP_HOST=self.host(self.school)), 'class="wa-join"')
+        for user, path in ((self.admin, '/dashboard/super-admin/'), (make_teacher(self.school), '/dashboard/teacher/'),
+                           (child.user, '/blog/feed/'), (self.admin, '/blog/feed/')):
+            with self.subTest(user=user.username, path=path):
                 self.client.force_login(user)
-                page = self.client.get('/blog/feed/', HTTP_HOST=self.host(self.school))
-                self.assertContains(page, '<a href="https://chat.whatsapp.com/AbCdEf123" class="wa-join"')
-                self.assertContains(page, 'Join School Community')
+                self.assertNotContains(self.client.get(path, HTTP_HOST=self.host(self.school)), 'class="wa-join"')
 
 
 class WhyHeadingLengthTests(WhyHeadingTests):
