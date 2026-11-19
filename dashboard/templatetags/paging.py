@@ -5,6 +5,7 @@ Pagination for any list on any page, from the template alone.
     {% for r in rows %} … {% endfor %}
     {% pager %}                             "Showing 1–50 of 340" and the page links (hidden when one page is enough)
     {{ rows_count }}                        the size of the whole list (rows|length is now only this page)
+    {{ forloop.counter|add:rows_offset }}   numbering that carries on across pages (51, 52… on page 2)
 
     {% paginate rep.logs 25 as logs %}      a dotted list, 25 a page, under a new name
     {% paginate items 30 key="hp" %}        a second list on the same page uses its own ?hp= number
@@ -44,6 +45,7 @@ class PaginateNode(template.Node):
         page = Paginator(items, per).get_page(number)
         context[self.name] = page.object_list
         context[self.name + '_count'] = page.paginator.count   # the whole list's size, for "123 records" lines
+        context[self.name + '_offset'] = page.start_index() - 1 if page.paginator.count else 0   # numbering: 51, 52…
         pages = context.get('_pages')
         if pages is None:
             pages = {}

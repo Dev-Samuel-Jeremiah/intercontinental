@@ -73,3 +73,21 @@ class PagedPageTests(TenantTestCase):
         self.assertContains(second, 'Showing 51–60 of 60')
         everything = c.get('/library/catalogue/?subject=Maths&all=1', HTTP_HOST=self.host(school))
         self.assertNotContains(everything, 'Showing')                   # the Excel / CSV / Print buttons use this
+
+    def test_staff_logins_pages_with_numbering_that_carries_on(self):
+        from .factories import make_teacher
+        school = make_school('alpha')
+        admin = make_admin(school)
+        for i in range(55):
+            make_teacher(school, username=f't{i:02d}', full_name=f'TEACHER {i:02d}')
+        set_current_tenant(school)
+        c = Client()
+        c.force_login(admin)
+        first = c.get('/staff/logins/', HTTP_HOST=self.host(school))
+        self.assertContains(first, 'Showing 1–50 of')
+        self.assertContains(first, '<td>50</td>')
+        self.assertNotContains(first, '<td>51</td>')
+        second = c.get('/staff/logins/?page=2', HTTP_HOST=self.host(school))
+        self.assertContains(second, '<td>51</td>')                       # numbering carries on
+        self.assertNotContains(second, '<td>1</td>')
+        self.assertNotContains(c.get('/staff/logins/?all=1', HTTP_HOST=self.host(school)), 'Showing')

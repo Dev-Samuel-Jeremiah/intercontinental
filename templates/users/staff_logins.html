@@ -82,11 +82,11 @@
         <th>#</th><th>Staff member</th><th>Role</th><th>Username</th><th>Password</th><th>Phone</th><th>Status</th><th class="sl-acts"><span class="visually-hidden">Actions</span></th>
       </tr></thead>
       <tbody>
-      {% for r in rows %}
+      {% paginate rows %}{% for r in rows %}
       <tr>
         <td class="sl-pick">{% if not r.is_admin_account %}<input type="checkbox" name="pick" value="{{ r.staff.pk }}" aria-label="Choose {{ r.staff.full_name }}">{% endif %}</td>
-        <td>{{ forloop.counter }}</td>
-        <td><div class="sl-who"><span class="sl-av">{{ r.staff.full_name|slice:":2" }}</span>
+        <td>{{ forloop.counter|add:rows_offset }}</td>
+        <td><div class="sl-who"><span class="sl-av" data-no-export>{{ r.staff.full_name|slice:":2" }}</span>
           <div><div class="sl-name">{{ r.staff.full_name }}</div>{% if r.user.email %}<div class="sl-sub">{{ r.user.email }}</div>{% endif %}</div></div></td>
         <td><span class="sl-role">{{ r.staff.get_role_display }}</span></td>
         <td><span class="sl-code"><span class="sl-user">{{ r.user.username }}</span><button type="button" data-copy="{{ r.user.username }}" aria-label="Copy the username"><i class="bi bi-copy"></i></button></span></td>
@@ -111,6 +111,7 @@
       </tbody>
     </table>
     </div>
+    {% pager %}
     {% if rows %}
     <div class="sl-bulk">
       <button type="submit" class="fin-btn fin-btn-sm fin-btn-gold" name="bulk" value="1"><i class="bi bi-key"></i> New passwords for the chosen staff</button>

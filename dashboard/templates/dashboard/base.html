@@ -2749,11 +2749,20 @@
    Pages with their own server-side export (class "exp") or tables marked data-no-export are left alone. */
 (function () {
   if (document.querySelector('.exp')) return;
-  function cell(td) { return (td.innerText || '').replace(/\s+/g, ' ').trim(); }
+  // A cell's words without its buttons, tick-boxes and screen-reader-only labels (a copy button keeps its text)
+  function cell(td) {
+    var c = td.cloneNode(true);
+    c.querySelectorAll('button,input,select,textarea,script,style,.visually-hidden,.sr-only,[data-no-export]').forEach(function (x) { x.remove(); });
+    c.querySelectorAll('div,p,li,br,small,h1,h2,h3,h4,h5,h6').forEach(function (x) { x.after(' '); x.before(' '); });   // lines stay apart
+    return (c.textContent || '').replace(/\s+/g, ' ').trim();
+  }
   function rows(t) {
-    return Array.prototype.map.call(t.querySelectorAll('tr'), function (tr) {
-      return Array.prototype.filter.call(tr.children, function (c) { return !c.querySelector('form,button'); }).map(cell);
-    }).filter(function (r) { return r.join('') !== ''; });
+    var out = Array.prototype.map.call(t.querySelectorAll('tr'), function (tr) {
+      return Array.prototype.map.call(tr.children, cell);
+    }).filter(function (r) { return r.length > 1 && r.join('') !== ''; });   // not the one-cell "nothing here" row
+    if (out.length < 2) return out;
+    var keep = out[0].map(function (_, i) { return out.slice(1).some(function (r) { return (r[i] || '') !== ''; }); });
+    return out.map(function (r) { return r.filter(function (_, i) { return keep[i]; }); });   // no all-empty columns
   }
   function save(name, mime, text) {
     var a = document.createElement('a');
