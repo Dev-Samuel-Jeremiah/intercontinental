@@ -1,0 +1,35 @@
+<script>
+/* Staff clock-in: find the phone's position without freezing it.
+   Uses a recent fix if the phone has one, keeps improving the fix, and stops as soon as it is good enough
+   (or after a few seconds with the best one so far) instead of waiting on GPS with no feedback. */
+window.findPosition = function (progress) {
+  return new Promise(function (ok, bad) {
+    if (!navigator.geolocation) { bad('nogeo'); return; }
+    var best = null, start = Date.now(), done = false, watch = null, tickTimer = null;
+    function finish(err) {
+      if (done) return; done = true;
+      if (watch !== null) navigator.geolocation.clearWatch(watch);
+      clearInterval(tickTimer);
+      if (best) ok(best); else bad(err || 'timeout');
+    }
+    tickTimer = setInterval(function () {
+      var secs = Math.round((Date.now() - start) / 1000);
+      if (progress) progress(secs, best);
+      if (best && secs >= 8) finish();                         // good enough to send; the server checks the accuracy
+      if (secs >= 25) finish('timeout');
+    }, 1000);
+    watch = navigator.geolocation.watchPosition(function (p) {
+      if (!best || p.coords.accuracy < best.accuracy) best = {latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy};
+      if (best.accuracy <= 40) finish();
+    }, function (e) { if (e.code === 1) finish('denied'); }, {enableHighAccuracy: true, timeout: 25000, maximumAge: 30000});
+  });
+};
+/* A request that gives up after a while instead of leaving the page waiting forever on a weak network. */
+window.fetchWithin = function (url, options, ms) {
+  options = options || {};
+  if (!window.AbortController) return fetch(url, options);
+  var ctl = new AbortController(), t = setTimeout(function () { ctl.abort(); }, ms || 30000);
+  options.signal = ctl.signal;
+  return fetch(url, options).then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+};
+</script>

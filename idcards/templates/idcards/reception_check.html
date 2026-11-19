@@ -32,66 +32,90 @@
 <div class="res" id="res" hidden></div>
 <p class="help" id="again" hidden><a href="">Try again</a></p>
 
+{% include "idcards/_find_position.html" %}
 <script>
 (function () {
   var NEED_LOC = {{ need_location|yesno:"true,false" }}, NEED_SELFIE = {{ need_selfie|yesno:"true,false" }};
   var msg = document.getElementById('msg'), res = document.getElementById('res'), again = document.getElementById('again');
-  var where = null, blob = null, stream = null;
+  var where = null, blob = null, stream = null, located = !NEED_LOC, sending = false;
   function fail(text) { msg.textContent = text; again.hidden = false; }
   function result(ok, text) { res.hidden = false; res.className = 'res ' + (ok ? 'ok' : 'bad'); res.textContent = text; if (!ok) again.hidden = false; }
-
-  function locate() {
-    return new Promise(function (ok, bad) {
-      if (!NEED_LOC) { ok(null); return; }
-      if (!navigator.geolocation) { bad('This phone cannot share its location, so it cannot clock in here.'); return; }
-      navigator.geolocation.getCurrentPosition(function (p) { ok(p.coords); }, function (e) {
-        bad(e.code === 1 ? 'Location is blocked for this site. Allow location in your browser settings, then try again.'
-                         : 'Your phone could not find its position. Turn on GPS / location, then try again.');
-      }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
-    });
-  }
+  function stopCamera() { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
+  window.addEventListener('pagehide', stopCamera);
 
   function send() {
+    if (sending) return; sending = true;
     var data = new FormData();
     data.append('csrfmiddlewaretoken', '{{ csrf_token }}');
     if (where) { data.append('lat', where.latitude); data.append('lng', where.longitude); data.append('accuracy', where.accuracy); }
     if (blob) data.append('selfie', blob, 'selfie.jpg');
     msg.textContent = 'Recording…';
     var btn = document.getElementById('send'); if (btn) btn.disabled = true;
-    fetch(location.pathname + '?format=json', {method: 'POST', body: data, credentials: 'same-origin'})
+    fetchWithin(location.pathname + '?format=json', {method: 'POST', body: data, credentials: 'same-origin'}, 45000)
       .then(function (r) { return r.json(); })
       .then(function (d) {
-        if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
+        stopCamera();
         msg.textContent = d.ok ? 'Done. You can close this page.' : 'Not recorded.';
         result(d.ok, d.message || 'The portal could not record this.');
         ['snap', 'retake', 'send'].forEach(function (id) { var b = document.getElementById(id); if (b) b.hidden = true; });
       })
-      .catch(function () { fail('No connection. Check your internet and try again.'); if (btn) btn.disabled = false; });
+      .catch(function (e) {
+        sending = false;
+        fail(e && e.name === 'AbortError' ? 'The network is too slow right now. Tap the button to try again.'
+                                          : 'No connection. Check your internet and try again.');
+        if (btn) btn.disabled = false;
+      });
+  }
+  function ready() {                                       // the send button waits for the location, never the camera
+    var go = document.getElementById('send');
+    if (go) go.disabled = !located;
   }
 
-  locate().then(function (coords) {
-    where = coords;
-    if (!NEED_SELFIE) { send(); return; }
-    var video = document.getElementById('video'), shot = document.getElementById('shot');
-    var snap = document.getElementById('snap'), retake = document.getElementById('retake'), go = document.getElementById('send');
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fail('This phone cannot open its camera here. Use another phone or ask the office.'); return; }
-    navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 720}, height: {ideal: 960}}, audio: false})
-      .then(function (s) { stream = s; video.srcObject = s; snap.disabled = false; })
-      .catch(function () { fail('Allow the camera for this site to clock in, then try again.'); });
-    snap.addEventListener('click', function () {
-      var c = document.createElement('canvas'), w = video.videoWidth || 720, h = video.videoHeight || 960;
-      c.width = w; c.height = h; c.getContext('2d').drawImage(video, 0, 0, w, h);
-      c.toBlob(function (b) {
-        blob = b; shot.src = URL.createObjectURL(b); shot.hidden = false; video.hidden = true;
-        snap.hidden = true; retake.hidden = false; go.hidden = false;
-        msg.textContent = 'Happy with the photo? Tap the button to clock in or out.';
-      }, 'image/jpeg', 0.88);
+  // Location and camera start together (not one after the other), with progress shown all the time
+  if (NEED_LOC) {
+    findPosition(function (secs, best) {
+      if (!NEED_SELFIE || blob) msg.textContent = best ? 'Location found. Sending…' : 'Finding your location… ' + secs + 's (allow location if asked)';
+    }).then(function (coords) {
+      where = coords; located = true; ready();
+      if (!NEED_SELFIE) send();
+      else if (blob) msg.textContent = 'Happy with the photo? Tap the button to clock in or out.';
+    }, function (why) {
+      stopCamera();
+      fail(why === 'nogeo' ? 'This phone cannot share its location, so it cannot clock in here.'
+         : why === 'denied' ? 'Location is blocked for this site. Allow location in your browser settings, then try again.'
+         : 'Your phone could not find its position. Turn on GPS / location (or step outside), then try again.');
+      ['snap', 'retake', 'send'].forEach(function (id) { var b = document.getElementById(id); if (b) b.hidden = true; });
     });
-    retake.addEventListener('click', function () {
-      blob = null; shot.hidden = true; video.hidden = false; snap.hidden = false; retake.hidden = true; go.hidden = true;
-    });
-    go.addEventListener('click', send);
-  }).catch(fail);
+  } else if (!NEED_SELFIE) { send(); }
+
+  if (!NEED_SELFIE) return;
+  var video = document.getElementById('video'), shot = document.getElementById('shot');
+  var snap = document.getElementById('snap'), retake = document.getElementById('retake'), go = document.getElementById('send');
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fail('This phone cannot open its camera here. Open the link in Chrome or Safari, or use another phone.'); return; }
+  navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}}, audio: false})
+    .then(function (s) {
+      stream = s; video.srcObject = s; var p = video.play(); if (p && p.catch) p.catch(function () {});
+      snap.disabled = false;
+    })
+    .catch(function () { fail('Allow the camera for this site to clock in, then try again. (If you opened the link from the camera or Google app, open it in Chrome.)'); });
+  snap.addEventListener('click', function () {
+    // A small, light photo (plenty to recognise a face) that uploads quickly on mobile data
+    var w = video.videoWidth || 480, h = video.videoHeight || 640, k = Math.min(1, 640 / Math.max(w, h));
+    var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
+    snap.disabled = true;
+    c.toBlob(function (b) {
+      snap.disabled = false;
+      if (!b) { fail('The photo could not be taken. Try again.'); return; }
+      blob = b; shot.src = URL.createObjectURL(b); shot.hidden = false; video.hidden = true;
+      snap.hidden = true; retake.hidden = false; go.hidden = false; ready();
+      msg.textContent = located ? 'Happy with the photo? Tap the button to clock in or out.' : 'Photo taken. Finding your location…';
+    }, 'image/jpeg', 0.82);
+  });
+  retake.addEventListener('click', function () {
+    blob = null; shot.hidden = true; video.hidden = false; snap.hidden = false; retake.hidden = true; go.hidden = true;
+  });
+  go.addEventListener('click', send);
 })();
 </script>
 {% endblock %}

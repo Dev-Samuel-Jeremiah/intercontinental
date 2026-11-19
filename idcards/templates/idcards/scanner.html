@@ -66,13 +66,14 @@
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>
+{% include "idcards/_find_position.html" %}
 <script>
 (function () {
   var video = document.getElementById('video'), startBtn = document.getElementById('start'), stopBtn = document.getElementById('stop'),
       flipBtn = document.getElementById('flip'), idle = document.getElementById('idle'), frame = document.getElementById('frame'),
       flash = document.getElementById('flash'), results = document.getElementById('results'), count = document.getElementById('count');
   var stream = null, facing = 'environment', timer = null, detector = null, canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', {willReadFrequently: true});
-  var recent = {}, busy = false, total = 0;
+  var recent = {}, busy = false, total = 0, reading = false, beep = null;
   var SITE = '{{ site_url|escapejs }}';
   // School scan codes: recognised by their path, always sent to this site (cards may carry another address)
   var SCAN_PATHS = [/^\/idcards\/scan\/[0-9a-f-]{36}\/$/i, /^\/idcards\/reception\/scan\/[0-9a-f-]{36}\/$/i];
@@ -94,14 +95,15 @@
   function signal(ok) {
     flash.className = 'flash ' + (ok ? 'ok' : 'bad'); setTimeout(function () { flash.className = 'flash'; }, 350);
     if (navigator.vibrate) navigator.vibrate(ok ? 80 : [60, 60, 60]);
-    try {
-      var a = new (window.AudioContext || window.webkitAudioContext)(), o = a.createOscillator(), g = a.createGain();
-      o.frequency.value = ok ? 880 : 220; g.gain.value = .08; o.connect(g); g.connect(a.destination); o.start(); o.stop(a.currentTime + .12);
+    try {                                                            // one sound player for the whole session (a new one per beep slows phones down)
+      if (!beep) beep = new (window.AudioContext || window.webkitAudioContext)();
+      var o = beep.createOscillator(), g = beep.createGain();
+      o.frequency.value = ok ? 880 : 220; g.gain.value = .08; o.connect(g); g.connect(beep.destination); o.start(); o.stop(beep.currentTime + .12);
     } catch (e) {}
   }
 
   function scan(path, where) {
-    fetch(path + '?format=json' + where, {credentials: 'same-origin', headers: {'Accept': 'application/json'}})
+    fetchWithin(path + '?format=json' + where, {credentials: 'same-origin', headers: {'Accept': 'application/json'}}, 30000)
       .then(function (r) {
         if ((r.headers.get('content-type') || '').indexOf('json') > -1) return r.json();
         if (r.redirected && /login|sign-?in/i.test(r.url)) return {ok: false, message: 'You have been signed out. Sign in again, then scan.'};
@@ -115,20 +117,27 @@
         add(d.repeat ? 'same' : (d.direction === 'IN' ? 'in' : 'out'), d.message, d.kind + (d.repeat ? ' · already recorded' : ''));
         signal(true);
       })
-      .catch(function () { add('bad', 'No connection', 'Check the internet connection and scan again.'); signal(false); })
+      .catch(function (e) {
+        add('bad', e && e.name === 'AbortError' ? 'Network too slow' : 'No connection',
+            e && e.name === 'AbortError' ? 'The portal did not answer in time. Check the internet and scan again.' : 'Check the internet connection and scan again.');
+        signal(false);
+      })
       .then(function (next) { if (next !== 'located') busy = false; });
   }
 
   function locate(path) {
-    if (!navigator.geolocation) { add('bad', 'Not recorded', 'This device cannot share its location, and this code works only on school grounds.'); signal(false); busy = false; return; }
     add('same', 'Checking you are at school…', 'Allow location if your phone asks.');
-    navigator.geolocation.getCurrentPosition(function (p) {
-      scan(path, '&lat=' + p.coords.latitude + '&lng=' + p.coords.longitude + '&accuracy=' + p.coords.accuracy);
-    }, function (e) {
-      add('bad', 'Not recorded', e.code === 1 ? 'Location is blocked. Allow location for this site, then scan again.'
-                                             : 'Your position could not be found. Turn on GPS / location, then scan again.');
+    var note = results.firstChild.querySelector('div > span');
+    findPosition(function (secs, best) {
+      note.textContent = best ? 'Location found (about ' + Math.round(best.accuracy) + ' m). Sending…' : 'Finding your location… ' + secs + 's';
+    }).then(function (p) {
+      scan(path, '&lat=' + p.latitude + '&lng=' + p.longitude + '&accuracy=' + p.accuracy);
+    }, function (why) {
+      add('bad', 'Not recorded', why === 'nogeo' ? 'This device cannot share its location, and this code works only on school grounds.'
+                               : why === 'denied' ? 'Location is blocked. Allow location for this site, then scan again.'
+                               : 'Your position could not be found. Turn on GPS / location, then scan again.');
       signal(false); busy = false;
-    }, {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+    });
   }
 
   function handle(text) {
@@ -152,34 +161,45 @@
     add('bad', "Not a code from this school's portal", text.slice(0, 120)); signal(false);   // never opened
   }
 
+  // Read one frame, then wait before the next: a slow phone never piles up work and freezes.
   function tick() {
-    if (!stream || busy || video.readyState < 2) return;
+    timer = null;
+    if (!stream) return;
+    if (busy || reading || video.readyState < 2 || document.hidden) { later(250); return; }
+    reading = true;
+    var done = function (text) { reading = false; if (text && stream) handle(text); later(text ? 400 : 250); };
     if (detector) {
-      detector.detect(video).then(function (codes) { if (codes.length) handle(codes[0].rawValue); }).catch(function () {});
+      detector.detect(video).then(function (codes) { done(codes.length ? codes[0].rawValue : null); }, function () { done(null); });
     } else if (window.jsQR) {
-      var w = video.videoWidth, h = video.videoHeight; if (!w) return;
-      var scale = Math.min(1, 640 / w); canvas.width = w * scale; canvas.height = h * scale;
-      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-      var img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-      var code = jsQR(img.data, img.width, img.height, {inversionAttempts: 'dontInvert'});
-      if (code && code.data) handle(code.data);
-    }
+      var w = video.videoWidth, h = video.videoHeight; if (!w) { done(null); return; }
+      // Only the middle of the picture (where the gold square is), made small: a fraction of the work per frame
+      var side = Math.min(w, h) * 0.8, sx = (w - side) / 2, sy = (h - side) / 2, size = Math.min(400, Math.round(side));
+      canvas.width = size; canvas.height = size;
+      ctx.drawImage(video, sx, sy, side, side, 0, 0, size, size);
+      var code = null;
+      try { code = jsQR(ctx.getImageData(0, 0, size, size).data, size, size, {inversionAttempts: 'dontInvert'}); } catch (e) {}
+      done(code && code.data);
+    } else { done(null); }
   }
+  function later(ms) { if (stream && !timer) timer = setTimeout(tick, ms); }
 
   function start() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       add('bad', 'No camera available', 'Open the portal over https on a phone or a computer with a camera.'); return;
     }
-    navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: facing}}, audio: false}).then(function (s) {
-      stream = s; video.srcObject = s; video.play();
+    try { if (!beep) beep = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}   // allowed now (a tap)
+    // A modest picture size: plenty for a QR code, and light for low-end phones
+    navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: facing}, width: {ideal: 1280, max: 1920}, height: {ideal: 720, max: 1080}},
+                                         audio: false}).then(function (s) {
+      stream = s; video.srcObject = s; var p = video.play(); if (p && p.catch) p.catch(function () {});
       idle.hidden = true; frame.hidden = false; startBtn.hidden = true; stopBtn.hidden = false; flipBtn.hidden = false;
-      timer = setInterval(tick, 220);
+      later(300);
     }).catch(function (e) {
       add('bad', 'Camera not allowed', e && e.name === 'NotAllowedError' ? 'Allow the camera for this site in your browser, then try again.' : 'No camera could be opened.');
     });
   }
   function stop() {
-    clearInterval(timer); timer = null;
+    clearTimeout(timer); timer = null; reading = false;
     if (stream) stream.getTracks().forEach(function (t) { t.stop(); });
     stream = null; idle.hidden = false; frame.hidden = true; startBtn.hidden = false; stopBtn.hidden = true; flipBtn.hidden = true;
   }
@@ -187,6 +207,7 @@
   stopBtn.addEventListener('click', stop);
   flipBtn.addEventListener('click', function () { facing = facing === 'environment' ? 'user' : 'environment'; stop(); start(); });
   window.addEventListener('pagehide', stop);
+  document.addEventListener('visibilitychange', function () { if (document.hidden && stream) stop(); });   // camera off in the background
 })();
 </script>
 {% endblock %}
