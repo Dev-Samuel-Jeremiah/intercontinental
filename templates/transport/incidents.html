@@ -9,11 +9,11 @@
 </div></div>
 <div class="fin-grid">
   <div class="panel"><div class="panel-h"><h3>{% if manager %}All reports{% else %}Your reports{% endif %}</h3></div><div class="panel-b">
-    {% for i in items %}<div style="padding:.6rem 0;border-bottom:1px solid var(--rim)"><b>{{ i.get_kind_display }}</b> — {{ i.date|date:"D j M" }}{% if i.route %} · {{ i.route.name }}{% endif %}{% if i.closed %} <span class="chip ok">Closed</span>{% else %} <span class="chip gold">Open</span>{% endif %}{% if i.parents_told %} <span class="chip">Parents told</span>{% endif %}
+    {% paginate items %}{% for i in items %}<div style="padding:.6rem 0;border-bottom:1px solid var(--rim)"><b>{{ i.get_kind_display }}</b> — {{ i.date|date:"D j M" }}{% if i.route %} · {{ i.route.name }}{% endif %}{% if i.closed %} <span class="chip ok">Closed</span>{% else %} <span class="chip gold">Open</span>{% endif %}{% if i.parents_told %} <span class="chip">Parents told</span>{% endif %}
       <div class="hint">{{ i.description|linebreaksbr }}{% if i.action %}<br>Action: {{ i.action }}{% endif %}</div>
       {% if manager %}{% with kids=i.students.all %}{% if kids %}<div class="hint">Children: {% for s in kids %}{{ s.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>{% endif %}{% endwith %}
       {% if not i.closed %}<form method="post" style="margin-top:.3rem">{% csrf_token %}<input type="hidden" name="op" value="close"><input type="hidden" name="id" value="{{ i.pk }}"><button class="fin-btn fin-btn-sm" type="submit">Close</button></form>{% endif %}{% endif %}</div>
-    {% empty %}<p class="empty">No incidents.</p>{% endfor %}
+    {% empty %}<p class="empty">No incidents.</p>{% endfor %}{% pager %}
   </div></div>
   <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}
     <h3 style="margin:0 0 .6rem">Report an incident</h3>

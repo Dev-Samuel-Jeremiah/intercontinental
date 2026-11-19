@@ -103,7 +103,7 @@ def roll_calls(request):
         'marks': rc.marks.select_related('boarder__student__class_assigned', 'boarder__bed__room')
         .order_by('boarder__bed__room__room_number', 'boarder__student__full_name'),
         'statuses': RollCallMark.STATUSES, 'summary': bd.roll_summary(rc),
-        'recent': RollCall.objects.filter(hostel=h).order_by('-date', 'kind')[:10],
+        'recent': RollCall.objects.filter(hostel=h).order_by('-date', 'kind'),
         'late': bd.late_returns(request.tenant)})
 
 
@@ -141,7 +141,7 @@ def exeats(request):
     return render(request, 'hostel/boarding/exeats.html', {
         'waiting': qs.filter(status='SCHOOL'), 'parent': qs.filter(status='PARENT'),
         'approved': qs.filter(status='APPROVED').order_by('leave_at'), 'out': out,
-        'recent': qs.filter(status__in=('RETURNED', 'DECLINED', 'CANCELLED'))[:20],
+        'recent': qs.filter(status__in=('RETURNED', 'DECLINED', 'CANCELLED')),
         'boarders': BoarderProfile.objects.filter(tenant=request.tenant, status='ACTIVE', bed__isnull=False)
         .select_related('student').order_by('student__full_name'), 'late': bd.late_returns(request.tenant)})
 
@@ -204,7 +204,7 @@ def inspections(request):
     return render(request, 'hostel/boarding/inspections.html', {
         'hostels': hs, 'h': h, 'rooms': Room.objects.filter(hostel=h, is_active=True) if h else [],
         'criteria': list(enumerate(bd.CRITERIA)), 'league': bd.room_league(h) if h else [],
-        'recent': Inspection.objects.filter(room__hostel=h).select_related('room', 'inspector')[:20] if h else [],
+        'recent': Inspection.objects.filter(room__hostel=h).select_related('room', 'inspector') if h else [],
         'scale': [1, 2, 3, 4, 5]})
 
 

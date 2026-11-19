@@ -398,7 +398,7 @@ def fees(request):
     if period:
         bills = bills.filter(period=period)
     periods = list(TransportBill.objects.filter(tenant=request.tenant).values_list('period', flat=True).distinct())
-    return render(request, 'transport/fees.html', {'bills': bills[:300], 'periods': periods, 'period': period})
+    return render(request, 'transport/fees.html', {'bills': bills, 'periods': periods, 'period': period})
 
 
 # ─────────────────────────────────────────────────────────────────────────────

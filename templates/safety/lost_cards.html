@@ -18,7 +18,7 @@
   </div></div>
   <div class="panel"><div class="panel-h"><h3><i class="bi bi-list-ul"></i> Reports</h3></div>
     <div style="overflow-x:auto"><table class="tbl"><tbody>
-      {% for r in reports %}
+      {% paginate reports %}{% for r in reports %}
       <tr><td style="white-space:nowrap">{{ r.created_at|date:"j M Y" }}</td>
         <td><b>{{ r.card.holder_name }}</b>{% if r.note %}<br><span class="hint">{{ r.note }}</span>{% endif %}</td>
         <td>{% if r.status == 'REPORTED' %}<span class="chip red">switched off</span>{% else %}<span class="chip green">new card {{ r.reissued_at|date:"j M" }}</span><br><span class="hint">fee: {{ r.get_fee_status_display|lower }}</span>{% endif %}</td>
@@ -33,7 +33,7 @@
           {% endif %}
         </td></tr>
       {% empty %}<tr><td class="empty"><i class="bi bi-person-badge"></i><p>No lost cards reported.</p></td></tr>{% endfor %}
-    </tbody></table></div>
+    </tbody></table>{% pager %}</div>
   </div>
 </div>
 {% endblock %}

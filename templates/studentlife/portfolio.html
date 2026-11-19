@@ -21,7 +21,7 @@
   </form>
   {% endif %}
   <div style="display:grid;gap:1rem">
-  {% for i in items %}
+  {% paginate items %}{% for i in items %}
     <div class="panel"><div class="panel-h"><h3>{% if i.featured %}⭐ {% endif %}{{ i.title }} <span class="chip">{{ i.get_kind_display }}</span></h3></div><div class="panel-b">
       <small class="hint">{{ i.date|date:"j M Y" }}{% if own and not i.share_with_family %} · private from family{% endif %}</small>
       {% if i.description %}<p>{{ i.description|linebreaksbr }}</p>{% endif %}
@@ -30,7 +30,7 @@
       {% if own %}<div style="display:flex;gap:.4rem;margin-top:.5rem"><form method="post">{% csrf_token %}<input type="hidden" name="action" value="feature"><input type="hidden" name="id" value="{{ i.pk }}"><button class="fin-btn fin-btn-sm" type="submit">{% if i.featured %}Unstar{% else %}Star{% endif %}</button></form><form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ i.pk }}"><button class="fin-btn fin-btn-sm" type="submit" onclick="return confirm('Remove this piece?')">Remove</button></form></div>{% endif %}
       {% if staff %}<form method="post" class="fin-form" style="display:flex;gap:.4rem;margin-top:.5rem">{% csrf_token %}<input type="hidden" name="action" value="comment"><input type="hidden" name="id" value="{{ i.pk }}"><input name="comment" value="{{ i.teacher_comment }}" placeholder="Teacher's comment"><button class="fin-btn fin-btn-sm" type="submit">Save</button></form>{% endif %}
     </div></div>
-  {% empty %}<div class="panel"><div class="panel-b"><p class="empty">Nothing here yet.</p></div></div>{% endfor %}
+  {% empty %}<div class="panel"><div class="panel-b"><p class="empty">Nothing here yet.</p></div></div>{% endfor %}{% pager %}
   </div>
 </div>
 {% endblock %}

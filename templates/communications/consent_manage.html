@@ -23,11 +23,11 @@
   </form>
   <div class="panel"><div class="panel-b">
     <table class="tbl" data-no-export><thead><tr><th>Form</th><th>Reply by</th><th>Yes</th><th>No</th><th>Waiting</th></tr></thead><tbody>
-    {% for f in items %}<tr><td class="name"><a href="{% url 'communications:consent_detail' f.pk %}">{{ f.title }}</a><br><small class="hint">{% for c in f.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}Whole school{% endfor %}</small></td>
+    {% paginate items %}{% for f in items %}<tr><td class="name"><a href="{% url 'communications:consent_detail' f.pk %}">{{ f.title }}</a><br><small class="hint">{% for c in f.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% empty %}Whole school{% endfor %}</small></td>
       <td>{{ f.deadline|date:"j M Y" }}{% if f.closed or f.deadline < today %} <span class="chip">Closed</span>{% endif %}</td>
       <td>{{ f.summary.yes }}</td><td>{{ f.summary.no }}</td><td>{{ f.summary.waiting }}</td></tr>
     {% empty %}<tr><td colspan="5" class="empty">No consent forms yet.</td></tr>{% endfor %}
-    </tbody></table>
+    </tbody></table>{% pager %}
   </div></div>
 </div>
 {% endblock %}

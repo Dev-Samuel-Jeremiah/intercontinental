@@ -1,7 +1,7 @@
 {% extends "dashboard/base.html" %}
 {% load humanize %}
 {% block title %}My pay{% endblock %}
-{% block content %}
+{% block content %}{% paginate slips %}
 {% include "finance/_fin_styles.html" %}
 <div class="fin-head"><div>
   <div class="fin-eyebrow">Staff</div>
@@ -13,7 +13,7 @@
 <div class="fin-grid">
   <div>
     <div class="panel"><div class="panel-h"><h3><i class="bi bi-receipt"></i> Payslips</h3></div>
-      {% if slips %}<table class="tbl"><thead><tr><th>Pay</th><th>Gross</th><th>Net</th></tr></thead><tbody>{% for s in slips %}<tr><td class="name"><a href="{% url 'payroll:payslip_v2' s.id %}" style="color:inherit">{{ s.run }}</a></td><td class="money">₦{{ s.gross|floatformat:2|intcomma }}</td><td class="money"><b>₦{{ s.net|floatformat:2|intcomma }}</b></td></tr>{% endfor %}</tbody></table>
+      {% if slips %}<table class="tbl"><thead><tr><th>Pay</th><th>Gross</th><th>Net</th></tr></thead><tbody>{% for s in slips %}<tr><td class="name"><a href="{% url 'payroll:payslip_v2' s.id %}" style="color:inherit">{{ s.run }}</a></td><td class="money">₦{{ s.gross|floatformat:2|intcomma }}</td><td class="money"><b>₦{{ s.net|floatformat:2|intcomma }}</b></td></tr>{% endfor %}</tbody></table>{% pager %}
       {% else %}<div class="empty"><p>No payslips yet.</p></div>{% endif %}
     </div>
     <div class="panel"><div class="panel-h"><h3><i class="bi bi-calendar-check"></i> Leave taken in {{ year }}</h3></div><div class="panel-b">

@@ -20,7 +20,7 @@
   <button class="fin-btn fin-btn-gold" type="submit">Search</button>
 </form>
 <div class="dir">
-{% for p in people %}
+{% paginate people %}{% for p in people %}
   <div class="person">
     {% if p.record.photo %}<img src="{% url 'hr:photo' p.staff.pk %}" alt="">{% else %}<div class="ph">{{ p.staff.full_name|slice:":1" }}</div>{% endif %}
     <div class="who">
@@ -31,6 +31,6 @@
       {% if request.user.is_superuser %}<small class="dir-acts"><a href="{% url 'users:edit_staff' p.staff.pk %}"><i class="bi bi-pencil-square"></i> Edit</a>{% if not p.staff.user.is_superuser and p.staff.user != request.user %} · <a href="{% url 'users:delete_staff' p.staff.pk %}" style="color:#ff7a7a"><i class="bi bi-trash3"></i> Remove</a>{% endif %}</small>{% endif %}
     </div>
   </div>
-{% empty %}<p class="empty">Nobody matches.</p>{% endfor %}
+{% empty %}<p class="empty">Nobody matches.</p>{% endfor %}{% pager %}
 </div>
 {% endblock %}

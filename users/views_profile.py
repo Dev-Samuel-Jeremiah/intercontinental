@@ -182,7 +182,7 @@ def alumni_register(request):
     years = sorted({d.year for d in Student.objects.filter(status='Graduated')
                     .exclude(left_on=None).values_list('left_on', flat=True)}, reverse=True)
     return render(request, 'students/alumni.html', {
-        'alumni': rows[:500], 'count': rows.count(), 'years': years, 'year': year, 'q': q,
+        'alumni': rows, 'count': rows.count(), 'years': years, 'year': year, 'q': q,
         'left_counts': {s: Student.objects.filter(status=s).count()
                         for s in ('Graduated', 'Withdrawn')},
         'can_manage': can_manage(request.user),

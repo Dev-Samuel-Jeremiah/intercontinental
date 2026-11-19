@@ -28,10 +28,10 @@
   </form>
   <div class="panel"><div class="panel-b">
     <table class="tbl" data-no-export><thead><tr><th>Survey</th><th>For</th><th>Answers</th><th>Status</th></tr></thead><tbody>
-    {% for s in items %}<tr><td class="name"><a href="{% url 'communications:survey_results' s.pk %}">{{ s.title }}</a></td><td>{{ s.get_audience_display }}</td><td>{{ s.count }}</td>
+    {% paginate items %}{% for s in items %}<tr><td class="name"><a href="{% url 'communications:survey_results' s.pk %}">{{ s.title }}</a></td><td>{{ s.get_audience_display }}</td><td>{{ s.count }}</td>
       <td>{% if s.published and s.closes >= today %}<span class="chip green">Open to {{ s.closes|date:"j M" }}</span>{% else %}<span class="chip">Closed</span>{% endif %}</td></tr>
     {% empty %}<tr><td colspan="4" class="empty">No surveys yet.</td></tr>{% endfor %}
-    </tbody></table>
+    </tbody></table>{% pager %}
   </div></div>
 </div>
 {% elif not todo %}<div class="panel"><div class="panel-b"><p class="empty">No surveys waiting for you.</p></div></div>{% endif %}

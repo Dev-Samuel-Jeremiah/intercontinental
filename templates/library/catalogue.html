@@ -18,9 +18,9 @@
       <label class="pill"><input type="checkbox" name="textbooks" {% if request.GET.textbooks %}checked{% endif %}> Textbooks</label>
       <button class="fin-btn" type="submit">Search</button></form>
     <table class="tbl"><thead><tr><th>Title</th><th>Subject</th><th class="num">On shelf</th></tr></thead><tbody>
-    {% for b in books %}<tr><td class="name"><a href="{% url 'library:book' b.pk %}">{{ b.title }}</a><br><small class="hint">{{ b.authors }}{% if b.isbn %} · {{ b.isbn }}{% endif %}{% if b.is_textbook %} · textbook{% endif %}</small></td><td>{{ b.subject }}<br><small class="hint">{{ b.get_level_display }}</small></td><td class="num">{{ b.available }} / {{ b.total }}</td></tr>
+    {% paginate books %}{% for b in books %}<tr><td class="name"><a href="{% url 'library:book' b.pk %}">{{ b.title }}</a><br><small class="hint">{{ b.authors }}{% if b.isbn %} · {{ b.isbn }}{% endif %}{% if b.is_textbook %} · textbook{% endif %}</small></td><td>{{ b.subject }}<br><small class="hint">{{ b.get_level_display }}</small></td><td class="num">{{ b.available }} / {{ b.total }}</td></tr>
     {% empty %}<tr><td colspan="3" class="empty">No books found.</td></tr>{% endfor %}
-    </tbody></table></div></div>
+    </tbody></table>{% pager %}</div></div>
   <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}
     <h3 style="margin:0 0 .6rem">Add a title</h3>
     {% include "library/_book_form.html" %}

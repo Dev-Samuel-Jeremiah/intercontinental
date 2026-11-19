@@ -9,9 +9,9 @@
 {% include "facilities/_nav.html" %}
 <div class="fin-grid">
   <div class="panel"><div class="panel-b"><table class="tbl" data-no-export><tbody>
-    {% for sc in rows %}<tr><td class="name"><a href="{% url 'facilities:count' sc.pk %}">{{ sc.title }}</a><br><small class="hint">{{ sc.started_at|date:"j M Y" }}</small></td><td>{% if sc.closed_at %}<span class="chip ok">Closed{% if sc.adjusted %} · ledger corrected{% endif %}</span>{% else %}<span class="chip gold">Open</span>{% endif %}</td></tr>
+    {% paginate rows %}{% for sc in rows %}<tr><td class="name"><a href="{% url 'facilities:count' sc.pk %}">{{ sc.title }}</a><br><small class="hint">{{ sc.started_at|date:"j M Y" }}</small></td><td>{% if sc.closed_at %}<span class="chip ok">Closed{% if sc.adjusted %} · ledger corrected{% endif %}</span>{% else %}<span class="chip gold">Open</span>{% endif %}</td></tr>
     {% empty %}<tr><td class="empty">No counts yet.</td></tr>{% endfor %}
-  </tbody></table></div></div>
+  </tbody></table>{% pager %}</div></div>
   <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}
     <h3 style="margin:0 0 .6rem">Start a count</h3>
     <div><label>Title</label><input name="title" value="End of session stock-take" maxlength="120"></div>

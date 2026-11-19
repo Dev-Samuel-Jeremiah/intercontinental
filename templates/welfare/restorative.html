@@ -9,10 +9,10 @@
 {% include "welfare/_nav.html" %}
 <div class="fin-grid">
   <div class="panel"><div class="panel-b">
-    {% for m in items %}<div style="padding:.6rem 0;border-bottom:1px solid var(--rim)"><b>{% for s in m.students.all %}{{ s.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</b> <span class="hint">{{ m.date|date:"j M Y" }}</span> <span class="chip{% if m.outcome == 'RESOLVED' %} ok{% elif m.outcome == 'NOT' %} red{% else %} gold{% endif %}">{{ m.get_outcome_display }}</span>
+    {% paginate items %}{% for m in items %}<div style="padding:.6rem 0;border-bottom:1px solid var(--rim)"><b>{% for s in m.students.all %}{{ s.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</b> <span class="hint">{{ m.date|date:"j M Y" }}</span> <span class="chip{% if m.outcome == 'RESOLVED' %} ok{% elif m.outcome == 'NOT' %} red{% else %} gold{% endif %}">{{ m.get_outcome_display }}</span>
       <div class="hint">{{ m.what_happened|truncatechars:160 }}</div><div style="font-size:.88rem">Agreed: {{ m.agreement }}</div>
       {% if m.follow_up_on %}{% if m.followed_up %}<div class="hint">Followed up{% if m.follow_up_note %}: {{ m.follow_up_note }}{% endif %}</div>{% else %}<form method="post" class="fin-form" style="display:flex;gap:.3rem;margin-top:.3rem">{% csrf_token %}<input type="hidden" name="op" value="followed"><input type="hidden" name="id" value="{{ m.pk }}"><input name="follow_up_note" placeholder="Follow-up on {{ m.follow_up_on|date:'j M' }} — how is it going?" style="flex:1"><button class="fin-btn fin-btn-sm" type="submit">Followed up</button></form>{% endif %}{% endif %}</div>
-    {% empty %}<p class="empty">None recorded.</p>{% endfor %}
+    {% empty %}<p class="empty">None recorded.</p>{% endfor %}{% pager %}
   </div></div>
   <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}
     <h3 style="margin:0 0 .6rem">Record a conversation</h3>

@@ -1,6 +1,6 @@
 {% extends "dashboard/base.html" %}
 {% block title %}Lesson observations{% endblock %}
-{% block content %}
+{% block content %}{% paginate items %}
 <div class="fin-head"><div>
   <div class="fin-eyebrow">Staffing</div>
   <h1 class="fin-title">Lesson <em>observations</em></h1>
@@ -16,7 +16,7 @@
       <td>{% if o.percent %}<span class="chip {% if o.percent >= 75 %}green{% elif o.percent >= 50 %}gold{% else %}red{% endif %}">{{ o.average }}/4</span>{% endif %}</td>
       <td>{% if not o.shared %}<span class="chip">not shared</span>{% elif o.acknowledged_at %}<span class="chip green">acknowledged</span>{% else %}<span class="chip amber">waiting for teacher</span>{% endif %}</td>
       <td><a class="fin-btn fin-btn-sm" href="{% url 'curriculum:observation' o.id %}">Open</a></td></tr>{% endfor %}
-    </tbody></table></div>{% else %}<div class="empty"><i class="bi bi-clipboard2"></i><p>No observations yet.</p></div>{% endif %}
+    </tbody></table>{% pager %}</div>{% else %}<div class="empty"><i class="bi bi-clipboard2"></i><p>No observations yet.</p></div>{% endif %}
   </div>
   <div>
     {% if observable %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-plus-circle"></i> Observe a lesson</h3></div><div class="panel-b">

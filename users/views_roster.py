@@ -156,7 +156,7 @@ def houses(request):
     return render(request, 'students/houses.html', {
         'standings': roster.standings(request.tenant, start, end),
         'houses': all_houses,
-        'recent': HousePoint.objects.select_related('house', 'student', 'awarded_by')[:30],
+        'recent': HousePoint.objects.select_related('house', 'student', 'awarded_by'),
         'period': period, 'can_manage': manage,
         'staff': Staff.objects.order_by('full_name') if manage else [],
         'members': {h.id: list(h.members.filter(status__in=ENROLLED_STATUSES)

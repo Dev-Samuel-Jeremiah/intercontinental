@@ -220,7 +220,7 @@ def catalogue(request):
     q, subject, level = request.GET.get('q', ''), request.GET.get('subject', ''), request.GET.get('level', '')
     books = svc.search(t, q, subject, level, _branch(request), bool(request.GET.get('textbooks')))
     return render(request, 'library/catalogue.html', {
-        'books': books[:200], 'q': q, 'subject': subject, 'level': level, 'levels': LEVELS,
+        'books': books, 'q': q, 'subject': subject, 'level': level, 'levels': LEVELS,
         'subjects': Book.objects.filter(tenant=t).exclude(subject='').values_list('subject', flat=True)
         .distinct().order_by('subject'),
         'branches': Branch.objects.filter(tenant=t, active=True),
@@ -277,7 +277,7 @@ def book(request, pk):
         return redirect('library:book', pk=b.pk)
     return render(request, 'library/book.html', {
         'b': b, 'copies': b.copies.select_related('branch', 'donation'),
-        'loans': Loan.objects.filter(copy__book=b).select_related('copy', 'student', 'staff')[:20],
+        'loans': Loan.objects.filter(copy__book=b).select_related('copy', 'student', 'staff'),
         'queue': b.reservations.filter(status__in=('WAITING', 'READY')).select_related('student', 'staff'),
         'levels': LEVELS, 'conditions': Copy.CONDITIONS, 'branches': Branch.objects.filter(tenant=t, active=True),
         'donations': Donation.objects.filter(tenant=t)[:20], 'avail': svc.availability(b)})
@@ -350,7 +350,7 @@ def charges(request):
     qs = Charge.objects.filter(tenant=t).select_related('student', 'staff')
     if status in ('UNPAID', 'PAID', 'WAIVED'):
         qs = qs.filter(status=status)
-    return render(request, 'library/charges.html', {'rows': qs[:300], 'status': status})
+    return render(request, 'library/charges.html', {'rows': qs, 'status': status})
 
 
 @_librarian_only
@@ -500,7 +500,7 @@ def stocktakes(request):
             messages.error(request, str(problem))
         return redirect('library:stocktakes')
     return render(request, 'library/stocktakes.html', {
-        'items': StockTake.objects.filter(tenant=t).select_related('branch', 'started_by')[:30],
+        'items': StockTake.objects.filter(tenant=t).select_related('branch', 'started_by'),
         'branches': Branch.objects.filter(tenant=t, active=True)})
 
 
@@ -553,7 +553,7 @@ def requests_page(request):
     qs = PurchaseRequest.objects.filter(tenant=t).select_related('requested_by')
     if not lib:
         qs = qs.filter(requested_by=request.user)
-    return render(request, 'library/requests.html', {'items': qs[:100], 'lib': lib,
+    return render(request, 'library/requests.html', {'items': qs, 'lib': lib,
                                                      'statuses': PurchaseRequest.STATUSES})
 
 
@@ -606,7 +606,7 @@ def visits(request):
     days = _int(request.GET.get('days')) or 30
     return render(request, 'library/visits.html', {
         'stats': svc.visit_stats(t, days), 'days': days,
-        'recent': Visit.objects.filter(tenant=t).select_related('student', 'school_class')[:25],
+        'recent': Visit.objects.filter(tenant=t).select_related('student', 'school_class'),
         'classes': Class.objects.filter(tenant=t).order_by('name'), 'purposes': Visit.PURPOSES,
         'branches': Branch.objects.filter(tenant=t, active=True), 'hours': svc.settings_for(t).opening_hours})
 
@@ -746,7 +746,7 @@ def mine(request):
         'student': student, 'staff': staff, 'loans': svc.open_loans(**who),
         'reservations': Reservation.objects.filter(status__in=('WAITING', 'READY'), **who).select_related('book'),
         'charges': Charge.objects.filter(status='UNPAID', **who),
-        'logs': ReadingLog.objects.filter(student=student)[:30] if student else [],
+        'logs': ReadingLog.objects.filter(student=student) if student else [],
         'challenges': challenges, 'recs': svc.recommendations(student) if student else [],
         'history': Loan.objects.filter(returned_at__isnull=False, **who).select_related('copy__book')[:15],
         'today': timezone.localdate()})

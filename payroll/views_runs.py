@@ -216,7 +216,7 @@ def staff_pay(request, staff_id):
         preview, _ = engine.compute(pr, dummy)
     return render(request, 'payroll/staff_pay.html', {
         'staff': staff, 'pr': pr, 'preview': preview, 'loans': pr.loans.all() if pr.pk else [],
-        'slips': pr.payslips.select_related('run').order_by('-run__year', '-run__month')[:12] if pr.pk else []})
+        'slips': pr.payslips.select_related('run').order_by('-run__year', '-run__month') if pr.pk else []})
 
 
 @login_required

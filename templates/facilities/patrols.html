@@ -15,8 +15,8 @@
       {% empty %}<tr><td class="empty">No patrol points yet.</td></tr>{% endfor %}
     </tbody></table></div></div>
     <div class="panel"><div class="panel-h"><h3>Recent check-ins</h3></div><div class="panel-b"><table class="tbl" data-no-export><tbody>
-      {% for lg in logs %}<tr><td>{{ lg.at|date:"D j M g:i A" }}</td><td class="name">{{ lg.point.name }}</td><td>{{ lg.guard_name }}</td><td>{% if lg.all_clear %}All clear{% else %}<span class="chip red">{{ lg.note|default:"Problem" }}</span>{% endif %}</td></tr>{% empty %}<tr><td class="empty">None yet.</td></tr>{% endfor %}
-    </tbody></table></div></div>
+      {% paginate logs %}{% for lg in logs %}<tr><td>{{ lg.at|date:"D j M g:i A" }}</td><td class="name">{{ lg.point.name }}</td><td>{{ lg.guard_name }}</td><td>{% if lg.all_clear %}All clear{% else %}<span class="chip red">{{ lg.note|default:"Problem" }}</span>{% endif %}</td></tr>{% empty %}<tr><td class="empty">None yet.</td></tr>{% endfor %}
+    </tbody></table>{% pager %}</div></div>
   </div>
   <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="add">
     <h3 style="margin:0 0 .6rem">Add a patrol point</h3>

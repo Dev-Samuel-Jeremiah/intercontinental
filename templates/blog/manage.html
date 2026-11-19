@@ -35,7 +35,7 @@
 </form>
 
 <div class="panel"><table class="tbl"><thead><tr><th>Post</th><th>Status</th><th>Views</th><th>Likes</th><th></th></tr></thead><tbody>
-{% for p in posts %}<tr>
+{% paginate posts %}{% for p in posts %}<tr>
   <td><div class="bm-post">
     <span class="bm-thumb"{% if p.cover %} style="background-image:url('{{ p.cover.url }}')"{% endif %}>{% if not p.cover %}<i class="bi bi-image"></i>{% endif %}</span>
     <div><div class="bm-title">{{ p.title }}{% if p.featured %} <i class="bi bi-star-fill" style="color:var(--gold-ink, var(--champagne))" title="Featured"></i>{% endif %}</div>
@@ -51,5 +51,5 @@
     <a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'blog:edit' p.pk %}"><i class="bi bi-pencil-square"></i> Edit</a>
   </div></td>
 </tr>{% empty %}<tr><td colspan="5" class="empty"><i class="bi bi-journal-richtext"></i>{% if q or status %}No posts match.{% else %}No posts yet. <a href="{% url 'blog:new' %}" style="color:var(--gold-ink, var(--champagne))">Write the first one</a>.{% endif %}</td></tr>{% endfor %}
-</tbody></table></div>
+</tbody></table>{% pager %}</div>
 {% endblock %}

@@ -38,6 +38,12 @@
   .chip.APPROVED{color:var(--green);border-color:rgba(74,222,128,.35)}
   .chip.REJECTED{color:var(--red);border-color:rgba(232,112,112,.35)}
 </style>
+<style>
+  .pg{display:flex;align-items:center;justify-content:space-between;gap:.6rem 1rem;flex-wrap:wrap;padding:.9rem 0 0;margin-top:.6rem;border-top:1px solid rgba(255,255,255,.08)}
+  .pg-info{font-size:.8rem;opacity:.7}.pg-links{display:flex;gap:.35rem;flex-wrap:wrap}
+  .pg-btn{min-width:2.1rem;padding:.38rem .7rem;border-radius:9px;border:1px solid rgba(255,255,255,.14);color:inherit;font-size:.8rem;font-weight:600;text-decoration:none;text-align:center}
+  .pg-btn.on{border-color:#f4d21f;color:#f4d21f}.pg-btn.off{opacity:.4}
+</style>
 </head>
 <body>
 <div class="wrap">
@@ -75,10 +81,10 @@
 
   <div class="card">
     <h2><i class="bi bi-clock-history" style="color:var(--gold-ink-lt, var(--champagne-lt))"></i> Reasons you have given</h2>
-    {% for m in history %}
+    {% paginate history %}{% for m in history %}
     <div class="row"><div><b>{{ m.date|date:"D j M" }}</b> — {{ m.get_absence_reason_display }}<div class="hint">{{ m.student.full_name }}{% if m.reason_note %} · {{ m.reason_note }}{% endif %}</div></div>
       <span class="chip {% if m.excused == 'EXCUSED' %}APPROVED{% elif m.excused == 'UNEXCUSED' %}REJECTED{% else %}PENDING{% endif %}">{% if m.excused == 'EXCUSED' %}Excused{% elif m.excused == 'UNEXCUSED' %}Not excused{% else %}Being checked{% endif %}</span></div>
-    {% empty %}<p class="hint" style="margin:0">None yet.</p>{% endfor %}
+    {% empty %}<p class="hint" style="margin:0">None yet.</p>{% endfor %}{% pager %}
   </div>
 </div>
 </body>

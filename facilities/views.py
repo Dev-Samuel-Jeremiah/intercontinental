@@ -156,7 +156,7 @@ def orders(request):
     if request.GET.get('status') in dict(PurchaseOrder.STATUSES):
         qs = qs.filter(status=request.GET['status'])
     return render(request, 'facilities/orders.html', {
-        'rows': qs[:100], 'vendors': Vendor.objects.filter(tenant=t, active=True), 'items': _items(request),
+        'rows': qs, 'vendors': Vendor.objects.filter(tenant=t, active=True), 'items': _items(request),
         'approved': Requisition.objects.filter(tenant=t, status='APPROVED'), 'line_range': range(6),
         'statuses': PurchaseOrder.STATUSES, 'pre': _obj(Requisition, request, 'from')})
 
@@ -422,7 +422,7 @@ def disposals(request):
             messages.error(request, str(problem))
         return redirect('facilities:disposals')
     return render(request, 'facilities/disposals.html', {
-        'rows': Disposal.objects.filter(tenant=request.tenant).select_related('tag', 'requested_by')[:100],
+        'rows': Disposal.objects.filter(tenant=request.tenant).select_related('tag', 'requested_by'),
         'admin': svc.is_admin(request.user)})
 
 
@@ -439,7 +439,7 @@ def counts(request):
         except svc.FacilityError as problem:
             messages.error(request, str(problem))
         return redirect('facilities:counts')
-    return render(request, 'facilities/counts.html', {'rows': StockCount.objects.filter(tenant=request.tenant)[:30]})
+    return render(request, 'facilities/counts.html', {'rows': StockCount.objects.filter(tenant=request.tenant)})
 
 
 @store_only
@@ -488,7 +488,7 @@ def maintenance(request):
     show = request.GET.get('show', 'open')
     qs = qs.filter(status__in=('DONE', 'CLOSED')) if show == 'done' else qs.exclude(status__in=('DONE', 'CLOSED'))
     return render(request, 'facilities/maintenance.html', {
-        'rows': qs[:100], 'maint': maint, 'show': show, 'spaces': Space.objects.filter(tenant=t, active=True),
+        'rows': qs, 'maint': maint, 'show': show, 'spaces': Space.objects.filter(tenant=t, active=True),
         'categories': JOB_CATEGORIES, 'priorities': PRIORITIES, 'statuses': MaintenanceRequest.STATUSES,
         'staff': _staff(request)})
 
@@ -588,7 +588,7 @@ def utilities(request):
         (['DIESEL'] if any('DIESEL' in m for m in months.values()) else [])
     labels = dict(UTILITIES, DIESEL='Generator diesel')
     return render(request, 'facilities/utilities.html', {
-        'rows': UtilityBill.objects.filter(tenant=t)[:60], 'kinds': UTILITIES, 'months': months,
+        'rows': UtilityBill.objects.filter(tenant=t), 'kinds': UTILITIES, 'months': months,
         'cols': [(k, labels[k]) for k in kinds], 'today': timezone.localdate()})
 
 
@@ -681,7 +681,7 @@ def patrols(request):
         return redirect('facilities:patrols')
     from .models import PatrolLog
     return render(request, 'facilities/patrols.html', {
-        'rows': svc.patrol_status(t), 'logs': PatrolLog.objects.filter(tenant=t).select_related('point')[:40]})
+        'rows': svc.patrol_status(t), 'logs': PatrolLog.objects.filter(tenant=t).select_related('point')})
 
 
 @maint_only
@@ -804,7 +804,7 @@ def hire(request):
             messages.error(request, str(problem))
         return redirect('facilities:hire')
     return render(request, 'facilities/hire.html', {
-        'rows': HireBooking.objects.filter(tenant=t).select_related('space')[:80],
+        'rows': HireBooking.objects.filter(tenant=t).select_related('space'),
         'spaces': Space.objects.filter(tenant=t, active=True, hireable=True),
         'income': svc.hire_income(t)})
 

@@ -265,7 +265,7 @@ def notes(request):
     mine = (LessonNote.objects.filter(tenant=request.tenant, teacher=staff)
             .select_related('subject', 'school_class', 'term', 'reviewed_by'))
     return render(request, 'curriculum/notes.html', {
-        'notes': mine[:100], 'to_review': svc.notes_to_review(request.user, request.tenant).count(),
+        'notes': mine, 'to_review': svc.notes_to_review(request.user, request.tenant).count(),
         'returned': mine.filter(status=LessonNote.RETURNED).count(),
     })
 

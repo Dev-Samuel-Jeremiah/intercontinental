@@ -362,7 +362,7 @@ def checkin(request):
         return redirect('studentlife:checkin')
     return render(request, 'studentlife/checkin.html', {
         'today': Checkin.objects.filter(student=me, date=timezone.localdate()).first(), 'moods': Checkin.MOODS,
-        'feelings': svc.FEELINGS, 'history': Checkin.objects.filter(student=me)[:14]})
+        'feelings': svc.FEELINGS, 'history': Checkin.objects.filter(student=me)})
 
 
 @login_required

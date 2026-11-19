@@ -9,11 +9,11 @@
 {% include "welfare/_nav.html" %}
 <div class="fin-grid">
   <div class="panel"><div class="panel-h"><h3>{% if disc %}All incidents{% else %}Incidents you reported{% endif %}</h3>{% if disc %}<span><a href="?status=OPEN">Open</a> · <a href="?status=CLOSED">Closed</a> · <a href="?">All</a></span>{% endif %}</div><div class="panel-b">
-    {% for i in items %}<div style="padding:.55rem 0;border-bottom:1px solid var(--rim)"><b>{{ i.student.full_name }}</b> <span class="hint">{{ i.student.class_assigned|default:"" }} · {{ i.date|date:"D j M" }}{% if i.place %} · {{ i.place }}{% endif %}</span>
+    {% paginate items %}{% for i in items %}<div style="padding:.55rem 0;border-bottom:1px solid var(--rim)"><b>{{ i.student.full_name }}</b> <span class="hint">{{ i.student.class_assigned|default:"" }} · {{ i.date|date:"D j M" }}{% if i.place %} · {{ i.place }}{% endif %}</span>
       <span class="chip{% if i.severity >= 3 %} red{% elif i.severity == 2 %} gold{% endif %}">{{ i.get_category_display }} · {{ i.get_severity_display }}</span>{% if i.status == 'CLOSED' %} <span class="chip ok">Closed</span>{% endif %}
       <div class="hint">{{ i.description|truncatechars:240 }}{% if i.action %} · Action: {{ i.get_action_display }}{% endif %}{% if i.action_note %} — {{ i.action_note }}{% endif %}{% if i.demerits %} · {{ i.demerits }} demerit{{ i.demerits|pluralize }}{% endif %}{% if i.parents_told_at %} · family told{% elif not i.parent_visible %} · not shown to parents{% endif %}</div>
       {% if disc and i.status == 'OPEN' %}<form method="post" style="margin-top:.3rem">{% csrf_token %}<input type="hidden" name="op" value="close"><input type="hidden" name="id" value="{{ i.pk }}"><button class="fin-btn fin-btn-sm" type="submit">Close</button></form>{% endif %}</div>
-    {% empty %}<p class="empty">No incidents.</p>{% endfor %}
+    {% empty %}<p class="empty">No incidents.</p>{% endfor %}{% pager %}
   </div></div>
   <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}
     <h3 style="margin:0 0 .6rem">Record an incident</h3>

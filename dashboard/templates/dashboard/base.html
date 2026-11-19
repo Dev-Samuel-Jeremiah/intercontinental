@@ -20,6 +20,17 @@
        DESIGN TOKENS — shared by every portal page.
        Names are kept stable: child templates rely on them.
     ═══════════════════════════════════════════════════════ */
+    /* Page links under long lists ({% pager %}) */
+    .pg{display:flex;align-items:center;justify-content:space-between;gap:.6rem 1rem;flex-wrap:wrap;padding:.9rem 1.1rem;border-top:1px solid var(--rim);grid-column:1/-1;flex-basis:100%}
+    .pg-info{font-size:.8rem;color:var(--slate2)}
+    .pg-links{display:flex;gap:.35rem;flex-wrap:wrap;align-items:center}
+    .pg-btn{min-width:2.1rem;padding:.38rem .7rem;border-radius:9px;border:1px solid var(--rim2);background:var(--surface3);color:var(--slate2);
+      font-size:.8rem;font-weight:600;text-decoration:none;text-align:center;line-height:1.2}
+    a.pg-btn:hover{border-color:var(--champagne);color:var(--champagne)}
+    .pg-btn.on{background:var(--champagne-dim,rgba(244,210,31,.14));border-color:rgba(244,210,31,.4);color:var(--champagne)}
+    .pg-btn.off{opacity:.4}
+    .pg-gap{color:var(--slate2);padding:0 .15rem}
+    @media (max-width:560px){.pg{justify-content:center}.pg-info{width:100%;text-align:center}}
     :root {
       /* Surfaces */
       --ink:       #081a3a;
@@ -2142,7 +2153,7 @@
       </div>
       <div class="group-items">
         {% if user.is_superuser %}
-        <a href="/settings/" class="nav-item" data-tooltip="General Settings">
+        <a href="{% url 'school_settings:home' %}" class="nav-item" data-tooltip="General Settings">
           <i class="bi bi-gear-fill"></i>
           <span class="ni-label">General Settings</span>
         </a>
@@ -2412,8 +2423,8 @@
           {% if user.is_staff_user or user.is_student %}
           <a href="{% url 'idcards:my_id_card' %}" class="ud-item" role="menuitem"><i class="bi bi-person-vcard"></i> My ID Card</a>
           {% endif %}
-          {% if user.is_superuser %}
-          <a href="/settings/" class="ud-item" role="menuitem"><i class="bi bi-gear"></i> School Settings</a>
+          {% if user.is_superuser and 'school_settings:home' not in menu_hidden %}
+          <a href="{% url 'school_settings:home' %}" class="ud-item" role="menuitem"><i class="bi bi-gear"></i> School Settings</a>
           {% endif %}
           <a href="{% url 'users:user_logout' %}" class="ud-item danger" role="menuitem"><i class="bi bi-box-arrow-right"></i> Logout</a>
         </div>
@@ -2758,13 +2769,24 @@
     }).join('') + '</table></body></html>';
   }
   var title = (document.title || 'table').replace(/[^\w\- ]+/g, '').trim().replace(/\s+/g, '-').toLowerCase() || 'table';
+  // A list split into pages ({% pager %}): download and print the whole list, not just the page on screen
+  var paged = !!document.querySelector('nav.pg');
+  function everything() { var u = new URL(location.href); u.searchParams.set('all', '1'); return u; }
+  function whole(n, use) {
+    if (!paged) { use(rows(document.querySelectorAll('table.tbl')[n])); return; }
+    fetch(everything(), {credentials: 'same-origin'}).then(function (r) { return r.text(); }).then(function (html) {
+      var t = new DOMParser().parseFromString(html, 'text/html').querySelectorAll('table.tbl')[n];
+      use(rows(t || document.querySelectorAll('table.tbl')[n]));
+    }).catch(function () { use(rows(document.querySelectorAll('table.tbl')[n])); });
+  }
+  if (location.hash === '#print-all') setTimeout(function () { history.replaceState(null, '', location.pathname + location.search); window.print(); }, 400);
   document.querySelectorAll('table.tbl').forEach(function (t, n) {
     if (t.dataset.noExport !== undefined || t.querySelectorAll('tbody tr').length < 2) return;
     var bar = document.createElement('div');
     bar.style.cssText = 'display:flex;gap:.3rem;justify-content:flex-end;padding:.35rem .6rem 0';
-    [['Excel', function () { save(title + (n ? '-' + n : '') + '.xls', 'application/vnd.ms-excel', xls(rows(t))); }],
-     ['CSV', function () { save(title + (n ? '-' + n : '') + '.csv', 'text/csv', csv(rows(t))); }],
-     ['Print', function () { window.print(); }]].forEach(function (b) {
+    [['Excel', function () { whole(n, function (r) { save(title + (n ? '-' + n : '') + '.xls', 'application/vnd.ms-excel', xls(r)); }); }],
+     ['CSV', function () { whole(n, function (r) { save(title + (n ? '-' + n : '') + '.csv', 'text/csv', csv(r)); }); }],
+     ['Print', function () { if (paged) { var u = everything(); u.hash = 'print-all'; location.href = u; } else window.print(); }]].forEach(function (b) {
       var btn = document.createElement('button');
       btn.type = 'button'; btn.textContent = b[0]; btn.onclick = b[1];
       btn.style.cssText = 'font:inherit;font-size:.7rem;padding:.2rem .55rem;border-radius:7px;border:1px solid var(--rim2,#444);background:transparent;color:var(--slate2,#aaa);cursor:pointer';

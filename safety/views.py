@@ -118,7 +118,7 @@ def roll_calls(request):
             return redirect('safety:roll_calls')
     open_roll = RollCall.objects.filter(ended_at__isnull=True).first()
     return render(request, 'safety/roll_calls.html', {
-        'open_roll': open_roll, 'history': RollCall.objects.filter(ended_at__isnull=False)[:20]})
+        'open_roll': open_roll, 'history': RollCall.objects.filter(ended_at__isnull=False)})
 
 
 @login_required
@@ -371,7 +371,7 @@ def visitor_desk(request):
         'expected': Visit.objects.filter(expected_on=today, status=Visit.EXPECTED).select_related('host', 'student'),
         'on_site': Visit.objects.filter(status=Visit.ON_SITE).select_related('host', 'student').order_by('checked_in_at'),
         'upcoming': Visit.objects.filter(expected_on__gt=today, status=Visit.EXPECTED).select_related('host')[:20],
-        'history': history.exclude(status=Visit.EXPECTED)[:40] if q else Visit.objects.filter(
+        'history': history.exclude(status=Visit.EXPECTED) if q else Visit.objects.filter(
             checked_in_at__date=today, status=Visit.LEFT).select_related('host'),
         'q': q, 'purposes': Visit.PURPOSES, 'staff': Staff.objects.order_by('full_name'),
         'students': Student.objects.filter(status__in=ENROLLED_STATUSES).order_by('full_name')

@@ -16,7 +16,7 @@
     </div></div>
   </div>
   <div>
-    {% for t in items %}
+    {% paginate items %}{% for t in items %}
     <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="id" value="{{ t.id }}">
       <div style="display:flex;justify-content:space-between;align-items:center"><h3 style="margin:0;font-size:1rem">{{ t.get_language_display }}</h3>{% if t.approved %}<span class="chip green">Approved by {{ t.approved_by.get_full_name|default:t.approved_by.username }}</span>{% else %}<span class="chip amber">Not checked yet</span>{% endif %}</div>
       <div><label>Title</label><input name="title" value="{{ t.title }}" maxlength="255"></div>
@@ -24,7 +24,7 @@
       <div style="display:flex;gap:.5rem;flex-wrap:wrap"><button class="fin-btn" name="action" value="save">Save</button><button class="fin-btn fin-btn-gold" name="action" value="approve"><i class="bi bi-check2"></i> {% if t.approved %}Save and keep approved{% else %}Approve for parents{% endif %}</button>
         <button class="fin-btn fin-btn-danger" name="action" value="delete" onclick="return confirm('Remove this translation?')"><i class="bi bi-trash"></i></button></div>
     </form>
-    {% empty %}<div class="panel"><div class="empty"><i class="bi bi-translate"></i><p>No translations yet.</p></div></div>{% endfor %}
+    {% empty %}<div class="panel"><div class="empty"><i class="bi bi-translate"></i><p>No translations yet.</p></div></div>{% endfor %}{% pager %}
   </div>
 </div>
 {% endblock %}

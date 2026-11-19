@@ -153,7 +153,7 @@ def sales(request):
                            Q(customer_name__icontains=q))
     return render(request, 'finance/sales.html', {
         'start': start, 'end': end, 'outlet': outlet, 'q': q,
-        'sales': rows[:300], 'outlets': Sale.OUTLET_CHOICES,
+        'sales': rows, 'outlets': Sale.OUTLET_CHOICES,
         'summary': shop.summary(request.tenant, start, end, outlet or None),
         'low_stock': shop.low_stock(request.tenant),
     })

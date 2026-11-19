@@ -114,7 +114,7 @@
 </div>
 <div class="panel"><table class="tbl ua-tbl"><thead><tr>
   <th>Person</th><th class="ua-hide">First sign-in</th><th>Last seen</th><th class="ua-num">Sign-ins</th><th class="ua-num ua-hide">Pages</th><th class="ua-num">Actions</th><th class="ua-hide">Last device</th><th></th></tr></thead><tbody>
-{% for r in rows %}<tr>
+{% paginate rows %}{% for r in rows %}<tr>
   <td><a class="ua-who" href="?period={{ period }}&amp;user={{ r.user.pk }}" style="text-decoration:none">
     <span class="ua-av">{% if r.user.avatar_url %}<img src="{{ r.user.avatar_url }}" alt="">{% else %}{{ r.user.display_name|slice:":1"|upper }}{% endif %}{% if r.online %}<span class="ua-dot" title="Online now"></span>{% endif %}</span>
     <span style="min-width:0"><span class="ua-name">{{ r.user.display_name }}</span><span class="ua-sub"><span class="ua-tag {{ r.kind.0 }}">{{ r.kind.1 }}</span> {{ r.user.username }}</span></span></a></td>
@@ -124,7 +124,7 @@
   <td class="ua-hide">{{ r.device }}<div class="hint">{{ r.ip|default:"" }}</div></td>
   <td><a class="fin-btn fin-btn-sm" href="?period={{ period }}&amp;user={{ r.user.pk }}">View <i class="bi bi-chevron-right"></i></a></td>
 </tr>{% empty %}<tr><td colspan="8" class="empty"><i class="bi bi-person-x"></i>Nobody signed in or did anything in this period{% if q or kind %} who matches{% endif %}.</td></tr>{% endfor %}
-</tbody></table></div>
+</tbody></table>{% pager %}</div>
 {% endif %}
 <p class="hint" style="margin-top:.8rem">Activity is kept for {{ keep_days }} days. Only the page and the button pressed are recorded, never passwords or what people type.</p>
 {% endblock %}

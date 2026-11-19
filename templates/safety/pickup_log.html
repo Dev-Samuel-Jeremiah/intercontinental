@@ -1,6 +1,6 @@
 {% extends "dashboard/base.html" %}
 {% block title %}Pickup log{% endblock %}
-{% block content %}
+{% block content %}{% paginate rows %}
 {% include "finance/_fin_styles.html" %}
 <div class="fin-head"><div>
   <div class="fin-eyebrow">Gate &amp; safety</div>
@@ -9,7 +9,7 @@
 </div><form method="get" style="display:flex;gap:.5rem"><input type="date" name="date" value="{{ day|date:'Y-m-d' }}" onchange="this.form.submit()" style="padding:.55rem .8rem;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid var(--rim2);color:var(--white);font:inherit">
   <a class="fin-btn fin-btn-gold" href="{% url 'safety:pickup_desk' %}"><i class="bi bi-door-open"></i> Pickup desk</a></form></div>
 <div class="fin-stats">
-  <div class="fin-stat"><small>Collected</small><b>{{ rows|length }}</b></div>
+  <div class="fin-stat"><small>Collected</small><b>{{ rows_count }}</b></div>
   <div class="fin-stat"><small>Early</small><b style="color:var(--amber)">{{ early }}</b></div>
   <div class="fin-stat"><small>Head approved</small><b style="color:{% if overrides %}var(--red){% else %}var(--green){% endif %}">{{ overrides }}</b></div>
 </div>
@@ -23,5 +23,5 @@
       <td class="hint">{% if r.released_by.get_full_name %}{{ r.released_by.get_full_name }}{% else %}{{ r.released_by.username }}{% endif %}</td>
       <td>{% if r.parent_notified %}<i class="bi bi-check2-circle" style="color:var(--green)"></i>{% else %}<span class="hint">—</span>{% endif %}</td></tr>
   {% empty %}<tr><td colspan="6" class="empty"><i class="bi bi-door-closed"></i><p>No child was collected at the gate this day.</p></td></tr>{% endfor %}</tbody>
-</table></div></div>
+</table>{% pager %}</div></div>
 {% endblock %}

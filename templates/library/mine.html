@@ -33,9 +33,9 @@
       <button class="fin-btn fin-btn-gold" type="submit">Add to my log</button>
     </form>
     <div class="panel"><div class="panel-h"><h3>My reading log</h3></div><div class="panel-b"><table class="tbl" data-no-export><tbody>
-      {% for e in logs %}<tr><td class="name">{{ e.title }}<br><small class="hint">{{ e.finished_on|date:"j M Y" }}{% if e.rating %} · {{ e.rating }}/5{% endif %}</small></td><td>{% if e.approved %}<span class="chip ok">Checked</span>{% else %}<span class="chip">Waiting</span>{% endif %}</td></tr>
+      {% paginate logs %}{% for e in logs %}<tr><td class="name">{{ e.title }}<br><small class="hint">{{ e.finished_on|date:"j M Y" }}{% if e.rating %} · {{ e.rating }}/5{% endif %}</small></td><td>{% if e.approved %}<span class="chip ok">Checked</span>{% else %}<span class="chip">Waiting</span>{% endif %}</td></tr>
       {% empty %}<tr><td class="empty">Nothing logged yet.</td></tr>{% endfor %}
-    </tbody></table></div></div>
+    </tbody></table>{% pager %}</div></div>
     {% endif %}
     {% if history %}<div class="panel"><div class="panel-h"><h3>Borrowed before</h3></div><div class="panel-b">{% for l in history %}<p style="margin:.15rem 0;font-size:.88rem">{{ l.copy.book.title }} <span class="hint">· {{ l.returned_at|date:"j M Y" }}</span></p>{% endfor %}</div></div>{% endif %}
   </div>

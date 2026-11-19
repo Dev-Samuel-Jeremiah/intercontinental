@@ -20,9 +20,9 @@
       {% empty %}<p class="empty">Nobody is in the sick bay.</p>{% endfor %}
     </div></div>
     <div class="panel"><div class="panel-h"><h3>Recent visits</h3></div><div class="panel-b"><table class="tbl"><tbody>
-      {% for v in history %}<tr><td>{{ v.admitted_at|date:"D j M g:i A" }}</td><td class="name"><a href="{% url 'welfare:medical' v.student_id %}">{{ v.student.full_name }}</a><br><small class="hint">{{ v.complaint }}</small></td><td>{{ v.get_outcome_display }}</td></tr>
+      {% paginate history %}{% for v in history %}<tr><td>{{ v.admitted_at|date:"D j M g:i A" }}</td><td class="name"><a href="{% url 'welfare:medical' v.student_id %}">{{ v.student.full_name }}</a><br><small class="hint">{{ v.complaint }}</small></td><td>{{ v.get_outcome_display }}</td></tr>
       {% empty %}<tr><td class="empty">None yet.</td></tr>{% endfor %}
-    </tbody></table></div></div>
+    </tbody></table>{% pager %}</div></div>
   </div>
   <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="admit">
     <h3 style="margin:0 0 .6rem">Admit</h3>

@@ -19,11 +19,11 @@
   </form>
   <div class="panel"><div class="panel-b">
     <table class="tbl" data-no-export><thead><tr><th>Job</th><th>Closes</th><th>Applications</th><th></th></tr></thead><tbody>
-    {% for v in items %}<tr><td class="name"><a href="{% url 'hr:vacancy' v.pk %}">{{ v.title }}</a>{% if v.department %}<br><small class="hint">{{ v.department }}</small>{% endif %}</td>
+    {% paginate items %}{% for v in items %}<tr><td class="name"><a href="{% url 'hr:vacancy' v.pk %}">{{ v.title }}</a>{% if v.department %}<br><small class="hint">{{ v.department }}</small>{% endif %}</td>
       <td>{{ v.closing_date|date:"j M Y" }}</td><td>{{ v.count }}{% if v.new %} <span class="chip gold">{{ v.new }} new</span>{% endif %}</td>
       <td>{% if not v.published %}<span class="chip">Hidden</span>{% elif v.closing_date < today %}<span class="chip">Closed</span>{% else %}<span class="chip green">Open</span>{% endif %}</td></tr>
     {% empty %}<tr><td colspan="4" class="empty">No vacancies yet.</td></tr>{% endfor %}
-    </tbody></table>
+    </tbody></table>{% pager %}
   </div></div>
 </div>
 {% endblock %}

@@ -425,7 +425,7 @@ def message_logs(request):
     if channel_f: logs = logs.filter(channel=channel_f)
     if status_f:  logs = logs.filter(status=status_f)
     return render(request, 'communications/message_logs.html', {
-        'logs': logs[:200], 'channel_f': channel_f, 'status_f': status_f,
+        'logs': logs, 'channel_f': channel_f, 'status_f': status_f,
     })
 
 

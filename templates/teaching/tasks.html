@@ -17,11 +17,11 @@
   </form>
   <div style="display:grid;gap:1.2rem">
     <div class="panel"><div class="panel-b"><table class="tbl" data-no-export><tbody>
-      {% for t in items %}<tr{% if t.done %} style="opacity:.55"{% endif %}><td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="{{ t.pk }}"><button class="fin-btn fin-btn-sm" type="submit">{% if t.done %}↺{% else %}✓{% endif %}</button></form></td>
+      {% paginate items %}{% for t in items %}<tr{% if t.done %} style="opacity:.55"{% endif %}><td><form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle"><input type="hidden" name="id" value="{{ t.pk }}"><button class="fin-btn fin-btn-sm" type="submit">{% if t.done %}↺{% else %}✓{% endif %}</button></form></td>
         <td class="name">{% if t.done %}<s>{{ t.title }}</s>{% else %}{{ t.title }}{% endif %}{% if t.priority == 'HIGH' %} <span class="chip red">High</span>{% endif %}<br><small class="hint">{% if t.due_date %}Due {{ t.due_date|date:"D j M" }}{% if not t.done and t.due_date < today %} — overdue{% endif %}{% endif %}{% if t.assigned_by %} · from {{ t.assigned_by.get_full_name|default:t.assigned_by.username }}{% endif %}</small>{% if t.notes %}<br><small>{{ t.notes }}</small>{% endif %}</td>
         <td>{% if not t.assigned_by %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ t.pk }}"><button class="fin-btn fin-btn-sm" type="submit">✕</button></form>{% endif %}</td></tr>
       {% empty %}<tr><td class="empty">Nothing on your list.</td></tr>{% endfor %}
-    </tbody></table></div></div>
+    </tbody></table>{% pager %}</div></div>
     {% if assigned %}<div class="panel"><div class="panel-h"><h3>Tasks I have given</h3></div><div class="panel-b"><table class="tbl" data-no-export><tbody>{% for t in assigned %}<tr><td class="name">{{ t.staff.full_name }}</td><td>{{ t.title }}</td><td>{% if t.done %}<span class="chip green">Done</span>{% else %}<span class="chip">Open</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>{% endif %}
   </div>
 </div>

@@ -25,7 +25,7 @@
       {% if days %}<div class="spark">{% for d in days reversed %}<i style="height:{% widthratio d.units peak 100 %}%" title="{{ d.date|date:'j M' }}: {{ d.units }} units, {{ d.messages }} SMS"></i>{% endfor %}</div>{% else %}<p class="empty">No SMS sent yet.</p>{% endif %}
     </div></div>
     <div class="panel"><div class="panel-h"><h3>Top-ups</h3></div><div class="panel-b">
-      <table class="tbl" data-no-export><tbody>{% for t in history %}<tr><td>{{ t.created_at|date:"j M Y" }}</td><td>{{ t.units|floatformat:"0g" }} units</td><td>{% if t.kind == 'GRANT' %}Free{% else %}₦{{ t.amount|floatformat:"2g" }}{% endif %}</td><td>{% if t.status == 'PAID' %}<span class="chip green">Added</span>{% elif t.status == 'FAILED' %}<span class="chip red">Failed</span>{% else %}<span class="chip">Not paid</span>{% endif %}</td></tr>{% empty %}<tr><td class="empty">None yet.</td></tr>{% endfor %}</tbody></table>
+      <table class="tbl" data-no-export><tbody>{% paginate history %}{% for t in history %}<tr><td>{{ t.created_at|date:"j M Y" }}</td><td>{{ t.units|floatformat:"0g" }} units</td><td>{% if t.kind == 'GRANT' %}Free{% else %}₦{{ t.amount|floatformat:"2g" }}{% endif %}</td><td>{% if t.status == 'PAID' %}<span class="chip green">Added</span>{% elif t.status == 'FAILED' %}<span class="chip red">Failed</span>{% else %}<span class="chip">Not paid</span>{% endif %}</td></tr>{% empty %}<tr><td class="empty">None yet.</td></tr>{% endfor %}</tbody></table>{% pager %}
     </div></div>
   </div>
 </div>

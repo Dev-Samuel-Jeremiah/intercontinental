@@ -211,7 +211,7 @@ def refunds(request):
                            Q(detail__icontains=query))
 
     return render(request, 'finance/refunds.html', {
-        'refunds': rows[:200], 'status': status, 'q': query,
+        'refunds': rows, 'status': status, 'q': query,
         'session': session, 'term': term,
         'paid_total': refund_service.refunds_total(request.tenant),
         'awaiting': refund_service.awaiting_total(request.tenant),

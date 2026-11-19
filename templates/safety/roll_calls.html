@@ -24,8 +24,8 @@
 </div></div>
 {% endif %}
 <div class="panel" style="margin-top:1rem"><div class="panel-h"><h3><i class="bi bi-clock-history"></i> Past roll calls</h3></div>
-  <div style="overflow-x:auto"><table class="tbl"><tbody>{% for r in history %}
+  <div style="overflow-x:auto"><table class="tbl"><tbody>{% paginate history %}{% for r in history %}
     <tr><td style="white-space:nowrap">{{ r.started_at|date:"j M Y, g:i A" }}</td><td><a href="{% url 'safety:roll_call' r.id %}" style="color:var(--white)"><b>{{ r.title }}</b></a> <span class="chip {% if r.kind == 'REAL' %}red{% endif %}">{{ r.get_kind_display }}</span></td>
       <td class="hint">took {{ r.started_at|timesince:r.ended_at }}</td></tr>
-  {% empty %}<tr><td class="empty"><p class="hint">No roll calls yet.</p></td></tr>{% endfor %}</tbody></table></div></div>
+  {% empty %}<tr><td class="empty"><p class="hint">No roll calls yet.</p></td></tr>{% endfor %}</tbody></table>{% pager %}</div></div>
 {% endblock %}

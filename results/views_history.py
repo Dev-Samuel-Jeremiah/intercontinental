@@ -153,7 +153,7 @@ def queries(request):
         q.current = tr.total_score if tr else None
     return render(request, 'results/queries.html', {
         'open': [q for q in mine if q.status == ResultQuery.OPEN],
-        'done': [q for q in mine if q.status != ResultQuery.OPEN][:30],
+        'done': [q for q in mine if q.status != ResultQuery.OPEN],
     })
 
 

@@ -1,7 +1,7 @@
 {% extends "dashboard/base.html" %}
 {% load humanize %}
 {% block title %}Payroll runs{% endblock %}
-{% block content %}
+{% block content %}{% paginate runs %}
 {% include "finance/_fin_styles.html" %}
 <div class="fin-head"><div>
   <div class="fin-eyebrow"><a href="{% url 'payroll:dashboard' %}" style="color:inherit">Payroll</a></div>
@@ -26,7 +26,7 @@
     {% for r in runs %}<tr><td class="name"><a href="{% url 'payroll:run' r.id %}" style="color:inherit">{{ r }}</a><div class="hint">{{ r.get_kind_display }}{% if r.prepared_by %} · {{ r.prepared_by.get_full_name|default:r.prepared_by.username }}{% endif %}</div></td>
       <td>{{ r.count }}</td><td class="money">₦{{ r.money.net|floatformat:2|intcomma }}</td><td class="money">₦{{ r.money.cost|floatformat:2|intcomma }}</td>
       <td><span class="chip {% if r.status == 'PAID' %}green{% elif r.status == 'APPROVED' %}gold{% elif r.status == 'SUBMITTED' %}amber{% elif r.status == 'CANCELLED' %}red{% endif %}">{{ r.get_status_display }}</span></td></tr>{% endfor %}
-    </tbody></table></div>{% else %}<div class="empty"><i class="bi bi-calculator"></i><p>No runs yet.</p></div>{% endif %}
+    </tbody></table>{% pager %}</div>{% else %}<div class="empty"><i class="bi bi-calculator"></i><p>No runs yet.</p></div>{% endif %}
   </div>
 </div>
 {% endblock %}

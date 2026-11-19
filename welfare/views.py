@@ -205,7 +205,7 @@ def medication(request):
         return redirect('welfare:medication')
     return render(request, 'welfare/medication.html', {
         'plans': svc.plans_today(request.tenant), 'students': _students(request),
-        'doses': MedicationDose.objects.filter(tenant=request.tenant).select_related('student', 'given_by')[:40]})
+        'doses': MedicationDose.objects.filter(tenant=request.tenant).select_related('student', 'given_by')})
 
 
 @nurse_only
@@ -299,7 +299,7 @@ def accidents(request):
     if not nurse:
         qs = qs.filter(reported_by=request.user)
     return render(request, 'welfare/accidents.html', {
-        'items': qs[:60], 'nurse': nurse, 'students': _students(request), 'places': Accident.PLACES,
+        'items': qs, 'nurse': nurse, 'students': _students(request), 'places': Accident.PLACES,
         'severities': Accident.SEVERITY, 'now': timezone.localtime().strftime('%Y-%m-%dT%H:%M')})
 
 
@@ -345,7 +345,7 @@ def incidents(request):
     if request.GET.get('status') in ('OPEN', 'CLOSED'):
         qs = qs.filter(status=request.GET['status'])
     return render(request, 'welfare/incidents.html', {
-        'items': qs[:100], 'disc': disc, 'students': _students(request), 'categories': Incident.CATEGORIES,
+        'items': qs, 'disc': disc, 'students': _students(request), 'categories': Incident.CATEGORIES,
         'severities': Incident.SEVERITY, 'actions': Incident.ACTIONS, 'today': timezone.localdate()})
 
 
@@ -377,7 +377,7 @@ def points(request):
     return render(request, 'welfare/points.html', {
         'thresholds': Threshold.objects.filter(tenant=t), 'merits': svc.leaderboard(t, 'MERIT'),
         'demerits': svc.leaderboard(t, 'DEMERIT'),
-        'hits': ThresholdHit.objects.filter(tenant=t).select_related('student__class_assigned', 'threshold')[:40]})
+        'hits': ThresholdHit.objects.filter(tenant=t).select_related('student__class_assigned', 'threshold')})
 
 
 @staff_only
@@ -454,7 +454,7 @@ def suspensions(request):
             messages.error(request, str(problem))
         return redirect('welfare:suspensions')
     return render(request, 'welfare/suspensions.html', {
-        'items': SuspensionCase.objects.filter(tenant=t).select_related('student__class_assigned', 'proposed_by')[:50],
+        'items': SuspensionCase.objects.filter(tenant=t).select_related('student__class_assigned', 'proposed_by'),
         'students': _students(request), 'admin': svc._is_admin(request.user), 'today': timezone.localdate()})
 
 
@@ -485,7 +485,7 @@ def restorative(request):
     qs = RestorativeMeeting.objects.filter(tenant=t).prefetch_related('students')
     if not disc:
         qs = qs.filter(facilitator=request.user)
-    return render(request, 'welfare/restorative.html', {'items': qs[:50], 'students': _students(request),
+    return render(request, 'welfare/restorative.html', {'items': qs, 'students': _students(request),
                                                         'outcomes': RestorativeMeeting.OUTCOMES,
                                                         'today': timezone.localdate()})
 
@@ -507,7 +507,7 @@ def counselling(request):
     show = request.GET.get('show', 'open')
     qs = CounsellingCase.objects.filter(tenant=t).select_related('student__class_assigned', 'counsellor')
     qs = qs.filter(status='CLOSED') if show == 'closed' else qs.exclude(status='CLOSED')
-    return render(request, 'welfare/counselling.html', {'items': qs[:100], 'show': show,
+    return render(request, 'welfare/counselling.html', {'items': qs, 'show': show,
                                                         'students': _students(request),
                                                         'reasons': CounsellingCase.REASONS})
 
@@ -551,7 +551,7 @@ def safeguarding(request):
             messages.error(request, str(problem))
         return redirect('welfare:safeguarding')
     return render(request, 'welfare/safeguarding.html', {
-        'items': svc.concerns_for(request.user, t)[:100], 'lead': lead, 'students': _students(request),
+        'items': svc.concerns_for(request.user, t), 'lead': lead, 'students': _students(request),
         'categories': Concern.CATEGORIES})
 
 

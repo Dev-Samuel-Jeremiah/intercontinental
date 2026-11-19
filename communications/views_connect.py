@@ -249,7 +249,7 @@ def sms_units(request):
     return render(request, 'communications/sms_units.html', {
         'w': w, 'days': days, 'peak': peak, 'month_units': sum(d.units for d in days),
         'bundles': [(b, price * b) for b in cn.bundles()], 'price': price, 'metering': cn.metering_on(),
-        'history': SmsTopUp.objects.filter(tenant=request.tenant)[:20]})
+        'history': SmsTopUp.objects.filter(tenant=request.tenant)})
 
 
 @login_required
@@ -302,7 +302,7 @@ def inbox(request):
     if show == 'open':
         items = items.filter(handled=False)
     return render(request, 'communications/inbox.html', {
-        'items': items[:100], 'show': show,
+        'items': items, 'show': show,
         'open_count': InboundMessage.objects.filter(tenant=request.tenant, handled=False).count()})
 
 

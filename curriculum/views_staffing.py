@@ -111,7 +111,7 @@ def observations(request):
                 tenant=request.tenant, subject_id__in=heads).values('staff_id'))
         observable = teachers.exclude(id=getattr(staff, 'id', None)).order_by('full_name')
     return render(request, 'curriculum/observations.html', {
-        'items': qs[:200], 'observable': observable, 'can_manage': manage,
+        'items': qs, 'observable': observable, 'can_manage': manage,
         'template': sf.template_for(request.tenant), 'staff': staff,
         'unread': qs.filter(teacher=staff, shared=True, acknowledged_at__isnull=True).count() if staff else 0,
     })

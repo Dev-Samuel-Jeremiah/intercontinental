@@ -78,8 +78,8 @@
     {% for v in upcoming %}<tr><td style="white-space:nowrap">{{ v.expected_on|date:"D j M" }}{% if v.expected_time %} {{ v.expected_time|time:"g:i A" }}{% endif %}</td><td><b>{{ v.name }}</b><br><span class="hint">{{ v.get_purpose_display }}{% if v.host %} · {{ v.host.full_name }}{% endif %}</span></td></tr>
     {% empty %}<tr><td class="hint" style="padding:1rem">Nobody booked.</td></tr>{% endfor %}</tbody></table></div></div>
   <div class="panel"><div class="panel-h"><h3><i class="bi bi-clock-history"></i> {% if q %}Search results{% else %}Left today{% endif %}</h3></div><div style="overflow-x:auto"><table class="tbl"><tbody>
-    {% for v in history %}<tr><td style="white-space:nowrap">{% if v.checked_in_at %}{{ v.checked_in_at|date:"j M g:i A" }}{% else %}{{ v.expected_on|date:"j M" }}{% endif %}{% if v.checked_out_at %}–{{ v.checked_out_at|time:"g:i A" }}{% endif %}</td><td><b>{{ v.name }}</b><br><span class="hint">{{ v.get_status_display }}{% if v.host %} · {{ v.host.full_name }}{% endif %}{% if v.note %} · {{ v.note }}{% endif %}</span></td></tr>
-    {% empty %}<tr><td class="hint" style="padding:1rem">{% if q %}No visitor found.{% else %}No one has left yet today.{% endif %}</td></tr>{% endfor %}</tbody></table></div></div>
+    {% paginate history %}{% for v in history %}<tr><td style="white-space:nowrap">{% if v.checked_in_at %}{{ v.checked_in_at|date:"j M g:i A" }}{% else %}{{ v.expected_on|date:"j M" }}{% endif %}{% if v.checked_out_at %}–{{ v.checked_out_at|time:"g:i A" }}{% endif %}</td><td><b>{{ v.name }}</b><br><span class="hint">{{ v.get_status_display }}{% if v.host %} · {{ v.host.full_name }}{% endif %}{% if v.note %} · {{ v.note }}{% endif %}</span></td></tr>
+    {% empty %}<tr><td class="hint" style="padding:1rem">{% if q %}No visitor found.{% else %}No one has left yet today.{% endif %}</td></tr>{% endfor %}</tbody></table>{% pager %}</div></div>
 </div>
 <script>
   (function(){var tabs=document.querySelectorAll('.vtabs button'),act=document.getElementById('vaction'),sub=document.getElementById('vsubmit');

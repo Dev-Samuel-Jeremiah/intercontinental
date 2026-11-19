@@ -16,9 +16,9 @@
 {% if reminders %}<p class="hint">Reminders sent: {% for r in reminders %}{{ r.sent_at|date:"j M g:i A" }} ({{ r.families }} families){% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
 <div class="panel"><div class="panel-b">
   <table class="tbl"><thead><tr><th>Family</th><th>Children</th><th>Read</th></tr></thead><tbody>
-  {% for r in rep.rows %}<tr><td class="name">{{ r.first.parent_name|default:"—" }}</td><td>{% for c in r.children %}{{ c.full_name }}{% if c.class_assigned %} ({{ c.class_assigned.name }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
+  {% paginate rep.rows as rep_rows %}{% for r in rep_rows %}<tr><td class="name">{{ r.first.parent_name|default:"—" }}</td><td>{% for c in r.children %}{{ c.full_name }}{% if c.class_assigned %} ({{ c.class_assigned.name }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</td>
     <td>{% if r.read %}<span class="chip green">Read</span>{% else %}<span class="chip">Not yet</span>{% endif %}</td></tr>{% empty %}<tr><td colspan="3" class="empty">No families in this audience.</td></tr>{% endfor %}
-  </tbody></table>
+  </tbody></table>{% pager %}
 </div></div>
 {% endif %}
 {% endblock %}

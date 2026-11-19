@@ -9,9 +9,9 @@
 {% include "facilities/_nav.html" %}
 <div class="fin-grid">
   <div class="panel"><div class="panel-h"><h3>Orders</h3><form method="get"><select name="status" onchange="this.form.submit()"><option value="">All</option>{% for k, v in statuses %}<option value="{{ k }}" {% if k == request.GET.status %}selected{% endif %}>{{ v }}</option>{% endfor %}</select></form></div><div class="panel-b"><table class="tbl"><tbody>
-    {% for po in rows %}<tr><td class="name"><a href="{% url 'facilities:order' po.pk %}">{{ po.number }}</a><br><small class="hint">{{ po.vendor }} · {{ po.order_date|date:"j M Y" }}{% if po.requisition %} · {{ po.requisition.title }}{% endif %}</small></td><td class="num">₦{{ po.total|floatformat:2 }}</td><td><span class="chip{% if po.status == 'RECEIVED' %} ok{% elif po.status == 'CANCELLED' %}{% else %} gold{% endif %}">{{ po.get_status_display }}</span></td></tr>
+    {% paginate rows %}{% for po in rows %}<tr><td class="name"><a href="{% url 'facilities:order' po.pk %}">{{ po.number }}</a><br><small class="hint">{{ po.vendor }} · {{ po.order_date|date:"j M Y" }}{% if po.requisition %} · {{ po.requisition.title }}{% endif %}</small></td><td class="num">₦{{ po.total|floatformat:2 }}</td><td><span class="chip{% if po.status == 'RECEIVED' %} ok{% elif po.status == 'CANCELLED' %}{% else %} gold{% endif %}">{{ po.get_status_display }}</span></td></tr>
     {% empty %}<tr><td class="empty">No orders yet.</td></tr>{% endfor %}
-  </tbody></table></div></div>
+  </tbody></table>{% pager %}</div></div>
   <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}
     <h3 style="margin:0 0 .6rem">New order</h3>
     <div><label>Vendor</label><select name="vendor" required>{% for v in vendors %}<option value="{{ v.pk }}">{{ v.name }}</option>{% empty %}<option value="">Add a vendor first</option>{% endfor %}</select></div>

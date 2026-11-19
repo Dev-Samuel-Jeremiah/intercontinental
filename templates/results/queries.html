@@ -1,6 +1,6 @@
 {% extends "dashboard/base.html" %}
 {% block title %}Result questions{% endblock %}
-{% block content %}
+{% block content %}{% paginate done %}
 {% include "finance/_fin_styles.html" %}
 <style>.qf{display:flex;gap:.4rem;flex-wrap:wrap;align-items:flex-start;margin-top:.6rem}.qf textarea{flex:1 1 260px;padding:.5rem .65rem;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.84rem;min-height:60px}</style>
 <div class="fin-head"><div>
@@ -22,5 +22,5 @@
 {% if done %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-clock-history"></i> Answered</h3></div><table class="tbl"><tbody>
   {% for q in done %}<tr><td class="name">{{ q.student.full_name }}<div class="hint">{{ q.subject.name }} · {{ q.term.name }}</div></td><td class="hint">{{ q.response|truncatechars:90 }}</td>
     <td>{% if q.status == 'CORRECTED' %}<span class="chip green">{{ q.score_when_raised|floatformat:"-1" }} → {{ q.score_after|floatformat:"-1" }}</span>{% else %}<span class="chip">no change</span>{% endif %}</td><td class="hint">{{ q.responded_by.get_full_name|default:q.responded_by.username }}</td></tr>{% endfor %}
-</tbody></table></div>{% endif %}
+</tbody></table>{% pager %}</div>{% endif %}
 {% endblock %}

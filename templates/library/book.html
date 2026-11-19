@@ -23,9 +23,9 @@
     </tbody></table></div></div>
     {% if queue %}<div class="panel"><div class="panel-h"><h3>Reserved by</h3></div><div class="panel-b">{% for r in queue %}<p style="margin:.2rem 0">{{ forloop.counter }}. {{ r.borrower_name }} — {{ r.get_status_display }}</p>{% endfor %}</div></div>{% endif %}
     <div class="panel"><div class="panel-h"><h3>Recent loans</h3></div><div class="panel-b"><table class="tbl" data-no-export><tbody>
-      {% for l in loans %}<tr><td>{{ l.issued_at|date:"j M Y" }}</td><td class="name">{{ l.borrower_name }}</td><td>{{ l.copy.barcode }}</td><td>{% if l.lost %}<span class="chip red">Lost</span>{% elif l.returned_at %}back {{ l.returned_at|date:"j M" }}{% else %}due {{ l.due_on|date:"j M" }}{% endif %}</td></tr>
+      {% paginate loans %}{% for l in loans %}<tr><td>{{ l.issued_at|date:"j M Y" }}</td><td class="name">{{ l.borrower_name }}</td><td>{{ l.copy.barcode }}</td><td>{% if l.lost %}<span class="chip red">Lost</span>{% elif l.returned_at %}back {{ l.returned_at|date:"j M" }}{% else %}due {{ l.due_on|date:"j M" }}{% endif %}</td></tr>
       {% empty %}<tr><td class="empty">Never borrowed.</td></tr>{% endfor %}
-    </tbody></table></div></div>
+    </tbody></table>{% pager %}</div></div>
   </div>
   <div style="display:grid;gap:1.2rem">
     <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="copies">

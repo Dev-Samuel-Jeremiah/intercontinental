@@ -150,7 +150,9 @@ TEMPLATES = [{
         'saas_admin.context_processors.platform',
         'dashboard.menu.context',
         'announcement.context.announcements',
-    ]},
+    ],
+        'builtins': ['dashboard.templatetags.paging'],     # {% paginate %} / {% pager %} on every page
+    },
 }]
 
 WSGI_APPLICATION = 'lms_project.wsgi.application'

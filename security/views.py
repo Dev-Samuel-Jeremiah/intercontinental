@@ -469,7 +469,7 @@ def requests_list(request):
     elif status in dict(DataRequest.STATUSES):
         qs = qs.filter(status=status)
     return render(request, 'security/requests.html', {
-        'rows': qs[:200], 'status': status, 'kinds': DataRequest.KINDS, 'statuses': DataRequest.STATUSES,
+        'rows': qs, 'status': status, 'kinds': DataRequest.KINDS, 'statuses': DataRequest.STATUSES,
         'students': Student.objects.filter(tenant=t).order_by('full_name').only('id', 'full_name', 'admission_number')})
 
 

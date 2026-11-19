@@ -14,7 +14,7 @@
 </div>
 <div class="panel"><div style="overflow-x:auto"><table class="tbl">
   <thead><tr><th>Student</th><th>What</th><th>Now</th><th>Should be</th><th></th></tr></thead>
-  <tbody>{% for r in rows %}
+  <tbody>{% paginate rows %}{% for r in rows %}
     <tr><td><a href="{% url 'users:student_profile' r.student.id %}" style="color:var(--white)"><b>{{ r.student.full_name }}</b></a><br><span class="hint">asked {{ r.created_at|date:"j M Y" }}</span></td>
       <td>{{ r.get_field_display }}{% if r.note %}<br><span class="hint">“{{ r.note }}”</span>{% endif %}</td>
       <td class="hint">{{ r.current_value|default:"—" }}</td>
@@ -31,5 +31,5 @@
           <br><span class="hint">{{ r.reviewed_at|date:"j M Y" }}{% if r.review_note %} · {{ r.review_note }}{% endif %}</span>{% endif %}
       </td></tr>
   {% empty %}<tr><td colspan="5" class="empty"><i class="bi bi-inbox"></i><p>Nothing here.</p></td></tr>{% endfor %}</tbody>
-</table></div></div>
+</table>{% pager %}</div></div>
 {% endblock %}

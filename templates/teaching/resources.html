@@ -28,10 +28,10 @@
     <button class="fin-btn fin-btn-gold" type="submit">Add</button>
   </form>
   <div class="panel"><div class="panel-b"><table class="tbl" data-no-export><tbody>
-    {% for r in items %}<tr><td class="name">{{ r.title }}<br><small class="hint">{{ r.get_kind_display }}{% if r.subject %} · {{ r.subject.name }}{% endif %}{% if r.level %} · {{ r.level }}{% endif %} · {{ r.uploaded_by.full_name|default:"" }} · {{ r.downloads }} download{{ r.downloads|pluralize }}</small>{% if r.description %}<br><small>{{ r.description|truncatewords:20 }}</small>{% endif %}</td>
+    {% paginate items %}{% for r in items %}<tr><td class="name">{{ r.title }}<br><small class="hint">{{ r.get_kind_display }}{% if r.subject %} · {{ r.subject.name }}{% endif %}{% if r.level %} · {{ r.level }}{% endif %} · {{ r.uploaded_by.full_name|default:"" }} · {{ r.downloads }} download{{ r.downloads|pluralize }}</small>{% if r.description %}<br><small>{{ r.description|truncatewords:20 }}</small>{% endif %}</td>
       <td style="white-space:nowrap">{% if r.file %}<a class="fin-btn fin-btn-sm" href="{% url 'teaching:resource_file' r.pk %}" target="_blank">Open</a>{% endif %}{% if r.link %}<a class="fin-btn fin-btn-sm" href="{{ r.link }}" target="_blank" rel="noopener">Link</a>{% endif %}
         <form method="post" style="display:inline">{% csrf_token %}<input type="hidden" name="action" value="save"><input type="hidden" name="id" value="{{ r.pk }}"><button class="fin-btn fin-btn-sm" type="submit">{% if r.pk in saved %}★{% else %}☆{% endif %}</button></form></td></tr>
     {% empty %}<tr><td class="empty">Nothing found.</td></tr>{% endfor %}
-  </tbody></table></div></div>
+  </tbody></table>{% pager %}</div></div>
 </div>
 {% endblock %}

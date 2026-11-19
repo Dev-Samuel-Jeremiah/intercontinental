@@ -340,7 +340,7 @@ def resources(request):
                                saved=bool(request.GET.get('saved')))
     saved = set(request.me.saved_resources.values_list('pk', flat=True))
     return render(request, 'teaching/resources.html', {
-        'items': items[:100], 'saved': saved, 'subjects': Subject.objects.filter(tenant=request.tenant).order_by('name'),
+        'items': items, 'saved': saved, 'subjects': Subject.objects.filter(tenant=request.tenant).order_by('name'),
         'kinds': Resource.KINDS, 'q': request.GET.get('q', ''), 'subject': subject,
         'level': request.GET.get('level', ''), 'kind': request.GET.get('kind', ''),
         'levels': sorted({c.level for c in Class.objects.filter(tenant=request.tenant) if c.level})})

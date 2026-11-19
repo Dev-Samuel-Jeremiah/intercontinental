@@ -1,11 +1,11 @@
 {% extends "dashboard/base.html" %}
 {% block title %}{{ v.title }}{% endblock %}
-{% block content %}
+{% block content %}{% paginate apps %}
 {% include "finance/_fin_styles.html" %}
 <div class="fin-head"><div>
   <div class="fin-eyebrow"><a href="{% url 'hr:vacancies' %}" style="color:inherit">Recruitment</a></div>
   <h1 class="fin-title">{{ v.title }}</h1>
-  <p class="fin-sub">Closes {{ v.closing_date|date:"j M Y" }} · {{ apps|length }} application{{ apps|length|pluralize }}</p>
+  <p class="fin-sub">Closes {{ v.closing_date|date:"j M Y" }} · {{ apps_count }} application{{ apps_count|pluralize }}</p>
 </div>
 <form method="post">{% csrf_token %}<input type="hidden" name="action" value="toggle"><button class="fin-btn" type="submit">{% if v.published %}Hide from careers page{% else %}Show on careers page{% endif %}</button></form></div>
 {% include "hr/_nav.html" %}
@@ -24,5 +24,5 @@
       <button class="fin-btn fin-btn-sm fin-btn-gold" type="submit">Book &amp; email</button></form>
   </div>
 </div></div>
-{% empty %}<p class="empty">No applications yet.</p>{% endfor %}
+{% empty %}<p class="empty">No applications yet.</p>{% endfor %}{% pager %}
 {% endblock %}

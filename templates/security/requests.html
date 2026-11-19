@@ -11,9 +11,9 @@
   <div class="panel"><div class="panel-h"><h3><i class="bi bi-inbox"></i> Requests</h3>
     <div>{% for v, l in statuses %}{% if forloop.first %}<a class="fin-btn fin-btn-sm{% if status == 'open' %} fin-btn-gold{% endif %}" href="?status=open">Open</a> {% endif %}<a class="fin-btn fin-btn-sm{% if status == v %} fin-btn-gold{% endif %}" href="?status={{ v }}">{{ l }}</a> {% endfor %}</div></div>
     <table class="tbl"><thead><tr><th>Reference</th><th>Request</th><th>From</th><th>Due</th><th>Status</th></tr></thead><tbody>
-    {% for r in rows %}<tr><td class="name"><a href="{% url 'security:request' r.pk %}">{{ r.reference }}</a></td><td>{{ r.get_kind_display }}{% if r.student %}<br><span class="hint">{{ r.student.full_name }}</span>{% endif %}</td><td>{{ r.requester_name }}<br><span class="hint">{{ r.relationship }}</span></td>
+    {% paginate rows %}{% for r in rows %}<tr><td class="name"><a href="{% url 'security:request' r.pk %}">{{ r.reference }}</a></td><td>{{ r.get_kind_display }}{% if r.student %}<br><span class="hint">{{ r.student.full_name }}</span>{% endif %}</td><td>{{ r.requester_name }}<br><span class="hint">{{ r.relationship }}</span></td>
       <td>{{ r.due_on|date:"j M Y" }}{% if r.open %}<br><span class="chip {% if r.overdue %}red{% elif r.days_left <= 7 %}amber{% endif %}">{% if r.overdue %}overdue{% else %}{{ r.days_left }} days{% endif %}</span>{% endif %}</td><td><span class="chip">{{ r.get_status_display }}</span></td></tr>
-    {% empty %}<tr><td colspan="5" class="empty"><i class="bi bi-check2-circle"></i>No requests here.</td></tr>{% endfor %}</tbody></table>
+    {% empty %}<tr><td colspan="5" class="empty"><i class="bi bi-check2-circle"></i>No requests here.</td></tr>{% endfor %}</tbody></table>{% pager %}
   </div>
   <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}
     <h3 style="margin:0">Record a request</h3>

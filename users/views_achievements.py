@@ -127,7 +127,7 @@ def achievements(request):
                                              student__status__in=ENROLLED_STATUSES)
                .select_related('student', 'student__class_assigned').order_by('kind', 'title'))
     return render(request, 'students/achievements.html', {
-        'awards': awards[:300], 'categories': Award.CATEGORIES, 'category': cat, 'q': q,
+        'awards': awards, 'categories': Award.CATEGORIES, 'category': cat, 'q': q,
         'leaders': leaders,
         'by_category': dict(Award.objects.values_list('category').annotate(n=Count('id'))),
     })
@@ -235,7 +235,7 @@ def change_request_queue(request):
     if status in dict(ProfileChangeRequest.STATUSES):
         rows = rows.filter(status=status)
     return render(request, 'students/change_requests.html', {
-        'rows': rows[:200], 'status': status, 'statuses': ProfileChangeRequest.STATUSES,
+        'rows': rows, 'status': status, 'statuses': ProfileChangeRequest.STATUSES,
         'waiting': ProfileChangeRequest.objects.filter(status=ProfileChangeRequest.PENDING).count(),
     })
 

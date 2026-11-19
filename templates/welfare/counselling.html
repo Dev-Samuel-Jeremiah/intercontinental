@@ -9,9 +9,9 @@
 {% include "welfare/_nav.html" %}
 <div class="fin-grid">
   <div class="panel"><div class="panel-h"><h3>{% if show == 'closed' %}Closed cases{% else %}Open cases{% endif %}</h3><a href="?show={% if show == 'closed' %}open{% else %}closed{% endif %}">{% if show == 'closed' %}Open cases{% else %}Closed cases{% endif %}</a></div><div class="panel-b"><table class="tbl" data-no-export><tbody>
-    {% for c in items %}<tr><td class="name"><a href="{% url 'welfare:case' c.pk %}">{{ c.student.full_name }}</a><br><small class="hint">{{ c.student.class_assigned|default:"" }} · {{ c.get_reason_display }} · since {{ c.opened_at|date:"j M" }}</small></td><td>{% if c.status == 'REQUESTED' %}<span class="chip gold">Asked for help</span>{% endif %}{% if c.risk == 'HIGH' %} <span class="chip red">High risk</span>{% elif c.risk == 'MEDIUM' %} <span class="chip gold">Medium risk</span>{% endif %}</td></tr>
+    {% paginate items %}{% for c in items %}<tr><td class="name"><a href="{% url 'welfare:case' c.pk %}">{{ c.student.full_name }}</a><br><small class="hint">{{ c.student.class_assigned|default:"" }} · {{ c.get_reason_display }} · since {{ c.opened_at|date:"j M" }}</small></td><td>{% if c.status == 'REQUESTED' %}<span class="chip gold">Asked for help</span>{% endif %}{% if c.risk == 'HIGH' %} <span class="chip red">High risk</span>{% elif c.risk == 'MEDIUM' %} <span class="chip gold">Medium risk</span>{% endif %}</td></tr>
     {% empty %}<tr><td class="empty">No cases.</td></tr>{% endfor %}
-  </tbody></table></div></div>
+  </tbody></table>{% pager %}</div></div>
   <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}
     <h3 style="margin:0 0 .6rem">Open a case</h3>
     <div><label>Student</label><select name="student" required>{% for s in students %}<option value="{{ s.pk }}">{{ s.full_name }}</option>{% endfor %}</select></div>

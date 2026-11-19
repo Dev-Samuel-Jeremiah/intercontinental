@@ -34,9 +34,9 @@
 </div>
 <div class="panel" style="margin-top:1rem"><div class="panel-h"><h3><i class="bi bi-clock-history"></i> Recently reviewed</h3></div>
   <div style="overflow-x:auto"><table class="tbl"><tbody>
-    {% for m in recent %}<tr><td>{{ m.date|date:"j M" }}</td><td>{{ m.student.full_name }}</td><td>{{ m.get_absence_reason_display }}{% if m.reason_note %} <span class="hint">— {{ m.reason_note }}</span>{% endif %}</td>
+    {% paginate recent %}{% for m in recent %}<tr><td>{{ m.date|date:"j M" }}</td><td>{{ m.student.full_name }}</td><td>{{ m.get_absence_reason_display }}{% if m.reason_note %} <span class="hint">— {{ m.reason_note }}</span>{% endif %}</td>
       <td><span class="chip {% if m.excused == 'EXCUSED' %}green{% else %}red{% endif %}">{{ m.get_excused_display|lower }}</span> <span class="hint">· from {{ m.get_reason_from_display|lower }}</span></td></tr>
     {% empty %}<tr><td class="empty"><p class="hint">None yet.</p></td></tr>{% endfor %}
-  </tbody></table></div>
+  </tbody></table>{% pager %}</div>
 </div>
 {% endblock %}

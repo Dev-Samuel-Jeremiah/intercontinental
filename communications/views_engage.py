@@ -314,7 +314,7 @@ def emergency(request):
                 messages.error(request, str(problem))
         return redirect('communications:emergency')
     return render(request, 'communications/emergency.html', {
-        'history': EmergencyBroadcast.objects.filter(tenant=request.tenant).select_related('sent_by')[:20],
+        'history': EmergencyBroadcast.objects.filter(tenant=request.tenant).select_related('sent_by'),
         'limit': eg.SMS_LIMIT})
 
 

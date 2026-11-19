@@ -70,7 +70,7 @@ def dashboard(request):
     snaps = list(Snapshot.objects.filter(tenant=t).order_by('-date')[:90])[::-1]
     return render(request, 'schoolai/dashboard.html', {
         'm': training.maturity(t), 'models': models, 'risk': risk, 'bands': bands,
-        'runs': LearningRun.objects.filter(tenant=t)[:6], 'last_run': LearningRun.objects.filter(tenant=t).first(),
+        'runs': LearningRun.objects.filter(tenant=t), 'last_run': LearningRun.objects.filter(tenant=t).first(),
         'chart': json.dumps({
             'avg': [{'v': h['version'], 'mae': (h['metrics'].get('validation') or {}).get('mae'),
                      'base': (h['metrics'].get('validation') or {}).get('baseline_mae')} for h in history['NEXT_AVG']],
@@ -198,7 +198,7 @@ def questions(request):
         return redirect('schoolai:questions')
     waiting = AskedQuestion.objects.filter(tenant=t, status='UNSURE').select_related('user')[:100]
     disliked = AskedQuestion.objects.filter(tenant=t, status='ANSWERED', rating=-1).select_related('user')[:50]
-    recent = AskedQuestion.objects.filter(tenant=t).select_related('user')[:30]
+    recent = AskedQuestion.objects.filter(tenant=t).select_related('user')
     return render(request, 'schoolai/questions.html', {'waiting': waiting, 'disliked': disliked, 'recent': recent,
                                                        'audiences': KnowledgeItem.AUDIENCES})
 
