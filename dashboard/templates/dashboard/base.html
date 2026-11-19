@@ -854,6 +854,18 @@
           })();
         </script>
         {% endif %}
+        {% if user.is_superuser or user.staff.role == 'PROPRIETOR' or user.staff.role == 'ADMIN' %}
+        {% if 'taskdesk:desk' not in menu_hidden %}<a href="{% url 'taskdesk:desk' %}" class="nav-item" data-tooltip="Task Desk">
+          <i class="bi bi-clipboard2-check-fill"></i><span class="ni-label">Task Desk</span>
+          {% if task_review %}<span class="ni-badge" style="margin-left:auto" title="Reports to review">{{ task_review }}</span>{% endif %}
+        </a>{% endif %}
+        {% endif %}
+        {% if user.staff %}
+        {% if 'taskdesk:mine' not in menu_hidden %}<a href="{% url 'taskdesk:mine' %}" class="nav-item" data-tooltip="Assigned Tasks">
+          <i class="bi bi-list-check"></i><span class="ni-label">Assigned Tasks</span>
+          {% if task_mine %}<span class="ni-badge" style="margin-left:auto" title="Tasks to do">{{ task_mine }}</span>{% endif %}
+        </a>{% endif %}
+        {% endif %}
         {% if 'moments:home' not in menu_hidden %}<a href="{% url 'moments:home' %}" class="nav-item" data-tooltip="School Moments">
           <i class="bi bi-camera-fill"></i>
           <span class="ni-label">School Moments</span>

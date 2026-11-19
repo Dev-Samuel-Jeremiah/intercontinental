@@ -63,7 +63,8 @@ class RoutingTests(Base):
     def test_each_dashboard_is_different(self):
         for user, path, marker in ((self.superadmin, '/dashboard/super-admin/', 'Command centre'),
                                    (self._staff('bursar', 'ACCOUNT', 'Mr Bursar'), '/dashboard/admin/', 'The school today'),
-                                   (self.owner, '/dashboard/proprietor/', "The owner's view"),
+                                   (self.owner, '/dashboard/proprietor/', 'Task desk'),
+                                   (self.owner, '/dashboard/proprietor/overview/', "The owner's view"),
                                    (self.teacher, '/dashboard/teacher/', 'My teaching day'),
                                    (self.ada.user, '/dashboard/student/', 'My learning hub'),
                                    (self.parent, '/parent/dashboard/', 'My children')):

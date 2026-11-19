@@ -374,7 +374,28 @@ def proprietor_dashboard(request):
     staff = request.user.staff
     if not (request.user.is_superuser or (staff is not None and staff.role in ('PROPRIETOR', 'ADMIN'))):
         return redirect('dashboard:router')
+    # The proprietor's desk: give tasks to staff, review their reports, give feedback
+    from taskdesk import services as desk
+    from taskdesk.views import composer_context
+    from . import insights
+    return render(request, 'dashboard/proprietor.html', {
+        'n': desk.desk_numbers(request.user), 'waiting': desk.waiting_review(request.user, 8),
+        'tasks': desk.tasks_for(request.user).filter(closed_at__isnull=True).select_related('created_by')
+        .prefetch_related('assignments__staff').order_by('due_date', '-created_at')[:8],
+        'team': desk.performance(request.user)[:12], 'greeting': insights.greeting(),
+        'sees_all': desk.sees_all(request.user), **composer_context(request)})
+
+
+def proprietor_overview(request):
+    """School at a glance for the owner: money, debts, enrolment, results and growth."""
+    guard = _require_login(request)
+    if guard:
+        return guard
+    staff = request.user.staff
+    if not (request.user.is_superuser or (staff is not None and staff.role in ('PROPRIETOR', 'ADMIN'))):
+        return redirect('dashboard:router')
     from . import insights
     data = insights.proprietor(request)
-    return render(request, 'dashboard/proprietor.html', {'ins': data, 'greeting': insights.greeting(),
-                                                         'active_term': data['term'], 'active_session': data['session']})
+    return render(request, 'dashboard/proprietor_overview.html', {'ins': data, 'greeting': insights.greeting(),
+                                                                  'active_term': data['term'],
+                                                                  'active_session': data['session']})

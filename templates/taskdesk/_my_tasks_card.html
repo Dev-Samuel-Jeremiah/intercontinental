@@ -1,0 +1,9 @@
+{% if items %}
+<div class="db-card c12">
+  <div class="db-card-h"><h3><i class="bi bi-list-check"></i> Tasks for you</h3><a href="{% url 'taskdesk:mine' %}">All assigned tasks →</a></div>
+  {% for a in items %}<a class="db-row" href="{% url 'taskdesk:my_task' a.pk %}">
+    <span class="ico {% if a.status == 'RETURNED' or a.overdue %}red{% elif a.task.priority == 'URGENT' or a.task.priority == 'HIGH' %}amber{% else %}blue{% endif %}"><i class="bi bi-{% if a.status == 'RETURNED' %}arrow-counterclockwise{% else %}clipboard2-check{% endif %}"></i></span>
+    <div class="t"><b>{{ a.task.title }}</b><span>{% if a.status == 'RETURNED' %}Returned for more work{% elif not a.seen_at %}New{% else %}{{ a.get_status_display }} · {{ a.progress }}%{% endif %}{% if a.task.due_date %} · {% if a.overdue %}overdue, {% endif %}due {{ a.task.due_date|date:"j M" }}{% endif %}</span></div>
+    <span class="end">Open →</span></a>{% endfor %}
+</div>
+{% endif %}

@@ -1,0 +1,84 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ t.title }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "taskdesk/_styles.html" %}
+<style>
+  .td-people-list a{display:flex;gap:.7rem;align-items:center;padding:.75rem 1rem;border-top:1px solid var(--rim);text-decoration:none;color:inherit}
+  .td-people-list a:first-child{border-top:0} .td-people-list a.on{background:rgba(244,210,31,.07);box-shadow:inset 3px 0 0 var(--champagne)}
+  .td-people-list .t{flex:1;min-width:0} .td-people-list b{display:block;color:var(--white);font-size:.88rem}
+  .td-ins{white-space:pre-line;color:var(--white);line-height:1.6;font-size:.92rem;margin:0}
+  .td-meta{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-top:.7rem}
+  .td-actions{display:flex;gap:.4rem;flex-wrap:wrap;padding:.9rem 1.1rem;border-top:1px solid var(--rim)}
+  .td-actions form{display:flex;gap:.3rem;align-items:center;flex-wrap:wrap}
+  .td-actions input[type=date]{padding:.35rem .5rem;border-radius:8px;background:rgba(0,0,0,.25);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.8rem}
+</style>
+<p><a class="fin-btn fin-btn-sm" href="{% url 'taskdesk:desk' %}"><i class="bi bi-arrow-left"></i> Task desk</a></p>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Task · given {{ t.created_at|date:"j M Y" }}{% if t.created_by %} by {{ t.created_by.staff.full_name|default:t.created_by.get_full_name|default:t.created_by.username }}{% endif %}</div>
+  <h1 class="fin-title">{{ t.title }}</h1>
+  <div class="td-meta"><span class="td-pri {{ t.priority }}">{{ t.get_priority_display }}</span>
+    {% if t.due_date %}<span class="td-due{% if t.overdue %} late{% endif %}"><i class="bi bi-calendar-event"></i> {% if t.overdue %}Overdue · {% endif %}due {{ t.due_date|date:"D j M Y" }}</span>{% endif %}
+    <span class="td-chip {% if t.closed_at %}DONE{% endif %}">{% if t.closed_at %}Closed{% else %}{{ done }} of {{ assignments|length }} approved{% endif %}</span></div>
+</div></div>
+
+<div class="fin-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1.5fr)">
+  <div style="display:grid;gap:1.2rem;align-content:start">
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-card-text"></i> What needs to be done</h3></div>
+      <div class="panel-b"><p class="td-ins">{{ t.instructions }}</p>
+        {% if t.attachment %}<a class="td-file" href="{% url 'taskdesk:file' 'task' t.pk %}"><i class="bi bi-paperclip"></i> {{ t.attachment_name|default:"Attachment" }}</a>{% endif %}</div>
+      <div class="td-actions">
+        <form method="post">{% csrf_token %}<input type="hidden" name="action" value="due"><input type="date" name="due_date" value="{{ t.due_date|date:'Y-m-d' }}" aria-label="Due date"><button class="fin-btn fin-btn-sm" type="submit">Change due date</button></form>
+        {% if t.closed_at %}<form method="post">{% csrf_token %}<button class="fin-btn fin-btn-sm" name="action" value="reopen">Reopen</button></form>
+        {% else %}<form method="post">{% csrf_token %}<button class="fin-btn fin-btn-sm" name="action" value="close" onclick="return confirm('Close this task? No more reports are expected.')">Close task</button></form>{% endif %}
+        <form method="post">{% csrf_token %}<button class="fin-btn fin-btn-sm" name="action" value="delete" style="color:#fca5a5" onclick="return confirm('Delete this task and every report on it?')"><i class="bi bi-trash3"></i></button></form>
+      </div>
+    </div>
+
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-people"></i> Staff on this task</h3></div>
+      <div class="td-people-list">{% for a in assignments %}
+        <a href="?a={{ a.pk }}#review" class="{% if chosen and a.pk == chosen.pk %}on{% endif %}">
+          <span class="td-av">{{ a.staff.full_name|slice:":2"|upper }}</span>
+          <div class="t"><b>{{ a.staff.full_name }}</b>
+            <div style="display:flex;gap:.5rem;align-items:center;margin-top:.3rem"><div class="td-bar" style="flex:1"><span style="width:{{ a.progress }}%"></span></div><small class="hint">{{ a.progress }}%</small></div></div>
+          <div style="display:grid;gap:.25rem;justify-items:end"><span class="td-chip {{ a.status }}">{{ a.get_status_display }}</span>
+            {% if a.rating %}<span class="td-stars" style="font-size:.75rem">{% for s in stars %}{% if s <= a.rating %}★{% endif %}{% endfor %}</span>{% elif not a.seen_at %}<small class="hint">not opened yet</small>{% endif %}</div>
+        </a>{% endfor %}</div>
+      {% if others %}<details style="border-top:1px solid var(--rim)"><summary style="padding:.8rem 1.1rem;cursor:pointer;color:var(--slate2);font-size:.82rem"><i class="bi bi-person-plus"></i> Add more staff</summary>
+        <form method="post" style="padding:0 1.1rem 1rem;display:grid;gap:.5rem">{% csrf_token %}<input type="hidden" name="action" value="add">
+          <select name="staff" multiple size="6" style="width:100%;padding:.4rem;border-radius:10px;background:rgba(0,0,0,.25);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.84rem">{% for p in others %}<option value="{{ p.pk }}">{{ p.full_name }} — {{ p.get_role_display }}</option>{% endfor %}</select>
+          <small class="hint">Hold Ctrl (or press long on a phone) to choose several.</small>
+          <button class="fin-btn fin-btn-sm fin-btn-gold" type="submit">Add to the task</button></form></details>{% endif %}
+    </div>
+  </div>
+
+  <div class="panel" id="review">
+    {% if chosen %}
+    <div class="panel-h"><h3><i class="bi bi-chat-square-text"></i> {{ chosen.staff.full_name }}</h3><span class="td-chip {{ chosen.status }}">{{ chosen.get_status_display }}</span></div>
+    <div class="td-thread">
+      {% for e in chosen.entries.all %}<div class="td-msg {{ e.kind }}">
+        <div class="h"><b>{% if e.kind == 'FEEDBACK' %}Your feedback{% elif e.kind == 'REPORT' %}{% if e.final %}Final report{% else %}Progress report{% endif %}{% else %}Message{% endif %}</b>
+          · {{ e.author.staff.full_name|default:e.author.get_full_name|default:e.author.username }} · {{ e.created_at|date:"j M, g:i A" }}
+          {% if e.progress is not None %}<span class="td-chip WORKING">{{ e.progress }}%</span>{% endif %}
+          {% if e.decision == 'APPROVE' %}<span class="td-chip DONE">Approved</span>{% elif e.decision == 'RETURN' %}<span class="td-chip RETURNED">More work needed</span>{% endif %}
+          {% if e.rating %}<span class="td-stars">{% for s in stars %}{% if s <= e.rating %}★{% endif %}{% endfor %}</span>{% endif %}</div>
+        <p>{{ e.text }}</p>
+        {% if e.attachment %}<a class="td-file" href="{% url 'taskdesk:file' 'entry' e.pk %}"><i class="bi bi-paperclip"></i> {{ e.attachment_name|default:"Attachment" }}</a>{% endif %}
+      </div>{% empty %}<div class="td-empty"><i class="bi bi-hourglass-split"></i>{% if chosen.seen_at %}{{ chosen.staff.full_name }} has opened the task but not reported yet.{% else %}{{ chosen.staff.full_name }} has not opened the task yet.{% endif %}</div>{% endfor %}
+    </div>
+    {% if can_review %}
+    <form method="post" class="td-form" style="border-top:1px solid var(--rim)">{% csrf_token %}<input type="hidden" name="assignment" value="{{ chosen.pk }}">
+      <div><label for="fb">Your feedback to {{ chosen.staff.full_name }}</label><textarea id="fb" name="feedback" placeholder="What was good, what to improve, what to do next."></textarea></div>
+      <div><label>Rating <span class="hint">(when you approve)</span></label>
+        <div class="td-rate">{% for s in "54321" %}<input type="radio" name="rating" id="r{{ s }}" value="{{ s }}"><label for="r{{ s }}" title="{{ s }} out of 5">★</label>{% endfor %}</div></div>
+      <div style="display:flex;gap:.45rem;flex-wrap:wrap">
+        {% if chosen.status != 'DONE' %}<button class="fin-btn fin-btn-gold" name="action" value="approve" type="submit"><i class="bi bi-patch-check"></i> Approve — task done</button>
+        <button class="fin-btn" name="action" value="return" type="submit"><i class="bi bi-arrow-counterclockwise"></i> Return for more work</button>{% endif %}
+        <button class="fin-btn" name="action" value="review" type="submit"><i class="bi bi-chat-left-text"></i> Send feedback only</button>
+      </div>
+    </form>
+    {% endif %}
+    {% else %}<div class="td-empty"><i class="bi bi-people"></i>Nobody is on this task.</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

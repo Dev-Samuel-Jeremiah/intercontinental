@@ -1,0 +1,13 @@
+{# One task in a list: title, priority, due, each person's status, overall progress. Needs: t #}
+<a class="td-task" href="{% url 'taskdesk:task' t.pk %}">
+  <div class="td-main">
+    <div class="ttl"><span class="td-pri {{ t.priority }}">{{ t.get_priority_display }}</span>{{ t.title }}</div>
+    <div class="who">{% for a in t.assignments.all %}<span class="td-chip {{ a.status }}" title="{{ a.get_status_display }}">{{ a.staff.full_name|truncatewords:2 }} · {{ a.get_status_display }}</span>{% endfor %}</div>
+  </div>
+  <div class="side">
+    {% if t.closed_at %}<span class="td-chip DONE"><i class="bi bi-check2-all"></i> Closed</span>
+    {% elif t.due_date %}<span class="td-due{% if t.overdue %} late{% endif %}"><i class="bi bi-calendar-event"></i> {% if t.overdue %}Overdue · {% endif %}{{ t.due_date|date:"j M" }}</span>{% endif %}
+    <div class="td-bar" style="width:92px" title="Progress: {{ t.progress }}%"><span style="width:{{ t.progress }}%"></span></div>
+    <small>{{ t.created_at|date:"j M" }}{% if sees_all and t.created_by and t.created_by != request.user %} · {{ t.created_by.get_full_name|default:t.created_by.username|truncatewords:2 }}{% endif %}</small>
+  </div>
+</a>

@@ -86,6 +86,7 @@ INSTALLED_APPS = [
     'assistant',
     'analytics',
     'hr',
+    'taskdesk',
     'family',
     'studentlife',
     'teaching',
@@ -152,6 +153,7 @@ TEMPLATES = [{
         'saas_admin.context_processors.platform',
         'dashboard.menu.context',
         'announcement.context.announcements',
+        'taskdesk.context.counts',
     ],
         'builtins': ['dashboard.templatetags.paging'],     # {% paginate %} / {% pager %} on every page
     },

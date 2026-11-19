@@ -1,0 +1,65 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ t.title }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "taskdesk/_styles.html" %}
+<style>
+  .td-ins{white-space:pre-line;color:var(--white);line-height:1.6;font-size:.92rem;margin:0}
+  .td-meta{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-top:.7rem}
+  .td-range{display:flex;gap:.7rem;align-items:center} .td-range input{flex:1;accent-color:#f4d21f}
+  .td-range output{min-width:3.2rem;text-align:right;font-weight:800;color:var(--champagne)}
+  .td-form .td-final{margin:0;font-weight:600;display:flex;gap:.6rem;align-items:flex-start;padding:.7rem .8rem;border-radius:11px;border:1px solid var(--rim2);cursor:pointer;font-size:.85rem;color:var(--white)}
+  .td-form .td-final input{width:auto;margin-top:.15rem;accent-color:#f4d21f;transform:scale(1.15)}
+  .td-form .td-final small{font-weight:400;display:block;color:var(--slate2);font-size:.76rem}
+</style>
+<p><a class="fin-btn fin-btn-sm" href="{% url 'taskdesk:mine' %}"><i class="bi bi-arrow-left"></i> Assigned tasks</a></p>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Task from {{ giver }} · {{ t.created_at|date:"j M Y" }}</div>
+  <h1 class="fin-title">{{ t.title }}</h1>
+  <div class="td-meta"><span class="td-pri {{ t.priority }}">{{ t.get_priority_display }}</span>
+    {% if t.due_date %}<span class="td-due{% if a.overdue %} late{% endif %}"><i class="bi bi-calendar-event"></i> {% if a.overdue %}Overdue · {% endif %}due {{ t.due_date|date:"D j M Y" }}</span>{% endif %}
+    <span class="td-chip {{ a.status }}">{{ a.get_status_display }}</span>
+    {% if a.rating %}<span class="td-stars">{% for s in "12345" %}{% if forloop.counter <= a.rating %}★{% endif %}{% endfor %}</span>{% endif %}</div>
+</div></div>
+
+<div class="fin-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1.3fr)">
+  <div style="display:grid;gap:1.2rem;align-content:start">
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-card-text"></i> What needs to be done</h3></div>
+      <div class="panel-b"><p class="td-ins">{{ t.instructions }}</p>
+        {% if t.attachment %}<a class="td-file" href="{% url 'taskdesk:file' 'task' t.pk %}"><i class="bi bi-paperclip"></i> {{ t.attachment_name|default:"Attachment" }}</a>{% endif %}
+        <div style="display:flex;gap:.6rem;align-items:center;margin-top:1rem"><div class="td-bar" style="flex:1"><span style="width:{{ a.progress }}%"></span></div><b style="color:var(--champagne)">{{ a.progress }}%</b></div>
+        {% if a.status == 'NEW' %}<form method="post" style="margin-top:1rem">{% csrf_token %}<button class="fin-btn fin-btn-sm" name="action" value="start"><i class="bi bi-play-fill"></i> I have started</button></form>{% endif %}
+      </div></div>
+
+    {% if a.status != 'DONE' %}
+    <div class="panel" id="report"><div class="panel-h"><h3><i class="bi bi-send"></i> Send a report</h3></div>
+      <form method="post" enctype="multipart/form-data" class="td-form">{% csrf_token %}<input type="hidden" name="action" value="report">
+        <div><label for="rp">What you have done</label><textarea id="rp" name="text" required placeholder="Progress so far, results, anything blocking you."></textarea></div>
+        <div><label for="pg">How far along</label><div class="td-range"><input type="range" id="pg" name="progress" min="0" max="100" step="5" value="{{ a.progress }}" oninput="this.nextElementSibling.value=this.value+'%'"><output>{{ a.progress }}%</output></div></div>
+        <div><label for="af">Attach a file <span class="hint">(optional)</span></label><input type="file" id="af" name="attachment" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.txt"></div>
+        <label class="td-final"><input type="checkbox" name="final" value="1"><span>The task is finished — send it for approval<small>{{ giver }} will review it and approve it or ask for more.</small></span></label>
+        <button class="fin-btn fin-btn-gold" type="submit" style="justify-content:center"><i class="bi bi-send-check"></i> Send report</button>
+      </form></div>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <div class="panel-h"><h3><i class="bi bi-chat-square-text"></i> Reports and feedback</h3></div>
+    <div class="td-thread">
+      {% for e in entries %}<div class="td-msg {{ e.kind }}">
+        <div class="h"><b>{% if e.kind == 'FEEDBACK' %}Feedback from {{ giver }}{% elif e.kind == 'REPORT' %}{% if e.final %}Your final report{% else %}Your progress report{% endif %}{% else %}{% if e.author == request.user %}You{% else %}{{ giver }}{% endif %}{% endif %}</b>
+          · {{ e.created_at|date:"j M, g:i A" }}
+          {% if e.progress is not None %}<span class="td-chip WORKING">{{ e.progress }}%</span>{% endif %}
+          {% if e.decision == 'APPROVE' %}<span class="td-chip DONE">Approved</span>{% elif e.decision == 'RETURN' %}<span class="td-chip RETURNED">More work needed</span>{% endif %}
+          {% if e.rating %}<span class="td-stars">{% for s in "12345" %}{% if forloop.counter <= e.rating %}★{% endif %}{% endfor %}</span>{% endif %}</div>
+        <p>{{ e.text }}</p>
+        {% if e.attachment %}<a class="td-file" href="{% url 'taskdesk:file' 'entry' e.pk %}"><i class="bi bi-paperclip"></i> {{ e.attachment_name|default:"Attachment" }}</a>{% endif %}
+      </div>{% empty %}<div class="td-empty"><i class="bi bi-chat-dots"></i>No reports yet. Send your first report when you have made progress.</div>{% endfor %}
+    </div>
+    <form method="post" class="td-form" style="border-top:1px solid var(--rim)">{% csrf_token %}<input type="hidden" name="action" value="note">
+      <div><label for="nt">Ask {{ giver }} a question</label><textarea id="nt" name="text" style="min-height:64px" placeholder="A short message about this task"></textarea></div>
+      <button class="fin-btn fin-btn-sm" type="submit" style="justify-self:start"><i class="bi bi-chat-left-text"></i> Send message</button>
+    </form>
+  </div>
+</div>
+{% endblock %}

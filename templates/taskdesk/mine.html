@@ -1,0 +1,28 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Assigned tasks{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "taskdesk/_styles.html" %}
+<style>
+  .td-tabs{display:flex;gap:.35rem;flex-wrap:wrap;margin-bottom:1rem}
+  .td-tabs a{padding:.45rem .85rem;border-radius:99px;border:1px solid var(--rim2);color:var(--slate2);text-decoration:none;font-size:.8rem;font-weight:700}
+  .td-tabs a.on{border-color:var(--champagne);color:var(--champagne);background:rgba(244,210,31,.08)}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Staff</div>
+  <h1 class="fin-title">Assigned <em>tasks</em></h1>
+  <p class="fin-sub">Tasks given to you by the proprietor and the school's administrators. Open one to report on it; you will get feedback here.</p>
+</div></div>
+<div class="td-tabs"><a href="?show=open" class="{% if show == 'open' %}on{% endif %}">To do · {{ counts.open }}</a><a href="?show=done" class="{% if show == 'done' %}on{% endif %}">Approved · {{ counts.done }}</a></div>
+<div class="panel">
+  {% paginate items 20 %}{% for a in items %}<a class="td-task" href="{% url 'taskdesk:my_task' a.pk %}">
+    <div class="td-main"><div class="ttl"><span class="td-pri {{ a.task.priority }}">{{ a.task.get_priority_display }}</span>{{ a.task.title }}{% if not a.seen_at %} <span class="td-chip WORKING">New</span>{% endif %}</div>
+      <div class="hint" style="margin-top:.35rem;font-size:.78rem">From {{ a.task.created_by.staff.full_name|default:a.task.created_by.get_full_name|default:"the school" }} · {{ a.task.created_at|date:"j M" }}</div></div>
+    <div class="side"><span class="td-chip {{ a.status }}">{{ a.get_status_display }}</span>
+      {% if a.task.due_date and a.status != 'DONE' %}<span class="td-due{% if a.overdue %} late{% endif %}">{% if a.overdue %}Overdue · {% endif %}due {{ a.task.due_date|date:"j M" }}</span>{% endif %}
+      {% if a.rating %}<span class="td-stars">{% for s in "12345" %}{% if forloop.counter <= a.rating %}★{% endif %}{% endfor %}</span>{% endif %}
+      <div class="td-bar" style="width:92px"><span style="width:{{ a.progress }}%"></span></div></div>
+  </a>{% empty %}<div class="td-empty"><i class="bi bi-check2-all"></i>{% if show == 'open' %}No tasks for you right now.{% else %}No approved tasks yet.{% endif %}</div>{% endfor %}
+  {% pager %}
+</div>
+{% endblock %}

@@ -1,0 +1,41 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Task desk{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "taskdesk/_styles.html" %}
+<style>
+  .td-tabs{display:flex;gap:.35rem;flex-wrap:wrap;margin-bottom:1rem}
+  .td-tabs a{padding:.45rem .85rem;border-radius:99px;border:1px solid var(--rim2);color:var(--slate2);text-decoration:none;font-size:.8rem;font-weight:700}
+  .td-tabs a.on{border-color:var(--champagne);color:var(--champagne);background:rgba(244,210,31,.08)}
+  .td-tabs a b{margin-left:.25rem;color:inherit}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">{% if sees_all %}Proprietor{% else %}Administration{% endif %}</div>
+  <h1 class="fin-title">Task <em>desk</em></h1>
+  <p class="fin-sub">Give tasks to staff, follow their reports, and review them with feedback and a rating.{% if not sees_all %} You see the tasks you gave.{% endif %}</p>
+</div></div>
+
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+  <div>
+    <div class="td-tabs">
+      <a href="?show=open" class="{% if show == 'open' %}on{% endif %}">Open <b>{{ n.open_tasks }}</b></a>
+      <a href="?show=review" class="{% if show == 'review' %}on{% endif %}">To review <b>{{ n.review }}</b></a>
+      <a href="?show=overdue" class="{% if show == 'overdue' %}on{% endif %}">Overdue <b>{{ n.overdue }}</b></a>
+      <a href="?show=done" class="{% if show == 'done' %}on{% endif %}">Closed</a>
+      <a href="?show=all" class="{% if show == 'all' %}on{% endif %}">All</a>
+    </div>
+    <form method="get" style="display:flex;gap:.4rem;margin-bottom:1rem"><input type="hidden" name="show" value="{{ show }}">
+      <input type="search" name="q" value="{{ q }}" placeholder="Search tasks or staff" style="flex:1;padding:.55rem .8rem;border-radius:10px;background:var(--surface2);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.85rem">
+      <button class="fin-btn fin-btn-sm fin-btn-gold" type="submit"><i class="bi bi-search"></i> Search</button></form>
+    <div class="panel">
+      {% paginate tasks 20 %}{% for t in tasks %}{% include "taskdesk/_task_row.html" %}
+      {% empty %}<div class="td-empty"><i class="bi bi-clipboard2"></i>{% if q %}No task matches “{{ q }}”.{% elif show == 'review' %}No reports waiting for review.{% elif show == 'overdue' %}Nothing is overdue.{% else %}No tasks here yet.{% endif %}</div>{% endfor %}
+      {% pager %}
+    </div>
+  </div>
+  <div class="panel" id="give">
+    <div class="panel-h"><h3><i class="bi bi-send-plus"></i> Give a task</h3></div>
+    {% include "taskdesk/_composer.html" %}
+  </div>
+</div>
+{% endblock %}

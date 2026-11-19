@@ -1,0 +1,44 @@
+{# "Give a task": title, instructions, who (search, a whole role at once), due date, priority, a file. #}
+<form method="post" action="{% url 'taskdesk:desk' %}" enctype="multipart/form-data" class="td-form" id="td-compose">{% csrf_token %}
+  <input type="hidden" name="action" value="give"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+  <div><label for="td-title">Task</label><input type="text" id="td-title" name="title" maxlength="200" required placeholder="e.g. Prepare the second-term budget"></div>
+  <div><label for="td-ins">What needs to be done</label><textarea id="td-ins" name="instructions" required placeholder="Explain the task, what you expect back, and anything they should know."></textarea></div>
+  <div><label>Give it to</label>
+    <div class="td-people">
+      <div class="bar"><input type="search" placeholder="Find staff…" data-find aria-label="Find staff">
+        {% for code, label in roles %}<button type="button" data-role="{{ code }}">All {{ label }}</button>{% endfor %}
+        <button type="button" data-none>Clear</button></div>
+      <div class="list">{% for p in people %}<label data-name="{{ p.full_name|lower }} {{ p.user.username|lower }}" data-role="{{ p.role }}">
+        <input type="checkbox" name="staff" value="{{ p.pk }}"> {{ p.full_name }}<small>{{ p.get_role_display }}</small></label>
+        {% empty %}<div class="td-empty">No staff accounts yet.</div>{% endfor %}</div>
+      <div class="count"><b data-count>0</b> chosen</div>
+    </div></div>
+  <div class="two">
+    <div><label for="td-due">Due date <span class="hint">(optional)</span></label><input type="date" id="td-due" name="due_date" min="{{ today|date:'Y-m-d' }}"></div>
+    <div><label>Priority</label><div class="td-seg">{% for code, label in priorities %}<label><input type="radio" name="priority" value="{{ code }}"{% if code == 'NORMAL' %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}</div></div>
+  </div>
+  <div><label for="td-file">Attach a file <span class="hint">(optional — PDF, Word, Excel, image)</span></label><input type="file" id="td-file" name="attachment" accept=".pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.jpg,.jpeg,.png,.webp,.txt"></div>
+  <button type="submit" class="fin-btn fin-btn-gold" style="justify-content:center"><i class="bi bi-send-check"></i> Give the task</button>
+</form>
+<script>
+(function () {
+  var f = document.getElementById('td-compose'); if (!f) return;
+  var boxes = f.querySelectorAll('.td-people .list input'), count = f.querySelector('[data-count]'), find = f.querySelector('[data-find]');
+  function n() { count.textContent = f.querySelectorAll('.td-people .list input:checked').length; }
+  boxes.forEach(function (b) { b.addEventListener('change', n); });
+  find.addEventListener('input', function () {
+    var q = find.value.trim().toLowerCase();
+    f.querySelectorAll('.td-people .list label').forEach(function (l) { l.style.display = !q || l.dataset.name.indexOf(q) > -1 ? '' : 'none'; });
+  });
+  f.querySelectorAll('[data-role]').forEach(function (btn) {
+    if (btn.tagName !== 'BUTTON') return;
+    btn.addEventListener('click', function () {
+      f.querySelectorAll('.td-people .list label[data-role="' + btn.dataset.role + '"] input').forEach(function (i) { i.checked = true; }); n();
+    });
+  });
+  f.querySelector('[data-none]').addEventListener('click', function () { boxes.forEach(function (i) { i.checked = false; }); n(); });
+  f.addEventListener('submit', function (e) {
+    if (!f.querySelector('.td-people .list input:checked')) { e.preventDefault(); alert('Choose at least one member of staff.'); }
+  });
+})();
+</script>
