@@ -1,0 +1,11 @@
+{# One birthday person. Needs: p; optional show_wish (a quick wish box), stickers, suggestions #}
+<div class="bd-person">
+  <a href="{% url 'birthdays:wall' p.kind p.id %}" class="bd-av{% if p.day == today %} today{% endif %}" style="text-decoration:none">{% if p.photo %}<img src="{{ p.photo }}" alt="">{% else %}{{ p.name|slice:":2"|upper }}{% endif %}</a>
+  <div class="t"><b><a href="{% url 'birthdays:wall' p.kind p.id %}" style="color:inherit;text-decoration:none">{{ p.name }}</a></b>
+    <span>{% if p.kind == 'staff' %}<i class="bi bi-person-badge"></i> {{ p.sub }}{% else %}<i class="bi bi-mortarboard"></i> {{ p.sub }}{% if p.age %} · turns {{ p.age }}{% endif %}{% endif %}{% if show_wish and p.wishes %} · {{ p.wishes }} wish{{ p.wishes|pluralize:"es" }}{% endif %}</span></div>
+  {% if show_wish %}{% if p.wished %}<span class="bd-chip done">✓ Wished</span>
+  {% elif p.self %}<span class="bd-chip">🎉 You!</span>
+  {% else %}<button type="button" class="fin-btn fin-btn-sm" data-quick="q-{{ p.kind }}-{{ p.id }}" style="background:rgba(244,114,182,.12);border-color:rgba(244,114,182,.35);color:#f9a8d4">🎁 Wish</button>{% endif %}{% endif %}
+</div>
+{% if show_wish and not p.wished and not p.self %}
+<div class="bd-quick" id="q-{{ p.kind }}-{{ p.id }}">{% include "birthdays/_wish_form.html" with kind=p.kind pid=p.id next=request.get_full_path %}</div>{% endif %}

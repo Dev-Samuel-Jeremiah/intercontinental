@@ -1,0 +1,20 @@
+{% if own %}
+<div class="db-card c12" style="background:radial-gradient(120% 140% at 0% 0%,rgba(244,114,182,.25),transparent 55%),radial-gradient(120% 140% at 100% 100%,rgba(251,191,36,.2),transparent 55%),var(--surface);border-color:rgba(244,114,182,.35)">
+  <div class="db-card-b" style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
+    <span style="font-size:2.4rem">🎉</span>
+    <div style="flex:1;min-width:200px"><b style="font-size:1.15rem;color:var(--white)">Happy birthday, {{ own.name|title }}!</b>
+      <div class="hint">{% if own_wishes %}{{ own_wishes }} colleague{{ own_wishes|pluralize }} sent you birthday wishes.{% else %}Everyone at the school wishes you a wonderful day.{% endif %}</div></div>
+    <a class="db-btn pri" href="{% url 'birthdays:wall' 'staff' own.id %}">🎁 See my wishes</a>
+  </div>
+</div>
+{% endif %}
+{% if people %}
+<div class="db-card c12">
+  <div class="db-card-h"><h3>🎂 Birthdays today</h3><a href="{% url 'birthdays:board' %}">All birthdays →</a></div>
+  {% for p in people %}<a class="db-row" href="{% url 'birthdays:wall' p.kind p.id %}">
+    <span class="ico" style="background:rgba(244,114,182,.14);color:#f9a8d4">{% if p.kind == 'staff' %}<i class="bi bi-person-badge"></i>{% else %}<i class="bi bi-mortarboard"></i>{% endif %}</span>
+    <div class="t"><b>{{ p.name }}</b><span>{% if p.kind == 'staff' %}{{ p.sub }}{% else %}{{ p.sub }}{% if p.age %} · turns {{ p.age }}{% endif %}{% endif %}</span></div>
+    <span class="end">{% if p.wished %}✓ Wished{% else %}🎁 Wish →{% endif %}</span></a>{% endfor %}
+  {% if more %}<a class="db-row" href="{% url 'birthdays:board' %}"><div class="t"><span>and {{ more }} more →</span></div></a>{% endif %}
+</div>
+{% endif %}

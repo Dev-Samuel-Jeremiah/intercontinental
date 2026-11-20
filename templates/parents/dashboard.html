@@ -1,4 +1,5 @@
 {% extends "dashboard/base.html" %}
+{% load birthday_tags %}
 {% block title %}My Children{% endblock %}
 {% block community %}{% if community_url %}<a href="{{ community_url }}" class="wa-join" target="_blank" rel="noopener" title="Join the school community on WhatsApp" aria-label="Join School Community on WhatsApp"><i class="bi bi-whatsapp"></i><span>Join School Community</span></a>{% endif %}{% endblock %}
 {% block content %}
@@ -52,6 +53,7 @@
   </div>
 
   <div class="db-grid">
+    {% birthday_celebration student %}
     <div class="db-card c7"><div class="db-card-h"><h3><i class="bi bi-graph-up"></i> {{ student.full_name }}'s progress</h3><a href="{% url 'cbt:mastery_student' student.id %}">Topic mastery →</a></div>
       {% if ins.trend %}<div class="db-card-b"><div class="db-chart"><canvas id="chTrend"></canvas></div></div>{% else %}<div class="db-empty"><i class="bi bi-graph-up"></i>Results will show here once the school publishes them.</div>{% endif %}
       {% for period in result_periods|slice:":4" %}<a class="db-row" href="{% url 'results:result_detail' student.id period.session_id period.term_id %}"><span class="ico"><i class="bi bi-file-earmark-text"></i></span><div class="t"><b>{{ period.term_name }} report card</b><span>{{ period.session_name }}</span></div><span class="end"><i class="bi bi-chevron-right"></i></span></a>{% endfor %}</div>

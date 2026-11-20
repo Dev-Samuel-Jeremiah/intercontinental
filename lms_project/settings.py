@@ -87,6 +87,7 @@ INSTALLED_APPS = [
     'analytics',
     'hr',
     'taskdesk',
+    'birthdays',
     'family',
     'studentlife',
     'teaching',
@@ -154,6 +155,7 @@ TEMPLATES = [{
         'dashboard.menu.context',
         'announcement.context.announcements',
         'taskdesk.context.counts',
+        'birthdays.context.today_count',
     ],
         'builtins': ['dashboard.templatetags.paging'],     # {% paginate %} / {% pager %} on every page
     },

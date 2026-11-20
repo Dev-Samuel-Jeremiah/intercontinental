@@ -1,0 +1,55 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Birthdays{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "birthdays/_styles.html" %}
+<style>
+  .bd-tabs{display:flex;gap:.35rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem}
+  .bd-tabs a{padding:.45rem .85rem;border-radius:99px;border:1px solid var(--rim2);color:var(--slate2);text-decoration:none;font-size:.8rem;font-weight:700}
+  .bd-tabs a.on{border-color:#f472b6;color:#f9a8d4;background:rgba(244,114,182,.1)}
+  .bd-tabs select{padding:.42rem .7rem;border-radius:99px;background:var(--surface2);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.8rem}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Celebrations</div>
+  <h1 class="fin-title"><em>Birthdays</em> 🎂</h1>
+  <p class="fin-sub">Colleagues' and students' birthdays. Send a wish on the day — or up to a week late. The birthday person (and a student's parents) see every wish.</p>
+</div></div>
+{% if not has_dob %}<div class="panel" style="padding:.9rem 1.1rem;margin-bottom:1rem;display:flex;gap:.7rem;align-items:center;flex-wrap:wrap">
+  <span style="font-size:1.4rem">🎈</span><span style="flex:1;min-width:200px;color:var(--slate2);font-size:.86rem">Add your date of birth so colleagues can celebrate you too. Only the day is shown — never your age.</span>
+  <a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'hr:my_hr' %}">Add my birthday</a></div>{% endif %}
+
+<div class="bd-tabs">
+  <a href="?who=all" class="{% if who == 'all' and not class_id %}on{% endif %}">Everyone</a>
+  <a href="?who=staff" class="{% if who == 'staff' %}on{% endif %}">Staff</a>
+  <a href="?who=students" class="{% if who == 'students' and not class_id %}on{% endif %}">Students</a>
+  <a href="?who=mine" class="{% if who == 'mine' %}on{% endif %}">My classes</a>
+  <form method="get"><select name="class" onchange="this.form.submit()" aria-label="Class"><option value="">A class…</option>{% for c in classes %}<option value="{{ c.pk }}"{% if class_id == c.pk|stringformat:'s' %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></form>
+</div>
+
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+  <div style="display:grid;gap:1.2rem;align-content:start">
+    <div class="panel">
+      <div class="panel-h"><h3>🎂 Today · {{ today|date:"l j F" }}</h3><span class="hint">{{ today_list|length }}</span></div>
+      {% for p in today_list %}{% include "birthdays/_person_row.html" with show_wish=1 %}
+      {% empty %}<div class="bd-empty">No birthdays today.</div>{% endfor %}
+    </div>
+    {% if belated %}<div class="panel">
+      <div class="panel-h"><h3>🎈 Belated — still time to wish</h3></div>
+      {% for p in belated %}{% include "birthdays/_person_row.html" with show_wish=1 %}{% endfor %}
+    </div>{% endif %}
+  </div>
+  <div class="panel">
+    <div class="panel-h"><h3>📅 Coming up · next 30 days</h3><span class="hint">{{ upcoming|length }}</span></div>
+    {% paginate upcoming 40 %}{% regroup upcoming by day as days %}
+    {% for d in days %}<div class="bd-day">{{ d.grouper|date:"D j M" }}</div>
+      {% for p in d.list %}{% include "birthdays/_person_row.html" %}{% endfor %}
+    {% empty %}<div class="bd-empty">No birthdays in the next 30 days.</div>{% endfor %}
+    {% pager %}
+  </div>
+</div>
+<script>
+document.querySelectorAll('[data-quick]').forEach(function (b) {
+  b.addEventListener('click', function () { var box = document.getElementById(b.dataset.quick); box.classList.toggle('open'); if (box.classList.contains('open')) box.querySelector('textarea').focus(); });
+});
+</script>
+{% endblock %}

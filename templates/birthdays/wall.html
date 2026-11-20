@@ -1,0 +1,37 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ person.full_name }} — birthday{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "birthdays/_styles.html" %}
+{% if can_wish or is_self or request.user.staff %}<p><a class="fin-btn fin-btn-sm" href="{% if request.user.staff or request.user.is_superuser %}{% url 'birthdays:board' %}{% else %}{% url 'dashboard:router' %}{% endif %}"><i class="bi bi-arrow-left"></i> {% if request.user.staff or request.user.is_superuser %}Birthdays{% else %}Back{% endif %}</a></p>{% endif %}
+
+<div class="bd-hero">
+  <span class="bd-confetti">{% if is_today %}🎉{% elif current %}🎈{% else %}🎂{% endif %}</span>
+  <div style="display:flex;gap:1rem;align-items:center;flex-wrap:wrap">
+    <span class="bd-av" style="width:72px;height:72px;border-radius:20px;font-size:1.3rem">{% if photo %}<img src="{{ photo }}" alt="">{% else %}{{ person.full_name|slice:":2"|upper }}{% endif %}</span>
+    <div style="flex:1;min-width:200px">
+      <h2>{% if is_self and is_today %}Happy birthday, {{ person.full_name|title }}!{% elif is_today %}Today is {{ person.full_name|title }}'s birthday{% elif current %}{{ person.full_name|title }}'s birthday was on {{ current|date:"l j F" }}{% else %}{{ person.full_name|title }}{% endif %}</h2>
+      <p>{{ sub }}{% if age %} · turns {{ age }}{% endif %}{% if next_birthday %} · next birthday {{ next_birthday|date:"j F" }}{% endif %} · {{ wishes|length }} wish{{ wishes|length|pluralize:"es" }}{% if not current and wishes %} from {{ year }}{% endif %}</p>
+    </div>
+  </div>
+</div>
+
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+  <div class="panel">
+    <div class="panel-h"><h3>💌 Birthday wishes{% if not current %} · {{ year }}{% endif %}</h3></div>
+    {% if wishes %}<div class="bd-wall">{% for w in wishes %}<div class="bd-card">
+      <div class="s">{{ w.sticker }}</div><p>{{ w.message }}</p>
+      <small>— {{ w.author.staff.full_name|default:w.author.get_full_name|default:w.author.username }}{% if w.author.staff %} · {{ w.author.staff.get_role_display }}{% endif %}</small>
+      {% if w.author_id == request.user.pk or request.user.is_superuser %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ w.pk }}"><button type="submit" title="Remove" onclick="return confirm('Remove this wish?')"><i class="bi bi-x-lg"></i></button></form>{% endif %}
+    </div>{% endfor %}</div>
+    {% else %}<div class="bd-empty">{% if current %}No wishes yet{% if can_wish %} — be the first!{% endif %}{% else %}Wishes open on the birthday.{% endif %}</div>{% endif %}
+  </div>
+  <div class="panel">
+    {% if can_wish %}
+    <div class="panel-h"><h3>🎁 {% if mine %}Your wish{% else %}Send a wish{% endif %}</h3></div>
+    {% include "birthdays/_wish_form.html" with pid=person.pk %}
+    {% elif is_self and current %}<div class="bd-empty" style="padding:2rem 1rem"><div style="font-size:2.4rem">🥳</div>These are the wishes from {% if kind == 'staff' %}your colleagues{% else %}your teachers{% endif %}. Have a wonderful day!</div>
+    {% else %}<div class="bd-empty">{% if next_birthday %}Wishes open on {{ next_birthday|date:"j F" }}.{% else %}Birthday wishes from staff appear here.{% endif %}</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,8 @@
+{# Write a wish. Needs: kind, pid, stickers, suggestions; optional: mine (an existing wish), next #}
+<form method="post" action="{% url 'birthdays:wall' kind pid %}" class="bd-form">{% csrf_token %}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <div class="bd-stickers">{% for s in stickers %}<label><input type="radio" name="sticker" value="{{ s }}"{% if mine and mine.sticker == s or not mine and forloop.first %} checked{% endif %}><span>{{ s }}</span></label>{% endfor %}</div>
+  <textarea name="message" maxlength="400" required placeholder="Write your birthday wish…">{% if mine %}{{ mine.message }}{% endif %}</textarea>
+  <div class="bd-sugg">{% for s in suggestions %}<button type="button" onclick="this.closest('form').querySelector('textarea').value=this.textContent">{{ s }}</button>{% endfor %}</div>
+  <button class="fin-btn fin-btn-gold" type="submit" style="justify-content:center"><i class="bi bi-send-heart"></i> {% if mine %}Update my wish{% else %}Send my wish{% endif %}</button>
+</form>

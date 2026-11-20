@@ -47,6 +47,7 @@ urlpatterns = [
     path('analytics/', include('analytics.urls', namespace='analytics')),
     path('hr/', include('hr.urls', namespace='hr')),
     path('tasks/', include('taskdesk.urls', namespace='taskdesk')),
+    path('birthdays/', include('birthdays.urls', namespace='birthdays')),
     path('family/', include('family.urls', namespace='family')),
     path('life/', include('studentlife.urls', namespace='studentlife')),
     path('teaching/', include('teaching.urls', namespace='teaching')),
