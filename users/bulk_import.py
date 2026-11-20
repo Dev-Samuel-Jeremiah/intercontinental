@@ -178,7 +178,9 @@ def _choice(raw, options, what):
         alias = {'admin': 'ADMIN', 'administration': 'ADMIN', 'principal': 'ADMIN', 'head teacher': 'ADMIN',
                  'headteacher': 'ADMIN', 'vice principal': 'ADMIN', 'accountant': 'ACCOUNT', 'bursar': 'ACCOUNT',
                  'account': 'ACCOUNT', 'accounts': 'ACCOUNT', 'library': 'LIB', 'lib': 'LIB',
-                 'teachers': 'TEACHER', 'tutor': 'TEACHER', 'class teacher': 'TEACHER'}
+                 'teachers': 'TEACHER', 'tutor': 'TEACHER', 'class teacher': 'TEACHER',
+                 'hod': 'HOD', 'head of department': 'HOD', 'head of dept': 'HOD', 'qa': 'QA',
+                 'quality assurance': 'QA', 'quality assurance officer': 'QA'}
         if low in alias:
             return alias[low]
     allowed = ', '.join(label for _v, label in options)
@@ -489,6 +491,8 @@ ROLE_PERMISSIONS = {
     'ADMIN': dict(can_create_staff=True, can_generate_password=True, can_manage_students=True,
                   can_manage_exams=True, can_view_all_exams=True, can_enter_scores=True, can_view_all_results=True),
     'TEACHER': dict(can_manage_students=True, can_enter_scores=True),
+    'HOD': dict(can_manage_students=True, can_enter_scores=True),
+    'QA': dict(can_manage_students=True, can_enter_scores=True),
 }
 
 

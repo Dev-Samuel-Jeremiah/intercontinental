@@ -21,7 +21,8 @@ from django.template import Context, Template, TemplateSyntaxError
 from django.template.loader import get_template
 from django.urls import Resolver404, resolve
 
-ROLES = [('TEACHER', 'Teachers'), ('ACCOUNT', 'Account officers'), ('LIB', 'Librarians'),
+ROLES = [('TEACHER', 'Teachers'), ('HOD', 'Heads of department'), ('QA', 'Quality assurance'),
+         ('ACCOUNT', 'Account officers'), ('LIB', 'Librarians'),
          ('PROPRIETOR', 'Proprietors')]
 
 # School administrators see everything — unless the super admin (the developer's account) limits one of them on
@@ -30,7 +31,7 @@ ADMIN = 'ADMIN'
 SUPER_ONLY = {'security:admin_access'}          # never offered to anyone else, so never limited away
 
 # Which dashboard each role lands on (see dashboard.views.dashboard_router)
-DASHBOARD_OF = {'TEACHER': 'teacher', 'ACCOUNT': 'admin', 'LIB': 'admin', 'PROPRIETOR': 'proprietor', ADMIN: 'admin'}
+DASHBOARD_OF = {'TEACHER': 'teacher', 'HOD': 'teacher', 'QA': 'quality', 'ACCOUNT': 'admin', 'LIB': 'admin', 'PROPRIETOR': 'proprietor', ADMIN: 'admin'}
 
 CARDS = {
     'teacher': [('kpis', 'Numbers at the top'), ('today', "Today's timetable"), ('marking', 'Marking & tasks'),
@@ -45,7 +46,8 @@ CARDS = {
 }
 
 # Hidden until an administrator says otherwise
-DEFAULT_HIDDEN_GROUPS = {'TEACHER': ['grp-admissions', 'grp-idcards-safety'], 'LIB': ['grp-admissions']}
+DEFAULT_HIDDEN_GROUPS = {'TEACHER': ['grp-admissions', 'grp-idcards-safety'], 'HOD': ['grp-admissions', 'grp-idcards-safety'],
+                         'QA': ['grp-admissions', 'grp-idcards-safety'], 'LIB': ['grp-admissions']}
 
 # Links that can never be hidden or closed
 LOCKED = {'dashboard:router'}

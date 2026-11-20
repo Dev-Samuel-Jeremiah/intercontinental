@@ -1,0 +1,37 @@
+{% extends "dashboard/base.html" %}
+{% block title %}HOD desk{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<div class="fin-head"><div><div class="fin-eyebrow">Head of department</div>
+  <h1 class="fin-title">HOD <em>desk</em></h1>
+  <p class="fin-sub">{% if depts %}{% for d in depts %}{{ d.name }}{% if not forloop.last %}, {% endif %}{% endfor %} · {% endif %}review your teachers' lesson plans &amp; notes (within {{ cfg.review_target_hours }} hours), observe lessons, inspect books and support your team. Quality assurance follows this page.</p></div>
+  <a class="fin-btn fin-btn-gold" href="{% url 'curriculum:review' %}"><i class="bi bi-inbox"></i> Review queue ({{ waiting|length }})</a></div>
+{% if not depts %}<div class="panel" style="padding:1rem 1.1rem;margin-bottom:1.2rem">You are not set as the head of a department yet. Ask an administrator to choose you under Teaching &amp; Learning › Departments.</div>{% endif %}
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+  <div style="display:grid;gap:1.2rem;align-content:start">
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-people"></i> My teachers</h3><span class="hint">{% if week %}week {{ week }}{% endif %}</span></div>
+      <div style="overflow-x:auto"><table class="tbl" data-no-export><thead><tr><th>Teacher</th><th class="num">This week</th><th class="num">This term</th><th class="num">Missing</th><th></th></tr></thead><tbody>
+        {% for r in rows %}<tr><td class="name">{{ r.staff.full_name }}</td>
+          <td class="num">{% if r.week %}<span class="qa-cell {% if r.week.submitted >= r.week.expected %}ok{% elif r.week.submitted %}part{% else %}none{% endif %}">{{ r.week.submitted }}/{{ r.week.expected }}</span>{% else %}—{% endif %}</td>
+          <td class="num">{% if r.p.compliance is not None %}{{ r.p.compliance }}%{% else %}—{% endif %}</td>
+          <td class="num"{% if r.p.missing %} style="color:#fca5a5"{% endif %}>{{ r.p.missing|default:0 }}</td>
+          <td style="white-space:nowrap"><a class="fin-btn fin-btn-sm" href="{% url 'curriculum:observation_new' %}?teacher={{ r.staff.pk }}" title="Observe a lesson"><i class="bi bi-eye"></i></a> <a class="fin-btn fin-btn-sm" href="{% url 'quality:book_new' %}?teacher={{ r.staff.pk }}" title="Inspect books"><i class="bi bi-book"></i></a></td></tr>
+        {% empty %}<tr><td colspan="5" class="empty">No teachers in your department(s) yet.</td></tr>{% endfor %}</tbody></table></div></div>
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-inbox"></i> Waiting for your review</h3><a href="{% url 'curriculum:review' %}" class="hint">All →</a></div>
+      {% for n in waiting|slice:":8" %}<a class="qa-row" href="{% url 'curriculum:note' n.pk %}"><div class="t"><b>{{ n.title }}</b><span class="s">{{ n.get_kind_display }} · {{ n.teacher.full_name }} · {{ n.school_class.name }} {{ n.subject.name }} · week {{ n.week }}</span></div>
+        <span class="qa-tag">{{ n.submitted_at|timesince }}</span></a>
+      {% empty %}<div class="qa-empty"><i class="bi bi-check2-all"></i> All reviewed.</div>{% endfor %}</div>
+  </div>
+  <div style="display:grid;gap:1.2rem;align-content:start">
+    {% if reviews %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-clipboard2-pulse"></i> QA reviews of my department</h3></div>
+      {% for r in reviews %}<a class="qa-row" href="{% url 'quality:hod_review' r.pk %}"><div class="t"><b>{{ r.date|date:"j M Y" }}</b><span class="s">{% if not r.acknowledged_at %}New · {% endif %}{{ r.actions|truncatechars:60 }}</span></div><span class="qa-cell {% if r.overall >= 75 %}ok{% elif r.overall >= 50 %}part{% else %}none{% endif %}">{{ r.overall }}%</span></a>{% endfor %}</div>{% endif %}
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-eye"></i> Observations this term</h3></div>
+      {% for o in observations %}<a class="qa-row" href="{% url 'curriculum:observation' o.pk %}"><div class="t"><b>{{ o.teacher.full_name }}</b><span class="s">{{ o.date|date:"j M" }}</span></div></a>{% empty %}<div class="qa-empty">None yet.</div>{% endfor %}</div>
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-book"></i> Book inspections</h3></div>
+      {% for b in books %}<a class="qa-row" href="{% url 'quality:book' b.pk %}"><div class="t"><b>{{ b.teacher.full_name }}</b><span class="s">{{ b.subject.name|default:"" }} · {{ b.date|date:"j M" }}</span></div><span class="qa-cell {% if b.overall >= 75 %}ok{% elif b.overall >= 50 %}part{% else %}none{% endif %}">{{ b.overall }}%</span></a>{% empty %}<div class="qa-empty">None yet.</div>{% endfor %}</div>
+    {% if plans %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-graph-up-arrow"></i> Teachers on a development plan</h3></div>
+      {% for p in plans %}<div class="qa-row"><div class="t"><b>{{ p.staff.full_name }}</b><span class="s">{{ p.area_labels|join:", " }} · review {{ p.review_on|date:"j M" }}</span></div></div>{% endfor %}</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

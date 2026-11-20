@@ -1,0 +1,19 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Development plan — {{ staff.full_name }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<p><a class="fin-btn fin-btn-sm" href="{% url 'quality:teacher' staff.pk %}"><i class="bi bi-arrow-left"></i> {{ staff.full_name }}</a></p>
+<div class="fin-head"><div><div class="fin-eyebrow">New development plan</div><h1 class="fin-title">{{ staff.full_name }}</h1>
+  <p class="fin-sub">Agree a few specific, checkable targets, the support that will help, and when you will review progress (usually every 2 weeks, over about 6 weeks).</p></div></div>
+<form method="post" class="panel fin-form" style="padding:1.2rem;display:grid;gap:.9rem">{% csrf_token %}<input type="hidden" name="staff" value="{{ staff.pk }}">
+  <div><label>Areas to develop</label><div style="display:flex;gap:.4rem;flex-wrap:wrap">{% for code, label in areas %}<label style="display:flex;gap:.4rem;align-items:center;padding:.4rem .7rem;border:1px solid var(--rim2);border-radius:10px;margin:0;cursor:pointer;color:var(--white);font-weight:500"><input type="checkbox" name="areas" value="{{ code }}" style="width:auto"{% if code in chosen %} checked{% endif %}> {{ label }}</label>{% endfor %}</div></div>
+  <div><label>What was seen (evidence)</label><textarea name="reason" rows="3" required placeholder="e.g. Two observations: students not checked for understanding; book inspection 45%: marking 3 weeks behind.">{{ reason }}</textarea></div>
+  <div><label>Targets <span class="hint">(one per line)</span></label><textarea name="targets" rows="4" required placeholder="Check understanding with questions at least 3 times a lesson&#10;Mark books within a week, with one next step each"></textarea></div>
+  <div><label>Support to be given</label><textarea name="support" rows="3" placeholder="Coaching with the HOD, observe a strong colleague, training on assessment for learning…"></textarea></div>
+  <div class="row2"><div><label>Coach / mentor</label><select name="coach"><option value="">— none —</option>{% for c in coaches %}<option value="{{ c.pk }}">{{ c.full_name }} · {{ c.get_role_display }}</option>{% endfor %}</select></div>
+    <div><label>Starts</label><input type="date" name="starts" value="{{ today|date:'Y-m-d' }}"></div></div>
+  <div class="row2"><div><label>First review</label><input type="date" name="review_on" value="{{ review|date:'Y-m-d' }}" required></div><div><label>Ends</label><input type="date" name="ends_on" value="{{ ends|date:'Y-m-d' }}" required></div></div>
+  <button class="fin-btn fin-btn-gold" type="submit" style="justify-self:start"><i class="bi bi-check2"></i> Start the plan</button>
+</form>
+{% endblock %}

@@ -71,7 +71,7 @@ class TeacherSubjectClassForm(TenantScopedFormMixin, forms.ModelForm):
     def __init__(self, *args, **kwargs):
         self.config = kwargs.pop('config', None)
         super().__init__(*args, **kwargs)
-        self.fields['staff'].queryset = Staff.objects.filter(role='TEACHER').order_by('full_name')
+        self.fields['staff'].queryset = Staff.objects.filter(role__in=('TEACHER', 'HOD', 'QA')).order_by('full_name')
         self.fields['subject'].queryset = Subject.objects.all().order_by('name')     # TenantManager auto-scopes
         self.fields['school_class'].queryset = Class.objects.all().order_by('name')  # TenantManager auto-scopes
         from .models import TeachingRoom

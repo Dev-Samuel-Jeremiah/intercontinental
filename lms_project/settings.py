@@ -88,6 +88,7 @@ INSTALLED_APPS = [
     'hr',
     'taskdesk',
     'birthdays',
+    'quality',
     'family',
     'studentlife',
     'teaching',

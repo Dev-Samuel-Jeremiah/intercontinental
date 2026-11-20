@@ -1,0 +1,34 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Teacher quality report{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Quality assurance · Report</div>
+  <h1 class="fin-title">Teacher <em>quality</em> report</h1>
+  <p class="fin-sub">Each teacher's QA score (0–100){% if term %} for {{ term.name }}{% endif %}, from their lesson plans &amp; notes (35%), lesson observations (30%), book inspections (20%) and appraisal (15%) — only the evidence there is counts. Doing well from {{ cfg.green_at }}; needs support below {{ cfg.amber_at }}.</p>
+</div></div>
+{% include "quality/_nav.html" %}
+<form method="get" style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:1rem;align-items:center">
+  <a href="?" class="rag none" style="text-decoration:none;padding:.4rem .8rem{% if not band %};outline:2px solid #7dd3fc{% endif %}">Everyone</a>
+  <a href="?band=green" class="rag green" style="text-decoration:none;padding:.4rem .8rem{% if band == 'green' %};outline:2px solid currentColor{% endif %}">Doing well</a>
+  <a href="?band=amber" class="rag amber" style="text-decoration:none;padding:.4rem .8rem{% if band == 'amber' %};outline:2px solid currentColor{% endif %}">Watch</a>
+  <a href="?band=red" class="rag red" style="text-decoration:none;padding:.4rem .8rem{% if band == 'red' %};outline:2px solid currentColor{% endif %}">Needs support</a>
+  <a href="?band=none" class="rag none" style="text-decoration:none;padding:.4rem .8rem{% if band == 'none' %};outline:2px solid currentColor{% endif %}">No evidence</a>
+  <input type="hidden" name="band" value="{{ band }}"><input type="search" name="q" value="{{ q }}" placeholder="Find a teacher" style="margin-left:auto;padding:.5rem .8rem;border-radius:10px;background:var(--surface2);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.85rem">
+</form>
+<div class="panel"><div style="overflow-x:auto"><table class="tbl">
+  <thead><tr><th>#</th><th>Teacher</th><th>Rating</th><th class="num">QA score</th><th class="num">Plans &amp; notes</th><th class="num">Lessons</th><th class="num">Books</th><th class="num">Appraisal</th><th></th></tr></thead>
+  <tbody>{% paginate rows 40 %}{% for r in rows %}<tr>
+    <td>{{ forloop.counter|add:rows_offset }}</td>
+    <td class="name"><a href="{% url 'quality:teacher' r.staff.pk %}" style="color:inherit">{{ r.staff.full_name }}</a><br><small class="hint">{{ r.staff.get_role_display }}{% if r.support %} · on a development plan{% endif %}</small></td>
+    <td>{% include "quality/_rag.html" with rag=r.rag %}</td>
+    <td class="num"><b style="color:var(--white);font-size:1rem">{% if r.score is not None %}{{ r.score }}{% else %}—{% endif %}</b></td>
+    <td class="num">{% if r.compliance is not None %}{{ r.compliance }}%{% if r.missing %}<br><small style="color:#fca5a5">{{ r.missing }} missing</small>{% endif %}{% else %}—{% endif %}</td>
+    <td class="num">{% if r.observation is not None %}{{ r.observation }}%<br><small class="hint">{{ r.observations }} seen</small>{% else %}—{% endif %}</td>
+    <td class="num">{% if r.books is not None %}{{ r.books }}%<br><small class="hint">{{ r.book_checks }} check{{ r.book_checks|pluralize }}</small>{% else %}—{% endif %}</td>
+    <td class="num">{% if r.appraisal is not None %}{{ r.appraisal }}%{% else %}—{% endif %}</td>
+    <td style="white-space:nowrap">{% if r.rag == 'red' and not r.support %}<a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'quality:plan_new' %}?staff={{ r.staff.pk }}">Support</a>{% else %}<a class="fin-btn fin-btn-sm" href="{% url 'quality:teacher' r.staff.pk %}">Profile</a>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="9" class="empty">No teachers match.</td></tr>{% endfor %}</tbody>
+</table></div>{% pager %}</div>
+{% endblock %}

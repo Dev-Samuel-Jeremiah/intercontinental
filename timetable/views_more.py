@@ -106,7 +106,7 @@ def free_finder(request):
     if not can_view(request.user):
         return _deny(request)
     tt = published_timetable(request.tenant)
-    teachers = Staff.objects.filter(tenant=request.tenant, role__in=('TEACHER', 'ADMIN')).order_by('full_name')
+    teachers = Staff.objects.filter(tenant=request.tenant, role__in=('TEACHER', 'HOD', 'QA', 'ADMIN')).order_by('full_name')
     rooms = TeachingRoom.objects.filter(tenant=request.tenant, active=True)
     chosen = list(teachers.filter(pk__in=[i for i in request.GET.getlist('t') if i.isdigit()]))
     room = rooms.filter(pk=request.GET.get('room')).first() if (request.GET.get('room') or '').isdigit() else None
@@ -184,7 +184,7 @@ def meetings(request):
     return render(request, 'timetable/admin/meetings.html', {
         'evenings': evenings, 'today': timezone.localdate(),
         'classes': Class.objects.filter(tenant=request.tenant).order_by('name'),
-        'teachers': Staff.objects.filter(tenant=request.tenant, role__in=('TEACHER', 'ADMIN')).order_by('full_name')})
+        'teachers': Staff.objects.filter(tenant=request.tenant, role__in=('TEACHER', 'HOD', 'QA', 'ADMIN')).order_by('full_name')})
 
 
 @login_required

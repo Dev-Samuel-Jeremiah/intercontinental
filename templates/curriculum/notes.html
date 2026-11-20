@@ -3,13 +3,13 @@
 {% block content %}{% paginate notes %}
 <div class="fin-head"><div>
   <div class="fin-eyebrow">Academics</div>
-  <h1 class="fin-title">My lesson <em>notes</em></h1>
+  <h1 class="fin-title">My lesson <em>plans &amp; notes</em></h1>
   <p class="fin-sub">Write your notes for each week and send them to your head of department.</p>
-</div><a class="fin-btn fin-btn-gold" href="{% url 'curriculum:note_new' %}"><i class="bi bi-plus-lg"></i> New lesson note</a></div>
+</div><div style="display:flex;gap:.4rem;flex-wrap:wrap"><a class="fin-btn fin-btn-gold" href="{% url 'curriculum:note_new' %}?kind=PLAN"><i class="bi bi-plus-lg"></i> New lesson plan</a><a class="fin-btn fin-btn-gold" href="{% url 'curriculum:note_new' %}?kind=NOTE"><i class="bi bi-plus-lg"></i> New lesson note</a></div></div>
 {% include "curriculum/_nav.html" %}
 {% if returned %}<div class="panel" style="border-color:var(--red-border)"><div class="panel-b" style="color:var(--red)"><i class="bi bi-arrow-return-left"></i> {{ returned }} note{{ returned|pluralize }} sent back for changes.</div></div>{% endif %}
 <div class="panel">{% if notes %}<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Week</th><th>Lesson</th><th>Class</th><th>Status</th><th></th></tr></thead><tbody>
-  {% for n in notes %}<tr><td>{{ n.term.name }} · wk {{ n.week }}</td><td class="name">{{ n.title }}<div class="hint">{{ n.subject.name }}</div></td><td>{{ n.school_class.name }}</td>
+  {% for n in notes %}<tr><td>{{ n.term.name }} · wk {{ n.week }}</td><td class="name"><span class="chip" style="font-size:.65rem;margin-right:.35rem">{% if n.kind == 'PLAN' %}Plan{% else %}Note{% endif %}</span>{{ n.title }}<div class="hint">{{ n.subject.name }}</div></td><td>{{ n.school_class.name }}</td>
     <td>{% include "curriculum/_status.html" %}</td>
     <td><a class="fin-btn fin-btn-sm" href="{% url 'curriculum:note' n.id %}">Open</a></td></tr>{% endfor %}
 </tbody></table>{% pager %}</div>{% else %}<div class="empty"><i class="bi bi-journal-richtext"></i><p>You haven't written any lesson notes yet.</p></div>{% endif %}</div>

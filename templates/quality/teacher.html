@@ -1,0 +1,68 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ t.full_name }} — quality profile{% endblock %}
+{% block content %}
+{% include "dashboard/_dash.html" %}
+{% include "quality/_styles.html" %}
+<div class="db" style="--acc:#38bdf8;--acc2:#7dd3fc;--accdim:rgba(56,189,248,.13);--accbd:rgba(56,189,248,.4)">
+  <section class="db-hero">
+    <div class="db-hero-row">
+      <div class="db-hello"><span class="db-avatar">{% if t.user.avatar_url %}<img src="{{ t.user.avatar_url }}" alt="">{% else %}{{ t.full_name|slice:":2"|upper }}{% endif %}</span>
+        <div><div class="db-eyebrow">Quality profile · {{ t.get_role_display }}</div>
+          <h1>{{ t.full_name }}</h1>
+          <p>{% include "quality/_rag.html" with rag=p.rag %} {% if p.score is not None %}QA score <b style="color:var(--white)">{{ p.score }}</b>/100{% endif %}{% if term %} · {{ term.name }}{% endif %}</p></div></div>
+      <div class="db-actions">
+        <a class="db-btn" href="{% url 'quality:book_new' %}?teacher={{ t.pk }}"><i class="bi bi-book"></i> Inspect books</a>
+        <a class="db-btn" href="{% url 'curriculum:observation_new' %}?teacher={{ t.pk }}"><i class="bi bi-eye"></i> Observe</a>
+        <a class="db-btn" href="{% url 'quality:training_new' %}?staff={{ t.pk }}"><i class="bi bi-mortarboard"></i> Recommend training</a>
+        <a class="db-btn pri" href="{% url 'quality:plan_new' %}?staff={{ t.pk }}"><i class="bi bi-graph-up-arrow"></i> Development plan</a>
+      </div>
+    </div>
+  </section>
+  {% include "quality/_nav.html" %}
+
+  <div class="db-kpis">
+    <div class="db-kpi"><span class="ic"><i class="bi bi-journal-check"></i></span><div class="v">{% if plan.compliance is not None %}{{ plan.compliance }}%{% else %}—{% endif %}</div><div class="l">Plans &amp; notes submitted</div>
+      <div class="s">{{ plan.on_time|default:0 }} on time · {{ plan.late|default:0 }} late · {{ plan.missing|default:0 }} missing</div></div>
+    <div class="db-kpi"><span class="ic"><i class="bi bi-check2-circle"></i></span><div class="v">{% if plan.first_time_rate is not None %}{{ plan.first_time_rate }}%{% else %}—{% endif %}</div><div class="l">Approved first time</div><div class="s">{{ plan.approved|default:0 }} approved · {{ plan.returned|default:0 }} sent back</div></div>
+    <div class="db-kpi"><span class="ic"><i class="bi bi-eye"></i></span><div class="v">{% if p.observation is not None %}{{ p.observation }}%{% else %}—{% endif %}</div><div class="l">Lesson observations</div><div class="s">{{ p.observations|default:0 }} this term</div></div>
+    <div class="db-kpi"><span class="ic"><i class="bi bi-book"></i></span><div class="v">{% if p.books is not None %}{{ p.books }}%{% else %}—{% endif %}</div><div class="l">Book inspections</div><div class="s">{{ p.book_checks|default:0 }} this term{% if p.appraisal is not None %} · appraisal {{ p.appraisal }}%{% endif %}</div></div>
+  </div>
+
+  <div class="db-grid">
+    <div class="db-card c8"><div class="db-card-h"><h3><i class="bi bi-calendar-week"></i> Plans &amp; notes, week by week</h3></div>
+      {% if weeks %}<div class="db-card-b"><div class="db-chart" style="height:220px"><canvas id="chWeeks"></canvas></div></div>
+      {% else %}<div class="db-empty">No weeks due yet, or no classes allocated to {{ t.full_name }}.</div>{% endif %}</div>
+    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-graph-up-arrow"></i> Development</h3><a href="{% url 'quality:plan_new' %}?staff={{ t.pk }}">New plan →</a></div>
+      {% for pl in plans %}<a class="qa-row" href="{% url 'quality:plan' pl.pk %}"><div class="t"><b>{{ pl.area_labels|join:", "|truncatechars:50 }}</b><span class="s">{{ pl.starts|date:"j M" }} – {{ pl.ends_on|date:"j M Y" }}{% if pl.coach %} · coach {{ pl.coach.full_name }}{% endif %}</span></div><span class="qa-tag">{{ pl.get_status_display }}</span></a>
+      {% empty %}<div class="qa-empty">No development plan.</div>{% endfor %}
+      <div class="db-card-h" style="border-top:1px solid var(--rim)"><h3><i class="bi bi-mortarboard"></i> Training</h3></div>
+      {% for s in seats %}<a class="qa-row" href="{% url 'quality:training' s.training.pk %}"><div class="t"><b>{{ s.training.title }}</b><span class="s">{{ s.training.date|date:"j M Y" }}{% if s.impact %} · impact {{ s.impact }}/5{% endif %}</span></div><span class="qa-tag">{{ s.get_status_display }}</span></a>
+      {% empty %}{% for r in training_log %}<div class="qa-row"><div class="t"><b>{{ r.title }}</b><span class="s">{{ r.date|date:"j M Y" }} · {{ r.provider }}</span></div></div>{% empty %}<div class="qa-empty">No training recorded.</div>{% endfor %}{% endfor %}</div>
+
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-eye"></i> Lesson observations</h3></div>
+      {% for o in observations %}<a class="qa-row" href="{% url 'curriculum:observation' o.pk %}"><div class="t"><b>{{ o.subject.name|default:"Lesson" }} {{ o.school_class.name|default:"" }}</b><span class="s">{{ o.date|date:"j M Y" }}{% if o.observer %} · by {{ o.observer.full_name }}{% endif %}</span></div></a>
+      {% empty %}<div class="qa-empty">Not observed yet. <a href="{% url 'curriculum:observation_new' %}?teacher={{ t.pk }}">Observe a lesson →</a></div>{% endfor %}</div>
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-book"></i> Book inspections</h3></div>
+      {% for b in books %}<a class="qa-row" href="{% url 'quality:book' b.pk %}"><div class="t"><b>{{ b.subject.name|default:"Books" }} {{ b.school_class.name|default:"" }}</b><span class="s">{{ b.date|date:"j M Y" }} · {{ b.books_seen }} books</span></div><span class="qa-cell {% if b.overall >= 75 %}ok{% elif b.overall >= 50 %}part{% else %}none{% endif %}">{{ b.overall }}%</span></a>
+      {% empty %}<div class="qa-empty">No book inspection yet. <a href="{% url 'quality:book_new' %}?teacher={{ t.pk }}">Inspect books →</a></div>{% endfor %}</div>
+
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-journal-text"></i> Latest plans &amp; notes</h3></div>
+      {% for n in notes %}<a class="qa-row" href="{% url 'curriculum:note' n.pk %}"><div class="t"><b>{{ n.title }}</b><span class="s">{{ n.get_kind_display }} · {{ n.school_class.name }} {{ n.subject.name }} · week {{ n.week }}{% if n.returns %} · sent back {{ n.returns }}×{% endif %}</span></div><span class="qa-tag">{{ n.get_status_display }}</span></a>
+      {% empty %}<div class="qa-empty">None yet.</div>{% endfor %}</div>
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-clipboard2-check"></i> Appraisals</h3><a href="{% url 'hr:appraisals' %}">Appraisals →</a></div>
+      {% for a in appraisals %}<div class="qa-row"><div class="t"><b>{{ a.cycle.title }}</b><span class="s">{{ a.get_status_display }}</span></div>{% if a.overall %}<span class="qa-cell ok">{{ a.overall }}/5</span>{% endif %}</div>
+      {% empty %}<div class="qa-empty">No appraisal yet.</div>{% endfor %}</div>
+  </div>
+</div>
+<script>
+(function () {
+  var w = [{% for r in weeks %}{wk: {{ r.week }}, e: {{ r.expected }}, s: {{ r.submitted }}, a: {{ r.approved }}}{% if not forloop.last %}, {% endif %}{% endfor %}];
+  if (!w.length) return;
+  dbChart('chWeeks', {type: 'bar', data: {labels: w.map(function (r) { return 'Wk ' + r.wk; }), datasets: [
+    {label: 'Expected', data: w.map(function (r) { return r.e; }), backgroundColor: 'rgba(148,163,184,.3)'},
+    {label: 'Submitted', data: w.map(function (r) { return r.s; }), backgroundColor: '#38bdf8'},
+    {label: 'Approved', data: w.map(function (r) { return r.a; }), backgroundColor: '#34d399'}]},
+    options: {scales: {y: {beginAtZero: true, ticks: {precision: 0}}}, plugins: {legend: {display: true, position: 'bottom', labels: {boxWidth: 10}}}}});
+})();
+</script>
+{% endblock %}

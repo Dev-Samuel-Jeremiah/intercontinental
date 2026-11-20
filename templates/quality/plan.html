@@ -1,0 +1,37 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Development plan — {{ p.staff.full_name }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<p><a class="fin-btn fin-btn-sm" href="{% if qa %}{% url 'quality:development' %}{% else %}{% url 'quality:mine' %}{% endif %}"><i class="bi bi-arrow-left"></i> {% if qa %}Staff development{% else %}My development{% endif %}</a></p>
+<div class="fin-head"><div><div class="fin-eyebrow">Development plan · {{ p.get_status_display }}</div><h1 class="fin-title">{{ p.staff.full_name }}</h1>
+  <p class="fin-sub">{{ p.area_labels|join:" · " }} · {{ p.starts|date:"j M" }} – {{ p.ends_on|date:"j M Y" }}{% if p.coach %} · coach {{ p.coach.full_name }}{% endif %}{% if p.open %} · next review <b{% if p.review_on < today %} style="color:#fca5a5"{% endif %}>{{ p.review_on|date:"j M" }}</b>{% endif %}</p></div></div>
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)">
+  <div style="display:grid;gap:1.2rem;align-content:start">
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-bullseye"></i> Targets</h3></div><div class="panel-b">
+      {% for t in p.target_list %}<div style="display:flex;gap:.6rem;padding:.4rem 0"><i class="bi bi-check2-circle" style="color:#7dd3fc"></i><span style="color:var(--white)">{{ t }}</span></div>{% endfor %}</div></div>
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-search"></i> Why</h3></div><div class="panel-b" style="white-space:pre-line">{{ p.reason }}</div></div>
+    {% if p.support %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-life-preserver"></i> Support</h3></div><div class="panel-b" style="white-space:pre-line">{{ p.support }}</div></div>{% endif %}
+    {% if p.outcome %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-flag"></i> Outcome</h3></div><div class="panel-b" style="white-space:pre-line">{{ p.outcome }}</div></div>{% endif %}
+  </div>
+  <div style="display:grid;gap:1.2rem;align-content:start">
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-calendar-check"></i> Check-ins</h3></div>
+      {% for c in checkins %}<div class="qa-row"><div class="t"><b>{% if c.by_id == p.staff.user_id %}Reflection by {{ p.staff.full_name }}{% else %}{{ c.get_progress_display }}{% endif %}</b><span class="s" style="white-space:pre-line">{{ c.note }}</span><span class="s"> — {{ c.by.staff.full_name|default:c.by.username }}, {{ c.date|date:"j M Y" }}</span></div></div>
+      {% empty %}<div class="qa-empty">No check-ins yet.</div>{% endfor %}
+      {% if p.open and qa or p.open and coach %}<form method="post" class="panel-b fin-form" style="display:grid;gap:.6rem;border-top:1px solid var(--rim)">{% csrf_token %}<input type="hidden" name="action" value="checkin">
+        <div class="row2"><div><label>Progress</label><select name="progress">{% for v, l in progress %}<option value="{{ v }}"{% if v == 2 %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div><div><label>Date</label><input type="date" name="date" value="{{ today|date:'Y-m-d' }}"></div></div>
+        <div><label>What was seen / agreed</label><textarea name="note" rows="3" required></textarea></div>
+        <div><label>Next review</label><input type="date" name="next_review"></div>
+        <button class="fin-btn fin-btn-gold" type="submit">Record check-in</button></form>{% endif %}
+      {% if own and p.open %}<form method="post" class="panel-b fin-form" style="display:grid;gap:.6rem;border-top:1px solid var(--rim)">{% csrf_token %}<input type="hidden" name="action" value="reflect">
+        <div><label>Your reflection</label><textarea name="note" rows="3" required placeholder="What you have tried, what helped, what you still need"></textarea></div>
+        <button class="fin-btn" type="submit">Add my reflection</button></form>{% endif %}
+    </div>
+    {% if qa and p.open %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-flag"></i> Finish the plan</h3></div>
+      <form method="post" class="panel-b fin-form" style="display:grid;gap:.6rem">{% csrf_token %}<input type="hidden" name="action" value="close">
+        <div><label>Outcome</label><textarea name="outcome" rows="3"></textarea></div>
+        <div class="row2"><div><label>Result</label><select name="status"><option value="COMPLETED">Targets met</option><option value="EXTENDED">Extend the plan</option><option value="CLOSED">Close (not met)</option></select></div><div><label>New end date (if extended)</label><input type="date" name="ends_on"></div></div>
+        <button class="fin-btn fin-btn-gold" type="submit">Save</button></form></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

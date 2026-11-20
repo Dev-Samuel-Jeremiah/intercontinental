@@ -38,7 +38,7 @@ def _fill_links(request, group):
 def _form_ctx(request):
     from academics.models import Term
     t = request.tenant
-    return {'days': DAY_CHOICES, 'teachers': Staff.objects.filter(tenant=t, role__in=('TEACHER', 'ADMIN')).order_by('full_name'),
+    return {'days': DAY_CHOICES, 'teachers': Staff.objects.filter(tenant=t, role__in=('TEACHER', 'HOD', 'QA', 'ADMIN')).order_by('full_name'),
             'subjects': Subject.objects.filter(tenant=t).order_by('name'),
             'rooms': TeachingRoom.objects.filter(tenant=t, active=True),
             'terms': Term.objects.filter(tenant=t).order_by('-id')[:6],

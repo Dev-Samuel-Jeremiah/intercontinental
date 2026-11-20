@@ -1,0 +1,24 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Book inspection{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Quality assurance</div>
+  <h1 class="fin-title">Book <em>inspection</em></h1>
+  <p class="fin-sub">Look at a sample of students' exercise books for a teacher's class: marking, feedback, presentation, coverage and progress. The teacher sees the feedback.</p>
+</div></div>
+{% if request.user.staff.role == 'QA' or request.user.is_superuser or request.user.staff.role == 'ADMIN' or request.user.staff.role == 'PROPRIETOR' %}{% include "quality/_nav.html" %}{% endif %}
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-book"></i> Inspections</h3></div>
+    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Date</th><th>Teacher</th><th>Class</th><th class="num">Books</th><th class="num">Overall</th><th></th></tr></thead><tbody>
+      {% paginate items 30 %}{% for b in items %}<tr><td>{{ b.date|date:"j M Y" }}</td><td class="name">{{ b.teacher.full_name }}</td><td>{{ b.school_class.name|default:"" }} {{ b.subject.name|default:"" }}</td><td class="num">{{ b.books_seen }}</td>
+        <td class="num"><span class="qa-cell {% if b.overall >= 75 %}ok{% elif b.overall >= 50 %}part{% else %}none{% endif %}">{{ b.overall }}%</span></td>
+        <td><a class="fin-btn fin-btn-sm" href="{% url 'quality:book' b.pk %}">Open</a></td></tr>
+      {% empty %}<tr><td colspan="6" class="empty">No book inspections yet.</td></tr>{% endfor %}</tbody></table></div>{% pager %}</div>
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-plus-circle"></i> Inspect a teacher's books</h3></div>
+    <form method="get" action="{% url 'quality:book_new' %}" class="panel-b fin-form" style="display:grid;gap:.6rem">
+      <label>Teacher</label><select name="teacher" required>{% for s in choose %}<option value="{{ s.pk }}">{{ s.full_name }}</option>{% endfor %}</select>
+      <button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-arrow-right"></i> Start</button></form></div>
+</div>
+{% endblock %}

@@ -1,0 +1,18 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Department review — {{ r.hod.full_name }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<p><a class="fin-btn fin-btn-sm" href="{% if own %}{% url 'quality:hod_desk' %}{% else %}{% url 'quality:hods' %}{% endif %}"><i class="bi bi-arrow-left"></i> {% if own %}HOD desk{% else %}HOD monitoring{% endif %}</a></p>
+<div class="fin-head"><div><div class="fin-eyebrow">Department review · {{ r.date|date:"j M Y" }}</div><h1 class="fin-title">{{ r.hod.full_name }} <em>{{ r.overall }}%</em></h1>
+  <p class="fin-sub">{{ r.department.name|default:"" }} · by {{ r.reviewer.staff.full_name|default:r.reviewer.get_full_name|default:r.reviewer.username }}{% if r.follow_up_on %} · follow-up {{ r.follow_up_on|date:"j M" }}{% endif %}</p></div></div>
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">
+  <div class="panel"><div class="panel-h"><h3>Scores</h3></div><div class="panel-b">{% include "quality/_score_view.html" with items=r.scores %}</div></div>
+  <div style="display:grid;gap:1.2rem;align-content:start">
+    {% if r.strengths %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-hand-thumbs-up"></i> Strengths</h3></div><div class="panel-b" style="white-space:pre-line">{{ r.strengths }}</div></div>{% endif %}
+    {% if r.actions %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-list-check"></i> Actions</h3></div><div class="panel-b" style="white-space:pre-line">{{ r.actions }}</div></div>{% endif %}
+    {% if own %}{% if r.acknowledged_at %}<p class="hint">You read this on {{ r.acknowledged_at|date:"j M Y" }}.</p>{% else %}<form method="post">{% csrf_token %}<button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2"></i> I have read this review</button></form>{% endif %}
+    {% elif r.acknowledged_at %}<p class="hint">Read by {{ r.hod.full_name }} on {{ r.acknowledged_at|date:"j M Y" }}.</p>{% endif %}
+  </div>
+</div>
+{% endblock %}

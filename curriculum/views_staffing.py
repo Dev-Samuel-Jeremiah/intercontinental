@@ -67,7 +67,7 @@ def cover(request):
     return render(request, 'curriculum/cover.html', {
         'day': day, 'today': today, 'rows': rows, 'need': need,
         'prev': day - timedelta(days=1), 'next': day + timedelta(days=1),
-        'teachers': Staff.objects.filter(tenant=request.tenant, role__in=('TEACHER', 'ADMIN')).order_by('full_name'),
+        'teachers': Staff.objects.filter(tenant=request.tenant, role__in=('TEACHER', 'HOD', 'QA', 'ADMIN')).order_by('full_name'),
         'away': [int(i) for i in away], 'has_timetable': bool(published_timetable(request.tenant)),
         'summary': sf.cover_summary(request.tenant, today - timedelta(days=30), today + timedelta(days=30)),
     })
@@ -82,7 +82,7 @@ def observations(request):
     if not can_view(request.user):
         return _deny(request, 'staff can see lesson observations')
     staff = getattr(request.user, 'staff', None)
-    manage = can_manage(request.user)
+    manage = can_manage(request.user) or bool(staff and staff.role == 'QA')     # QA sees and runs every observation
     from .services import hod_subject_ids
     heads = hod_subject_ids(staff)
     if request.method == 'POST' and request.POST.get('action') == 'rubric':
@@ -105,7 +105,7 @@ def observations(request):
     observable = []
     if manage or heads:
         from users.models import StaffSubjectClass
-        teachers = Staff.objects.filter(tenant=request.tenant, role__in=('TEACHER', 'ADMIN'))
+        teachers = Staff.objects.filter(tenant=request.tenant, role__in=('TEACHER', 'HOD', 'QA', 'ADMIN'))
         if not manage:
             teachers = teachers.filter(id__in=StaffSubjectClass.objects.filter(
                 tenant=request.tenant, subject_id__in=heads).values('staff_id'))

@@ -187,7 +187,8 @@ def submit_note(note):
     if len((note.content or '').strip()) < 20:
         raise CurriculumError('Write the lesson note before submitting it.')
     note.status, note.submitted_at = LessonNote.SUBMITTED, timezone.now()
-    note.save(update_fields=['status', 'submitted_at'])
+    note.first_submitted_at = note.first_submitted_at or note.submitted_at
+    note.save(update_fields=['status', 'submitted_at', 'first_submitted_at'])
     return note
 
 
@@ -205,7 +206,9 @@ def review_note(note, approve, reviewer_user, comment=''):
     note.status = LessonNote.APPROVED if approve else LessonNote.RETURNED
     note.reviewed_by, note.reviewed_at = reviewer, timezone.now()
     note.review_comment = (comment or '').strip()
-    note.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'review_comment'])
+    if not approve:
+        note.returns += 1
+    note.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'review_comment', 'returns'])
     if approve and note.topic_id and not note.topic.taught:
         mark_taught(note.topic, note.teacher)
     return note

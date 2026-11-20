@@ -189,7 +189,7 @@ def start_cycle(tenant, title, opens, closes, criteria_text, user):
         raise HRError('Give a title and dates, closing after opening.')
     cycle = AppraisalCycle.objects.create(tenant=tenant, title=title[:120], opens=opens, closes=closes,
                                           criteria=parse_criteria(criteria_text), created_by=user)
-    for staff in Staff.objects.filter(tenant=tenant, role__in=('TEACHER', 'ADMIN', 'ACCOUNT', 'LIB')):
+    for staff in Staff.objects.filter(tenant=tenant, role__in=('TEACHER', 'HOD', 'QA', 'ADMIN', 'ACCOUNT', 'LIB')):
         rec = StaffRecord.objects.filter(staff=staff).select_related('department__hod').first()
         hod = rec.department.hod if rec and rec.department_id and rec.department.hod_id != staff.pk else None
         Appraisal.objects.create(tenant=tenant, cycle=cycle, staff=staff, reviewer=hod)

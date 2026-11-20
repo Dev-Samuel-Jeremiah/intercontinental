@@ -1,0 +1,128 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Quality assurance{% endblock %}
+{% block content %}
+{% include "dashboard/_dash.html" %}
+{% include "quality/_styles.html" %}
+<div class="db" style="--acc:#38bdf8;--acc2:#7dd3fc;--accdim:rgba(56,189,248,.13);--accbd:rgba(56,189,248,.4)">
+
+  <section class="db-hero">
+    <div class="db-hero-row">
+      <div class="db-hello"><span class="db-avatar"><i class="bi bi-patch-check-fill"></i></span>
+        <div><div class="db-eyebrow">Quality assurance · Control dashboard</div>
+          <h1>Teaching &amp; learning <em>quality</em></h1>
+          <p>{% if term %}{{ term.name }} · {% endif %}live from lesson plans and notes, observations, book inspections and appraisals · updated {% now "g:i A" %}</p></div></div>
+      <div class="db-actions">
+        <a class="db-btn" href="{% url 'quality:books' %}"><i class="bi bi-book"></i> Inspect books</a>
+        <a class="db-btn" href="{% url 'curriculum:observations' %}"><i class="bi bi-eye"></i> Observe a lesson</a>
+        <a class="db-btn" href="{% url 'quality:development' %}"><i class="bi bi-graph-up-arrow"></i> Development</a>
+        <a class="db-btn pri" href="{% url 'quality:teachers' %}"><i class="bi bi-bar-chart-line"></i> Teacher reports</a>
+      </div>
+    </div>
+  </section>
+  {% include "quality/_nav.html" %}
+
+  <div class="db-kpis">
+    <a class="db-kpi" href="{% url 'quality:planning' %}"><span class="ic"><i class="bi bi-journal-check"></i></span><div class="v">{% if kpi.compliance is not None %}{{ kpi.compliance }}%{% else %}—{% endif %}</div><div class="l">Plans &amp; notes submitted</div>
+      <div class="s">{% if kpi.on_time is not None %}{{ kpi.on_time }}% on time · {% endif %}{{ kpi.missing }} missing</div>
+      {% if kpi.compliance is not None %}<div class="meter"><span style="width:{{ kpi.compliance }}%"></span></div>{% endif %}</a>
+    <a class="db-kpi" href="{% url 'quality:teachers' %}?band=red"><span class="ic"><i class="bi bi-life-preserver"></i></span><div class="v"{% if kpi.needs_support %} style="color:#fca5a5"{% endif %}>{{ kpi.needs_support }}</div><div class="l">Teachers needing support</div><div class="s">{{ kpi.watch }} to watch · {{ kpi.doing_well }} doing well</div></a>
+    <a class="db-kpi" href="{% url 'quality:hods' %}"><span class="ic"><i class="bi bi-hourglass-split"></i></span><div class="v"{% if kpi.hod_overdue %} style="color:#fbbf24"{% endif %}>{{ kpi.waiting }}</div><div class="l">Waiting for HOD review</div><div class="s {% if kpi.hod_overdue %}warn{% endif %}">{{ kpi.hod_overdue }} past {{ cfg.review_target_hours }} hours</div></a>
+    <a class="db-kpi" href="{% url 'quality:development' %}"><span class="ic"><i class="bi bi-graph-up-arrow"></i></span><div class="v">{{ kpi.open_plans }}</div><div class="l">Development plans open</div><div class="s {% if kpi.reviews_due %}warn{% endif %}">{{ kpi.reviews_due }} review{{ kpi.reviews_due|pluralize }} due · {{ kpi.observations }} observations · {{ kpi.book_checks }} book checks</div></a>
+  </div>
+
+  <div class="db-grid">
+    <div class="db-card c8"><div class="db-card-h"><h3><i class="bi bi-graph-up"></i> Lesson plans &amp; notes, week by week</h3><a href="{% url 'quality:planning' %}">Tracker →</a></div>
+      {% if plan.trend %}<div class="db-card-b"><div class="db-chart" style="height:250px"><canvas id="chPlan"></canvas></div></div>
+      {% else %}<div class="db-empty"><i class="bi bi-journal"></i>No weeks due yet this term{% if not term %} — set the current term{% endif %}.</div>{% endif %}</div>
+
+    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-pie-chart"></i> Teachers at a glance</h3></div>
+      <div class="db-card-b"><div class="db-chart" style="height:210px"><canvas id="chRag"></canvas></div>
+        <div style="display:flex;gap:.35rem;flex-wrap:wrap;justify-content:center;margin-top:.6rem">
+          <a href="{% url 'quality:teachers' %}?band=green" class="rag green" style="text-decoration:none">{{ rag_counts.green }} doing well</a>
+          <a href="{% url 'quality:teachers' %}?band=amber" class="rag amber" style="text-decoration:none">{{ rag_counts.amber }} watch</a>
+          <a href="{% url 'quality:teachers' %}?band=red" class="rag red" style="text-decoration:none">{{ rag_counts.red }} need support</a>
+          {% if rag_counts.none %}<a href="{% url 'quality:teachers' %}?band=none" class="rag none" style="text-decoration:none">{{ rag_counts.none }} no evidence</a>{% endif %}</div></div></div>
+
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-life-preserver"></i> Teachers who need help</h3><a href="{% url 'quality:teachers' %}?band=red">All →</a></div>
+      {% for t in needs_support %}<a class="qa-row" href="{% url 'quality:teacher' t.staff.pk %}">
+        <span class="td-av" style="width:36px;height:36px;border-radius:11px;display:grid;place-items:center;font-weight:800;font-size:.78rem;background:rgba(239,68,68,.14);color:#fca5a5">{{ t.staff.full_name|slice:":2"|upper }}</span>
+        <div class="t"><b>{{ t.staff.full_name }}</b><span class="s">{% if t.missing %}{{ t.missing }} plan/note{{ t.missing|pluralize }} missing · {% endif %}{% if t.observation is not None %}lessons {{ t.observation }}% · {% endif %}{% if t.books is not None %}books {{ t.books }}%{% endif %}{% if t.support %} · <b style="display:inline;color:#7dd3fc">on a plan</b>{% endif %}</span></div>
+        <div class="qa-score" style="color:#fca5a5">{{ t.score }}</div></a>
+      {% empty %}<div class="qa-empty"><i class="bi bi-emoji-smile"></i> Nobody is below {{ cfg.amber_at }} right now.</div>{% endfor %}</div>
+
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-trophy"></i> Teachers doing well</h3><a href="{% url 'quality:teachers' %}">Full report →</a></div>
+      {% for t in top %}<a class="qa-row" href="{% url 'quality:teacher' t.staff.pk %}">
+        <span style="width:26px;text-align:center;font-weight:800;color:var(--slate2)">{{ forloop.counter }}</span>
+        <div class="t"><b>{{ t.staff.full_name }}</b><span class="s">{{ t.staff.get_role_display }}{% if t.compliance is not None %} · planning {{ t.compliance }}%{% endif %}{% if t.observation is not None %} · lessons {{ t.observation }}%{% endif %}</span></div>
+        <div class="qa-bar {{ t.rag }}" style="width:90px"><span style="width:{{ t.score }}%"></span></div><div class="qa-score" style="font-size:1.15rem;min-width:2.2rem;text-align:right">{{ t.score }}</div></a>
+      {% empty %}<div class="qa-empty">Scores appear once teachers have planning, observation or book-check evidence.</div>{% endfor %}</div>
+
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-diagram-3"></i> Planning by department</h3></div>
+      {% if departments %}<div class="db-card-b"><div class="db-chart" style="height:{% widthratio departments|length 1 34 %}px;min-height:160px"><canvas id="chDept"></canvas></div></div>
+      {% else %}<div class="db-empty"><i class="bi bi-diagram-3"></i>Set up departments (Teaching &amp; Learning › Departments) to compare them.</div>{% endif %}</div>
+
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-person-workspace"></i> HOD review speed</h3><a href="{% url 'quality:hods' %}">HOD monitoring →</a></div>
+      {% if hods %}<div class="db-card-b"><div class="db-chart" style="height:{% widthratio hods|length 1 38 %}px;min-height:160px"><canvas id="chHod"></canvas></div>
+        <p class="hint" style="margin:.5rem 0 0;font-size:.74rem">Average hours from a teacher's submission to the HOD's review. Target: {{ cfg.review_target_hours }} hours.</p></div>
+      {% else %}<div class="db-empty"><i class="bi bi-person-workspace"></i>No heads of department set yet.</div>{% endif %}</div>
+
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-eye"></i> Lessons: weakest areas first</h3><a href="{% url 'curriculum:observations' %}">Observations →</a></div>
+      {% if weak_areas %}<div class="db-card-b"><div class="db-chart" style="height:230px"><canvas id="chObs"></canvas></div>
+        <p class="hint" style="margin:.5rem 0 0;font-size:.74rem">Average observation score per area this term — the lowest are where training will help most.</p></div>
+      {% else %}<div class="db-empty"><i class="bi bi-eye"></i>No lesson observations this term yet.</div>{% endif %}</div>
+
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-book"></i> Books: weakest areas first</h3><a href="{% url 'quality:books' %}">Book inspection →</a></div>
+      {% if book_areas %}<div class="db-card-b"><div class="db-chart" style="height:230px"><canvas id="chBook"></canvas></div></div>
+      {% else %}<div class="db-empty"><i class="bi bi-book"></i>No book inspections this term yet.</div>{% endif %}</div>
+
+    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-calendar-check"></i> Development reviews due</h3><a href="{% url 'quality:development' %}">All →</a></div>
+      {% for p in plans_due %}<a class="qa-row" href="{% url 'quality:plan' p.pk %}"><div class="t"><b>{{ p.staff.full_name }}</b><span class="s">{{ p.area_labels|join:", "|truncatechars:60 }}</span></div>
+        <span class="qa-tag" {% if p.review_on < today %}style="background:rgba(239,68,68,.14);color:#fca5a5"{% endif %}>{{ p.review_on|date:"j M" }}</span></a>
+      {% empty %}<div class="qa-empty">No reviews due this week.</div>{% endfor %}</div>
+
+    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-mortarboard"></i> Coming training</h3><a href="{% url 'quality:training_new' %}">Arrange →</a></div>
+      {% for t in upcoming_training %}<a class="qa-row" href="{% url 'quality:training' t.pk %}"><div class="t"><b>{{ t.title }}</b><span class="s">{{ t.get_area_display }}{% if t.facilitator %} · {{ t.facilitator }}{% endif %}</span></div><span class="qa-tag">{{ t.date|date:"D j M" }}</span></a>
+      {% empty %}<div class="qa-empty">No training arranged.</div>{% endfor %}</div>
+
+    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-book-half"></i> Latest book inspections</h3></div>
+      {% for b in recent_books %}<a class="qa-row" href="{% url 'quality:book' b.pk %}"><div class="t"><b>{{ b.teacher.full_name }}</b><span class="s">{{ b.subject.name|default:"" }} {{ b.school_class.name|default:"" }} · {{ b.date|date:"j M" }}</span></div>
+        <span class="qa-cell {% if b.overall >= 75 %}ok{% elif b.overall >= 50 %}part{% else %}none{% endif %}">{{ b.overall }}%</span></a>
+      {% empty %}<div class="qa-empty">None yet.</div>{% endfor %}</div>
+  </div>
+</div>
+{{ plan.trend|json_script:"qa-trend" }}
+{{ departments|json_script:"qa-dept" }}
+{{ weak_areas|json_script:"qa-obs" }}
+{{ book_areas|json_script:"qa-book" }}
+<script>
+(function () {
+  function j(id) { var el = document.getElementById(id); return el ? JSON.parse(el.textContent) : []; }
+  var trend = j('qa-trend'), dept = j('qa-dept'), obs = j('qa-obs'), book = j('qa-book');
+  var hods = [{% for h in hods %}{n: "{{ h.hod.full_name|escapejs }}", t: {% if h.turnaround is not None %}{{ h.turnaround }}{% else %}null{% endif %}}{% if not forloop.last %}, {% endif %}{% endfor %}];
+  var target = {{ cfg.review_target_hours }};
+  function grad(ctx, a, b) { var g = ctx.createLinearGradient(0, 0, 0, 260); g.addColorStop(0, a); g.addColorStop(1, b); return g; }
+  var pct = {min: 0, max: 100, ticks: {callback: function (v) { return v + '%'; }}};
+  if (trend.length) dbChart('chPlan', {type: 'line', data: {labels: trend.map(function (r) { return 'Wk ' + r.week; }), datasets: [
+    {label: 'Submitted', data: trend.map(function (r) { return r.submitted; }), borderColor: '#38bdf8', tension: .35, fill: true,
+     backgroundColor: function (c) { return grad(c.chart.ctx, 'rgba(56,189,248,.35)', 'rgba(56,189,248,0)'); }},
+    {label: 'On time', data: trend.map(function (r) { return r.on_time; }), borderColor: '#a78bfa', tension: .35},
+    {label: 'Approved by HOD', data: trend.map(function (r) { return r.approved; }), borderColor: '#34d399', tension: .35}]},
+    options: {scales: {y: pct}, plugins: {legend: {display: true, position: 'bottom', labels: {boxWidth: 10}}}}});
+  dbChart('chRag', {type: 'doughnut', data: {labels: ['Doing well', 'Watch', 'Needs support', 'No evidence'], datasets: [{
+    data: [{{ rag_counts.green }}, {{ rag_counts.amber }}, {{ rag_counts.red }}, {{ rag_counts.none }}],
+    backgroundColor: ['#34d399', '#fbbf24', '#f87171', 'rgba(148,163,184,.35)'], borderWidth: 0}]}, options: {cutout: '68%'}});
+  if (dept.length) dbChart('chDept', {type: 'bar', data: {labels: dept.map(function (r) { return r.name; }), datasets: [{
+    data: dept.map(function (r) { return r.compliance; }),
+    backgroundColor: dept.map(function (r) { return r.compliance >= 85 ? '#34d399' : r.compliance >= 60 ? '#fbbf24' : '#f87171'; })}]},
+    options: {indexAxis: 'y', scales: {x: pct}}});
+  if (hods.length) dbChart('chHod', {type: 'bar', data: {labels: hods.map(function (h) { return h.n; }), datasets: [{
+    data: hods.map(function (h) { return h.t; }),
+    backgroundColor: hods.map(function (h) { return h.t === null ? 'rgba(148,163,184,.4)' : h.t <= target ? '#34d399' : h.t <= target * 2 ? '#fbbf24' : '#f87171'; })}]},
+    options: {indexAxis: 'y', scales: {x: {beginAtZero: true, ticks: {callback: function (v) { return v + 'h'; }}}}}});
+  function areas(id, rows) { if (rows.length) dbChart(id, {type: 'bar', data: {labels: rows.map(function (r) { return r.criterion.length > 34 ? r.criterion.slice(0, 33) + '…' : r.criterion; }), datasets: [{
+    data: rows.map(function (r) { return r.avg; }), backgroundColor: rows.map(function (r) { return r.avg >= 75 ? '#34d399' : r.avg >= 60 ? '#fbbf24' : '#f87171'; })}]},
+    options: {indexAxis: 'y', scales: {x: pct}}}); }
+  areas('chObs', obs); areas('chBook', book);
+})();
+</script>
+{% endblock %}

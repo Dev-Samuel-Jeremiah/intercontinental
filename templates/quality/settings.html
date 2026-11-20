@@ -1,0 +1,23 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Quality assurance settings{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<div class="fin-head"><div><div class="fin-eyebrow">Settings</div><h1 class="fin-title">Quality assurance <em>settings</em></h1>
+  <p class="fin-sub">What teachers submit and when, how fast HODs should review, the rating bands, and the book inspection and HOD review forms.</p></div></div>
+<form method="post" class="fin-grid" style="grid-template-columns:minmax(0,1fr) minmax(0,1fr)">{% csrf_token %}
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-journal-check"></i> Lesson plans &amp; notes</h3></div><div class="panel-b fin-form" style="display:grid;gap:.8rem">
+    <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="expect_plans" value="1" style="width:auto"{% if cfg.expect_plans %} checked{% endif %}> Teachers submit a lesson <b>plan</b> each week</label>
+    <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="expect_notes" value="1" style="width:auto"{% if cfg.expect_notes %} checked{% endif %}> Teachers submit a lesson <b>note</b> each week</label>
+    <div><label>Due</label><select name="due_offset">{% for v, l in due_choices %}<option value="{{ v }}"{% if cfg.due_offset == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div><label>HODs review within (hours)</label><input type="number" name="review_target_hours" value="{{ cfg.review_target_hours }}" min="1" max="336"></div>
+  </div></div>
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-speedometer"></i> Rating bands (QA score 0–100)</h3></div><div class="panel-b fin-form" style="display:grid;gap:.8rem">
+    <div class="row2"><div><label>"Doing well" from</label><input type="number" name="green_at" value="{{ cfg.green_at }}" min="1" max="100"></div><div><label>"Needs support" below</label><input type="number" name="amber_at" value="{{ cfg.amber_at }}" min="1" max="99"></div></div>
+    <p class="hint" style="margin:0">Between the two is "Watch". The score weighs lesson plans &amp; notes 35%, observations 30%, book inspections 20% and appraisal 15% — using only the evidence a teacher has.</p>
+  </div></div>
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-book"></i> Book inspection areas</h3></div><div class="panel-b fin-form"><textarea name="book_criteria" rows="9">{{ cfg.book_criteria }}</textarea><span class="hint">One per line, each scored 1–4.</span></div></div>
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-diagram-3"></i> HOD review areas</h3></div><div class="panel-b fin-form"><textarea name="hod_criteria" rows="9">{{ cfg.hod_criteria }}</textarea><span class="hint">One per line, each scored 1–4.</span></div></div>
+  <div><button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2"></i> Save settings</button></div>
+</form>
+{% endblock %}

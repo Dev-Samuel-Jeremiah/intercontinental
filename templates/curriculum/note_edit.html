@@ -10,6 +10,9 @@
 {% if not pairs %}<div class="panel"><div class="empty"><i class="bi bi-person-x"></i><p>You aren't assigned to teach any subject yet. Ask an administrator to assign your subjects and classes.</p></div></div>
 {% else %}
 <form method="post" enctype="multipart/form-data" class="fin-form panel" style="padding:1.2rem">{% csrf_token %}
+  <div><label>This is a</label><div style="display:flex;gap:.4rem;flex-wrap:wrap">
+    {% for code, label in kinds %}<label style="display:flex;gap:.4rem;align-items:center;padding:.45rem .8rem;border:1px solid var(--rim2);border-radius:10px;cursor:pointer;margin:0;font-weight:600;color:var(--white)"><input type="radio" name="kind" value="{{ code }}" style="width:auto" {% if note and note.kind == code or not note and code == default_kind %}checked{% endif %}> {{ label }}</label>{% endfor %}</div>
+    <span class="hint">Your head of department reviews both. A lesson plan sets out the objectives and steps; a lesson note is the content you teach.</span></div>
   <div class="row2"><div><label>Subject and class</label><select id="pair" required>
       {% for s, c in pairs %}<option value="{{ s.id }}:{{ c.id }}" {% if note and note.subject_id == s.id and note.school_class_id == c.id %}selected{% endif %}>{{ c.name }} · {{ s.name }}</option>{% endfor %}</select>
       <input type="hidden" name="subject" id="sub"><input type="hidden" name="school_class" id="cls"></div>

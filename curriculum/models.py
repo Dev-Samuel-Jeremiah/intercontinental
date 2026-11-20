@@ -92,6 +92,9 @@ class LessonNote(TenantModelMixin, models.Model):
     STATUSES = [(DRAFT, 'Draft'), (SUBMITTED, 'Waiting for review'), (APPROVED, 'Approved'),
                 (RETURNED, 'Sent back for changes')]
 
+    PLAN, NOTE = 'PLAN', 'NOTE'
+    KINDS = [(PLAN, 'Lesson plan'), (NOTE, 'Lesson note')]
+    kind = models.CharField(max_length=4, choices=KINDS, default=NOTE)
     teacher = models.ForeignKey('users.Staff', on_delete=models.CASCADE, related_name='lesson_notes')
     subject = models.ForeignKey('users.Subject', on_delete=models.CASCADE, related_name='lesson_notes')
     school_class = models.ForeignKey('users.Class', on_delete=models.CASCADE, related_name='lesson_notes')
@@ -105,6 +108,8 @@ class LessonNote(TenantModelMixin, models.Model):
     attachment = models.FileField(upload_to=_upload, storage=_private, blank=True, null=True)
     status = models.CharField(max_length=9, choices=STATUSES, default=DRAFT)
     submitted_at = models.DateTimeField(null=True, blank=True)
+    first_submitted_at = models.DateTimeField(null=True, blank=True, help_text='When it was first sent to the HOD')
+    returns = models.PositiveSmallIntegerField(default=0, help_text='Times the HOD sent it back')
     reviewed_by = models.ForeignKey('users.Staff', on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name='lesson_notes_reviewed')
     reviewed_at = models.DateTimeField(null=True, blank=True)

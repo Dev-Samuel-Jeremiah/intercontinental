@@ -1,0 +1,28 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ t.title }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<p><a class="fin-btn fin-btn-sm" href="{% url 'quality:development' %}"><i class="bi bi-arrow-left"></i> Staff development</a></p>
+<div class="fin-head"><div><div class="fin-eyebrow">Training · {{ t.get_area_display }}</div><h1 class="fin-title">{{ t.title }}</h1>
+  <p class="fin-sub">{{ t.date|date:"l j F Y" }}{% if t.time %} · {{ t.time }}{% endif %}{% if t.venue %} · {{ t.venue }}{% endif %}{% if t.facilitator %} · {{ t.facilitator }}{% endif %} · {{ t.hours }} h</p></div></div>
+{% if t.description %}<div class="panel" style="padding:1rem 1.1rem;margin-bottom:1.2rem;white-space:pre-line">{{ t.description }}</div>{% endif %}
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-people"></i> Staff ({{ seats|length }})</h3>
+    {% if seats %}<form method="post">{% csrf_token %}<button class="fin-btn fin-btn-sm" name="action" value="all_attended">Mark everyone attended</button></form>{% endif %}</div>
+    {% for s in seats %}<div class="qa-row"><div class="t"><b>{{ s.staff.full_name }}</b><span class="s">{{ s.reason|default:"" }}{% if s.reflection %} · “{{ s.reflection|truncatechars:80 }}”{% endif %}</span></div>
+      <form method="post" style="display:flex;gap:.3rem;align-items:center">{% csrf_token %}<input type="hidden" name="action" value="mark"><input type="hidden" name="seat" value="{{ s.pk }}">
+        <select name="status" style="width:auto;padding:.3rem .5rem;border-radius:8px;background:rgba(0,0,0,.25);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.78rem">{% for v, l in statuses %}<option value="{{ v }}"{% if s.status == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+        <select name="impact" title="Impact 1–5" style="width:auto;padding:.3rem .5rem;border-radius:8px;background:rgba(0,0,0,.25);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.78rem"><option value="">Impact</option>{% for i in "12345" %}<option value="{{ i }}"{% if s.impact|stringformat:'s' == i %} selected{% endif %}>{{ i }}/5</option>{% endfor %}</select>
+        <button class="fin-btn fin-btn-sm" type="submit">Save</button></form></div>
+    {% empty %}<div class="qa-empty">Nobody invited yet.</div>{% endfor %}</div>
+  <div style="display:grid;gap:1.2rem;align-content:start">
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-person-plus"></i> Recommend to more staff</h3></div>
+      <form method="post" class="panel-b fin-form" style="display:grid;gap:.6rem">{% csrf_token %}<input type="hidden" name="action" value="recommend">
+        <select name="staff" multiple size="7">{% for s in others %}<option value="{{ s.pk }}">{{ s.full_name }}</option>{% endfor %}</select>
+        <input name="reason" maxlength="255" placeholder="Why (sent to them)">
+        <button class="fin-btn fin-btn-gold" type="submit">Recommend</button></form></div>
+    <form method="post">{% csrf_token %}<button class="fin-btn fin-btn-sm" name="action" value="delete" style="color:#fca5a5" onclick="return confirm('Remove this training?')"><i class="bi bi-trash3"></i> Remove training</button></form>
+  </div>
+</div>
+{% endblock %}

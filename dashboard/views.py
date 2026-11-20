@@ -41,8 +41,10 @@ def dashboard_router(request):
             return redirect('dashboard:admin')
         if staff.role == 'PROPRIETOR':
             return redirect('dashboard:proprietor')
-        if staff.role == 'TEACHER':
+        if staff.role in ('TEACHER', 'HOD'):         # a head of department teaches: the teacher's day + HOD desk
             return redirect('dashboard:teacher')
+        if staff.role == 'QA':
+            return redirect('quality:dashboard')
         return redirect('dashboard:admin')
 
     student = user.student  # uses tenant-scoped property on User
@@ -118,7 +120,7 @@ def super_admin_dashboard(request):
         'total_users':     User.objects.filter(tenant=request.tenant).count(),
         'total_students':  total_students,
         'total_staff':     staff.count(),
-        'total_teachers':  staff.filter(role='TEACHER').count(),
+        'total_teachers':  staff.filter(role__in=('TEACHER', 'HOD', 'QA')).count(),
         'total_subjects':  Subject.objects.count(),
         'total_classes':   total_classes,
         'total_exams':     exams.count(),
@@ -164,7 +166,7 @@ def admin_dashboard(request):
     staff = request.user.staff
     if request.user.is_superuser:                  # administrators: the Command Centre (only it can show it to them,
         return redirect('dashboard:super_admin')   # so an account not yet made an administrator stays here — no loop)
-    if staff is None or staff.role == 'TEACHER':
+    if staff is None or staff.role in ('TEACHER', 'HOD', 'QA'):
         return redirect('dashboard:router')
 
     from users.models import User, Student, Staff, Subject, Class

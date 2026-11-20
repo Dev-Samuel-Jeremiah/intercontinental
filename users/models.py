@@ -180,8 +180,12 @@ class CurrentStaffManager(TenantManager):
 class Staff(TenantModelMixin, models.Model):
     ROLE_CHOICES = [
         ('ADMIN','Administrator'),('PROPRIETOR','Proprietor / Proprietress'),('TEACHER','Teacher'),
+        ('HOD','Head of Department'),('QA','Quality Assurance'),
         ('ACCOUNT','Account Officer'),('LIB','Librarian'),
     ]
+    # Everyone who teaches (pick lists for timetables, allocation, cover…): heads of department and quality
+    # assurance officers are teachers too
+    TEACHING_ROLES = ('TEACHER', 'HOD', 'QA', 'ADMIN')
     user      = models.ForeignKey(User, on_delete=models.CASCADE, related_name='staff_profiles')
     full_name = models.CharField(max_length=255)
     role      = models.CharField(max_length=20, choices=ROLE_CHOICES, default='TEACHER')

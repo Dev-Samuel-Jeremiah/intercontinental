@@ -1,0 +1,19 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Book inspection — {{ b.teacher.full_name }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<p><a class="fin-btn fin-btn-sm" href="{% if own %}{% url 'quality:mine' %}{% else %}{% url 'quality:books' %}{% endif %}"><i class="bi bi-arrow-left"></i> {% if own %}My development{% else %}Book inspection{% endif %}</a></p>
+<div class="fin-head"><div><div class="fin-eyebrow">Book inspection · {{ b.date|date:"j M Y" }}</div><h1 class="fin-title">{{ b.teacher.full_name }} <em>{{ b.overall }}%</em></h1>
+  <p class="fin-sub">{{ b.school_class.name|default:"" }} {{ b.subject.name|default:"" }} · {{ b.books_seen }} books · by {{ b.inspector.staff.full_name|default:b.inspector.get_full_name|default:b.inspector.username }}{% if b.follow_up_on %} · follow-up {{ b.follow_up_on|date:"j M" }}{% endif %}</p></div></div>
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)">
+  <div class="panel"><div class="panel-h"><h3>Scores</h3></div><div class="panel-b">{% include "quality/_score_view.html" with items=b.scores %}</div></div>
+  <div style="display:grid;gap:1.2rem;align-content:start">
+    {% if b.strengths %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-hand-thumbs-up"></i> Strengths</h3></div><div class="panel-b" style="white-space:pre-line">{{ b.strengths }}</div></div>{% endif %}
+    {% if b.improvements %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-arrow-up-right-circle"></i> To improve</h3></div><div class="panel-b" style="white-space:pre-line">{{ b.improvements }}</div></div>{% endif %}
+    {% if own %}{% if b.acknowledged_at %}<p class="hint">You read this on {{ b.acknowledged_at|date:"j M Y" }}.</p>{% else %}<form method="post">{% csrf_token %}<button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2"></i> I have read this feedback</button></form>{% endif %}
+    {% elif b.acknowledged_at %}<p class="hint">{{ b.teacher.full_name }} read this on {{ b.acknowledged_at|date:"j M Y" }}.</p>{% endif %}
+    {% if not own %}<a class="fin-btn" href="{% url 'quality:plan_new' %}?staff={{ b.teacher.pk }}&area=ASSESSMENT&reason=Book+inspection+{{ b.date|date:'j+M+Y' }}%3A+{{ b.overall }}%25"><i class="bi bi-graph-up-arrow"></i> Start a development plan</a>{% endif %}
+  </div>
+</div>
+{% endblock %}

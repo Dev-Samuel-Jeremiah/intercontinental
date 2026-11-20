@@ -1,0 +1,33 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Staff development{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Quality assurance</div>
+  <h1 class="fin-title">Staff <em>development</em></h1>
+  <p class="fin-sub">Development plans for staff who need help in particular areas — targets, support and a coach, reviewed regularly — and training sessions (CPD) recommended to the right people.</p>
+</div><div style="display:flex;gap:.4rem;flex-wrap:wrap"><a class="fin-btn fin-btn-gold" href="#start"><i class="bi bi-plus-lg"></i> Development plan</a><a class="fin-btn fin-btn-gold" href="{% url 'quality:training_new' %}"><i class="bi bi-plus-lg"></i> Training</a></div></div>
+{% include "quality/_nav.html" %}
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+  <div class="panel">
+    <div class="panel-h"><h3><i class="bi bi-graph-up-arrow"></i> Development plans</h3>
+      <div style="display:flex;gap:.3rem"><a class="fin-btn fin-btn-sm{% if show == 'open' %} fin-btn-gold{% endif %}" href="?show=open">In progress</a><a class="fin-btn fin-btn-sm{% if show != 'open' %} fin-btn-gold{% endif %}" href="?show=closed">Finished</a></div></div>
+    {% paginate plans 25 %}{% for p in plans %}<a class="qa-row" href="{% url 'quality:plan' p.pk %}">
+      <div class="t"><b>{{ p.staff.full_name }}</b><span class="s">{{ p.area_labels|join:", " }}{% if p.coach %} · coach {{ p.coach.full_name }}{% endif %}</span></div>
+      {% if p.open %}<span class="qa-tag"{% if p.review_on < today %} style="background:rgba(239,68,68,.14);color:#fca5a5"{% endif %}>Review {{ p.review_on|date:"j M" }}</span>{% else %}<span class="qa-tag">{{ p.get_status_display }}</span>{% endif %}</a>
+    {% empty %}<div class="qa-empty">{% if show == 'open' %}No development plans in progress.{% else %}None finished yet.{% endif %}</div>{% endfor %}{% pager %}
+  </div>
+  <div style="display:grid;gap:1.2rem;align-content:start">
+    <div class="panel" id="start"><div class="panel-h"><h3><i class="bi bi-person-plus"></i> Start a development plan</h3></div>
+      <form method="get" action="{% url 'quality:plan_new' %}" class="panel-b fin-form" style="display:grid;gap:.6rem">
+        <label>Member of staff</label><select name="staff" required>{% for s in staff %}<option value="{{ s.pk }}">{{ s.full_name }}</option>{% endfor %}</select>
+        <button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-arrow-right"></i> Next</button></form></div>
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-mortarboard"></i> Coming training</h3></div>
+      {% for t in upcoming %}<a class="qa-row" href="{% url 'quality:training' t.pk %}"><div class="t"><b>{{ t.title }}</b><span class="s">{{ t.get_area_display }} · {{ t.seats.count }} invited</span></div><span class="qa-tag">{{ t.date|date:"D j M" }}</span></a>
+      {% empty %}<div class="qa-empty">None arranged. <a href="{% url 'quality:training_new' %}">Arrange training →</a></div>{% endfor %}</div>
+    {% if past %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-clock-history"></i> Past training</h3></div>
+      {% for t in past %}<a class="qa-row" href="{% url 'quality:training' t.pk %}"><div class="t"><b>{{ t.title }}</b><span class="s">{{ t.date|date:"j M Y" }}</span></div></a>{% endfor %}</div>{% endif %}
+  </div>
+</div>
+{% endblock %}

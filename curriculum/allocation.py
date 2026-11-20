@@ -50,7 +50,7 @@ def loads(tenant):
     for a in StaffSubjectClass.objects.filter(tenant=tenant).select_related('subject', 'school_class'):
         pairs[a.staff_id].append(a)
     out = []
-    for staff in Staff.objects.filter(tenant=tenant, role__in=('TEACHER', 'ADMIN')).order_by('full_name'):
+    for staff in Staff.objects.filter(tenant=tenant, role__in=('TEACHER', 'HOD', 'QA', 'ADMIN')).order_by('full_name'):
         mine = pairs.get(staff.id, [])
         n_periods = periods.get(staff.id, 0)
         heavy = n_periods > HEAVY_PERIODS if tt else len(mine) > HEAVY_ALLOCATIONS

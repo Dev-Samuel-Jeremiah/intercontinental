@@ -1,0 +1,21 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Review — {{ hod.full_name }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<p><a class="fin-btn fin-btn-sm" href="{% url 'quality:hods' %}"><i class="bi bi-arrow-left"></i> HOD monitoring</a></p>
+<div class="fin-head"><div><div class="fin-eyebrow">Department review</div><h1 class="fin-title">{{ hod.full_name }}</h1>
+  {% if m %}<p class="fin-sub">This term: {{ m.pending }} waiting ({{ m.overdue }} overdue) · average review {% if m.turnaround is not None %}{{ m.turnaround }}h{% else %}—{% endif %} · {{ m.observations }} observations · {{ m.books }} book checks · department planning {% if m.dept_compliance is not None %}{{ m.dept_compliance }}%{% else %}—{% endif %}</p>{% endif %}</div></div>
+<form method="post" class="fin-grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">{% csrf_token %}<input type="hidden" name="hod" value="{{ hod.pk }}">
+  {% include "quality/_score_form.html" %}
+  <div class="panel"><div class="panel-b fin-form" style="display:grid;gap:.7rem">
+    {% if departments %}<div><label>Department</label><select name="department">{% for d in departments %}<option value="{{ d.pk }}">{{ d.name }}</option>{% endfor %}</select></div>{% endif %}
+    <div><label>Date</label><input type="date" name="date" value="{{ today|date:'Y-m-d' }}"></div>
+    <div><label>Strengths</label><textarea name="strengths" rows="3"></textarea></div>
+    <div><label>Actions for the HOD</label><textarea name="actions" rows="4" placeholder="One action per line, with a date"></textarea></div>
+    <div><label>Follow-up on <span class="hint">(optional)</span></label><input type="date" name="follow_up_on"></div>
+    <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="shared" value="1" checked style="width:auto"> Share with {{ hod.full_name }}</label>
+    <button class="fin-btn fin-btn-gold" type="submit" style="justify-content:center"><i class="bi bi-check2"></i> Save review</button>
+  </div></div>
+</form>
+{% endblock %}

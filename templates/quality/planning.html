@@ -1,0 +1,38 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Lesson plans & notes tracker{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Quality assurance</div>
+  <h1 class="fin-title">Lesson plans &amp; notes <em>tracker</em></h1>
+  <p class="fin-sub">Every teacher is expected to send their HOD {% if cfg.expect_plans and cfg.expect_notes %}a lesson plan and a lesson note{% elif cfg.expect_plans %}a lesson plan{% else %}a lesson note{% endif %} for each class and subject they teach, each week, by {{ cfg.due_label }}. {% if term %}{{ term.name }}: weeks {% if plan.weeks %}1–{{ plan.weeks|last }}{% else %}none due yet{% endif %}.{% endif %}</p>
+</div></div>
+{% include "quality/_nav.html" %}
+<form method="get" style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:1rem">
+  <select name="dept" onchange="this.form.submit()" style="padding:.5rem .8rem;border-radius:10px;background:var(--surface2);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.85rem"><option value="">All departments</option>{% for d in departments %}<option value="{{ d.pk }}"{% if dept and dept.pk == d.pk %} selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
+  <select name="show" onchange="this.form.submit()" style="padding:.5rem .8rem;border-radius:10px;background:var(--surface2);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.85rem">
+    <option value="all">Every teacher</option><option value="missing"{% if show == 'missing' %} selected{% endif %}>With missing work</option><option value="late"{% if show == 'late' %} selected{% endif %}>Who submitted late</option></select>
+</form>
+<div class="panel">
+  <div style="overflow-x:auto"><table class="tbl">
+    <thead><tr><th>Teacher</th><th class="num">Expected</th><th class="num">Submitted</th><th class="num">On time</th><th class="num">Late</th><th class="num">Approved</th><th class="num">Returned</th><th class="num">Waiting</th><th class="num">Missing</th><th>Submitted</th></tr></thead>
+    <tbody>{% paginate rows 40 %}{% for r in rows %}<tr>
+      <td class="name"><a href="{% url 'quality:teacher' r.staff.pk %}" style="color:inherit">{{ r.staff.full_name }}</a><br><small class="hint">{{ r.staff.get_role_display }} · {{ r.pairs }} class-subject{{ r.pairs|pluralize }}</small></td>
+      <td class="num">{{ r.expected }}</td><td class="num">{{ r.submitted }}</td><td class="num">{{ r.on_time }}</td>
+      <td class="num"{% if r.late %} style="color:#fbbf24"{% endif %}>{{ r.late }}</td><td class="num">{{ r.approved }}</td>
+      <td class="num">{{ r.returned }}</td><td class="num">{{ r.waiting }}</td>
+      <td class="num"{% if r.missing %} style="color:#fca5a5;font-weight:800"{% endif %}>{{ r.missing }}</td>
+      <td style="min-width:130px"><div style="display:flex;gap:.45rem;align-items:center"><div class="qa-bar {% if r.compliance >= 85 %}green{% elif r.compliance >= 60 %}amber{% else %}red{% endif %}" style="flex:1"><span style="width:{{ r.compliance|default:0 }}%"></span></div><b style="color:var(--white);font-size:.8rem">{% if r.compliance is not None %}{{ r.compliance }}%{% else %}—{% endif %}</b></div></td>
+    </tr>{% empty %}<tr><td colspan="10" class="empty">{% if not term %}Set the current term first.{% elif not plan.weeks %}No week's plans are due yet.{% else %}No teachers with classes and subjects allocated.{% endif %}</td></tr>{% endfor %}</tbody>
+  </table></div>{% pager %}
+</div>
+{% if missing %}
+<div class="panel" style="margin-top:1.2rem">
+  <div class="panel-h"><h3><i class="bi bi-exclamation-triangle"></i> Not submitted ({{ missing|length }}{% if missing|length >= 400 %}+{% endif %})</h3></div>
+  <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Teacher</th><th>Class</th><th>Subject</th><th>Week</th><th>What</th></tr></thead><tbody>
+    {% paginate missing 50 key="mp" %}{% for m in missing %}<tr><td class="name">{{ m.staff.full_name }}</td><td>{{ m.class }}</td><td>{{ m.subject }}</td><td>Week {{ m.week }}</td><td><span class="qa-tag">{{ m.kind }}</span></td></tr>{% endfor %}
+  </tbody></table></div>{% pager key="mp" %}
+</div>
+{% endif %}
+{% endblock %}

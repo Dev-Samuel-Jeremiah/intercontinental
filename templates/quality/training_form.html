@@ -1,0 +1,20 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Arrange training{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<p><a class="fin-btn fin-btn-sm" href="{% url 'quality:development' %}"><i class="bi bi-arrow-left"></i> Staff development</a></p>
+<div class="fin-head"><div><div class="fin-eyebrow">Staff development</div><h1 class="fin-title">Arrange <em>training</em></h1></div></div>
+<form method="post" class="panel fin-form" style="padding:1.2rem;display:grid;gap:.9rem">{% csrf_token %}
+  <div class="row2"><div><label>Title</label><input name="title" required maxlength="160" placeholder="e.g. Questioning to check understanding"></div>
+    <div><label>Area</label><select name="area">{% for code, label in areas %}<option value="{{ code }}">{{ label }}</option>{% endfor %}</select></div></div>
+  <div class="row2"><div><label>Date</label><input type="date" name="date" value="{{ today|date:'Y-m-d' }}" required></div><div><label>Time</label><input name="time" maxlength="40" placeholder="e.g. 2:30 – 4:00 pm"></div></div>
+  <div class="row2"><div><label>Venue</label><input name="venue" maxlength="120"></div><div><label>Facilitator</label><input name="facilitator" maxlength="120"></div></div>
+  <div class="row2"><div><label>Hours</label><input type="number" name="hours" value="1.5" step="0.5" min="0.5"></div><div></div></div>
+  <div><label>What it covers</label><textarea name="description" rows="3"></textarea></div>
+  <div><label>Recommend it to</label><select name="staff" multiple size="8">{% for s in staff %}<option value="{{ s.pk }}"{% if s.pk|stringformat:'s' in chosen %} selected{% endif %}>{{ s.full_name }} · {{ s.get_role_display }}</option>{% endfor %}</select>
+    <span class="hint">Hold Ctrl (or press long on a phone) to choose several. You can add more later.</span></div>
+  <div><label>Why (sent to them)</label><input name="reason" maxlength="255" placeholder="e.g. Recommended after your last observation"></div>
+  <button class="fin-btn fin-btn-gold" type="submit" style="justify-self:start"><i class="bi bi-check2"></i> Arrange training</button>
+</form>
+{% endblock %}

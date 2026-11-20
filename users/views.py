@@ -1972,7 +1972,7 @@ def advanced_subject_assignment(request):
 
     # ── GET: Build context ─────────────────────────────────────────────────
     teachers = Staff.objects.select_related('user').filter(
-        role__in=['TEACHER', 'ADMIN']
+        role__in=['TEACHER', 'HOD', 'QA', 'ADMIN']
     ).order_by('full_name')
 
     classes  = Class.objects.all().order_by('name')

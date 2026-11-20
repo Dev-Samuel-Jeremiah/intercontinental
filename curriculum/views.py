@@ -287,6 +287,7 @@ def note_edit(request, pk=None):
                       .select_related('scheme__subject', 'scheme__school_class') if term else [])
             return render(request, 'curriculum/note_edit.html', {
                 'note': draft, 'term': term, 'pairs': pairs, 'week': draft.week, 'topics': topics, 'ai_draft': True,
+                'kinds': LessonNote.KINDS, 'default_kind': LessonNote.NOTE,
                 'minutes': request.POST.get('minutes') or 40})
     elif request.method == 'POST':
         try:
@@ -299,6 +300,7 @@ def note_edit(request, pk=None):
             note = note or LessonNote(tenant=request.tenant, teacher=staff, term=term)
             note.subject, note.school_class = subject, school_class
             note.week = max(1, min(16, int(request.POST.get('week') or 1)))
+            note.kind = request.POST.get('kind') if request.POST.get('kind') in dict(LessonNote.KINDS) else note.kind
             note.title = (request.POST.get('title') or '').strip()[:200]
             note.objectives = (request.POST.get('objectives') or '').strip()
             note.content = (request.POST.get('content') or '').strip()
@@ -324,6 +326,8 @@ def note_edit(request, pk=None):
               .select_related('scheme__subject', 'scheme__school_class') if term else [])
     return render(request, 'curriculum/note_edit.html', {
         'note': note, 'term': term, 'pairs': pairs, 'week': note.week if note else week, 'topics': topics,
+        'kinds': LessonNote.KINDS, 'default_kind': request.GET.get('kind') if request.GET.get('kind') in
+        dict(LessonNote.KINDS) else LessonNote.NOTE,
     })
 
 
@@ -613,6 +617,6 @@ def allocation(request):
     grid = alloc.matrix(request.tenant)
     return render(request, 'curriculum/allocation.html', {
         **grid, 'load': alloc.loads(request.tenant), 'can_manage': can_manage(request.user),
-        'teachers': Staff.objects.filter(tenant=request.tenant, role__in=('TEACHER', 'ADMIN')).order_by('full_name'),
+        'teachers': Staff.objects.filter(tenant=request.tenant, role__in=('TEACHER', 'HOD', 'QA', 'ADMIN')).order_by('full_name'),
         'heavy_periods': alloc.HEAVY_PERIODS, 'heavy_allocations': alloc.HEAVY_ALLOCATIONS,
     })

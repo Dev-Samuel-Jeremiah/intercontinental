@@ -82,7 +82,7 @@ def free_teachers(slot, day):
     teaching_today = Counter(_timetable_slots(tenant, day).values_list('teacher_id', flat=True))
     rows = [{'staff': s, 'subject_teacher': s.id in knows, 'recent_covers': recent.get(s.id, 0),
              'lessons_today': teaching_today.get(s.id, 0)}
-            for s in Staff.objects.filter(tenant=tenant, role__in=('TEACHER', 'ADMIN')).exclude(id__in=busy)]
+            for s in Staff.objects.filter(tenant=tenant, role__in=('TEACHER', 'HOD', 'QA', 'ADMIN')).exclude(id__in=busy)]
     rows.sort(key=lambda r: (not r['subject_teacher'], r['recent_covers'], r['lessons_today'], r['staff'].full_name))
     return rows
 
@@ -161,6 +161,8 @@ def may_observe(user, teacher, subject=None):
     me = getattr(user, 'staff', None)
     if not me or me.id == teacher.id:
         return False
+    if me.role == 'QA':                                     # quality assurance observes every teacher
+        return True
     heads = hod_subject_ids(me)
     if subject is not None:
         return subject.id in heads

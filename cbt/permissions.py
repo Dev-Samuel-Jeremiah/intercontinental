@@ -14,7 +14,7 @@ def is_teacher(user):
     return (
         user.is_authenticated and
         getattr(user, 'staff', None) is not None and
-        user.staff.role == 'TEACHER'
+        user.staff.role in ('TEACHER', 'HOD', 'QA')
     )
 
 

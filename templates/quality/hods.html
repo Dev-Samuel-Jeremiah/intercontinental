@@ -1,0 +1,31 @@
+{% extends "dashboard/base.html" %}
+{% block title %}HOD monitoring{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Quality assurance</div>
+  <h1 class="fin-title">Heads of department <em>monitoring</em></h1>
+  <p class="fin-sub">Are HODs doing their job well? Their review queue and speed (target {{ cfg.review_target_hours }} hours), the observations and book checks they carry out, and their department's planning — plus QA's own department reviews.</p>
+</div></div>
+{% include "quality/_nav.html" %}
+<div class="panel"><div style="overflow-x:auto"><table class="tbl">
+  <thead><tr><th>Head of department</th><th>Rating</th><th class="num">Waiting</th><th class="num">Oldest</th><th class="num">Overdue</th><th class="num">Avg review time</th><th class="num">Reviewed on time</th><th class="num">Observations</th><th class="num">Book checks</th><th class="num">Dept planning</th><th class="num">Last QA review</th><th></th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td class="name">{{ r.hod.full_name }}<br><small class="hint">{% for d in r.departments %}{{ d.name }}{% if not forloop.last %}, {% endif %}{% endfor %} · {{ r.teachers }} teacher{{ r.teachers|pluralize }}</small></td>
+    <td>{% include "quality/_rag.html" with rag=r.rag %}{% if r.score is not None %} <b style="color:var(--white)">{{ r.score }}</b>{% endif %}</td>
+    <td class="num">{{ r.pending }}</td><td class="num"{% if r.oldest and r.oldest > cfg.review_target_hours %} style="color:#fca5a5"{% endif %}>{% if r.oldest is not None %}{{ r.oldest }}h{% else %}—{% endif %}</td>
+    <td class="num"{% if r.overdue %} style="color:#fca5a5;font-weight:800"{% endif %}>{{ r.overdue }}</td>
+    <td class="num">{% if r.turnaround is not None %}{{ r.turnaround }}h{% else %}—{% endif %}</td>
+    <td class="num">{% if r.on_time_reviews is not None %}{{ r.on_time_reviews }}%{% else %}—{% endif %}<br><small class="hint">{{ r.reviewed }} reviewed</small></td>
+    <td class="num">{{ r.observations }}</td><td class="num">{{ r.books }}</td>
+    <td class="num">{% if r.dept_compliance is not None %}{{ r.dept_compliance }}%{% else %}—{% endif %}</td>
+    <td class="num">{% if r.last_review %}<a href="{% url 'quality:hod_review' r.last_review.pk %}">{{ r.last_review.overall }}%</a><br><small class="hint">{{ r.last_review.date|date:"j M" }}</small>{% else %}—{% endif %}</td>
+    <td><a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'quality:hod_review_new' %}?hod={{ r.hod.pk }}">Review</a></td>
+  </tr>{% empty %}<tr><td colspan="12" class="empty">No heads of department yet. Set each department's head under Teaching &amp; Learning › Departments (and give them the "Head of Department" role).</td></tr>{% endfor %}</tbody>
+</table></div></div>
+<div class="panel" style="margin-top:1.2rem"><div class="panel-h"><h3><i class="bi bi-clipboard2-pulse"></i> Department reviews</h3></div>
+  {% for r in reviews %}<a class="qa-row" href="{% url 'quality:hod_review' r.pk %}"><div class="t"><b>{{ r.hod.full_name }}</b><span class="s">{{ r.department.name|default:"" }} · {{ r.date|date:"j M Y" }}{% if r.follow_up_on %} · follow-up {{ r.follow_up_on|date:"j M" }}{% endif %}</span></div>
+    <span class="qa-cell {% if r.overall >= 75 %}ok{% elif r.overall >= 50 %}part{% else %}none{% endif %}">{{ r.overall }}%</span></a>
+  {% empty %}<div class="qa-empty">No department reviews yet.</div>{% endfor %}</div>
+{% endblock %}

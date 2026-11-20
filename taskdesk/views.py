@@ -22,7 +22,8 @@ def _manager_only(view):
     return wrapper
 
 
-ROLE_GROUPS = [('TEACHER', 'teachers'), ('ADMIN', 'administrators'), ('ACCOUNT', 'account officers'),
+ROLE_GROUPS = [('TEACHER', 'teachers'), ('HOD', 'heads of department'), ('QA', 'quality assurance'),
+               ('ADMIN', 'administrators'), ('ACCOUNT', 'account officers'),
                ('LIB', 'librarians')]
 
 
