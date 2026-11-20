@@ -16,6 +16,7 @@ from django.utils import timezone
 from PIL import Image
 
 from idcards.models import ClockAttempt, ReceptionStation, StaffClockLog, StaffFace
+from safety import clock_selfie as selfies
 from notifications.models import Notification
 from safety import faces
 from safety.services import settings_for
@@ -41,9 +42,14 @@ def fake_embedding(data):
     raise faces.FaceError('We could not see a face in the photo.')
 
 
+def fake_embeddings(data):
+    return [fake_embedding(data)]
+
+
 @override_settings(MEDIA_ROOT=MEDIA, PRIVATE_MEDIA_ROOT=MEDIA)
 @mock.patch('safety.faces.available', lambda: True)
 @mock.patch('safety.faces.embedding', fake_embedding)
+@mock.patch('safety.faces.embeddings', fake_embeddings)
 class ClockSelfieTests(TenantTestCase):
 
     @classmethod
@@ -125,6 +131,22 @@ class ClockSelfieTests(TenantTestCase):
         self.assertEqual(StaffClockLog.objects.count(), 2)
         self.later()
         self.assertTrue(self.clock((30, 30, 200))['ok'])                         # the accepted photo is now their face
+
+    def test_an_accepted_photo_is_learned(self):
+        """An administrator accepting a refused photo teaches the check that face (no need to replace the first)."""
+        self.clock()
+        self.later()
+        self.clock((30, 30, 200))
+        attempt = ClockAttempt.objects.get()
+        admin = Client()
+        admin.force_login(self.admin)
+        admin.post('/idcards/staff-attendance/', {'action': 'accept_attempt', 'attempt': attempt.pk}, HTTP_HOST=self.host(self.school))
+        face = StaffFace.objects.get()
+        self.assertEqual(len(selfies.references(face)), 2)                     # the first face and the learned one
+        self.later()
+        self.assertTrue(self.clock((30, 30, 200))['ok'])
+        self.later()
+        self.assertTrue(self.clock()['ok'])                                    # the first face still works
 
     def test_photo_only_mode_does_not_compare(self):
         cfg = settings_for(self.school)

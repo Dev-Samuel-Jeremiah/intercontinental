@@ -52,22 +52,41 @@ def read(upload):
     return data
 
 
+LEARN_AT = 0.45            # a match this sure is added to the person's saved faces (copes with new light, glasses…)
+GALLERY_SIZE = 6
+VECTOR_BYTES = 128 * 4
+
+
+def references(face):
+    """Every saved description of the person's face: the first one and those learned since."""
+    out = [faces.from_bytes(face.embedding)] if face.embedding else []
+    raw = bytes(face.gallery or b'')
+    out += [faces.from_bytes(raw[i:i + VECTOR_BYTES]) for i in range(0, len(raw) - VECTOR_BYTES + 1, VECTOR_BYTES)]
+    return out
+
+
+def learn(face, vector):
+    """Keep this description of the face too (the newest six)."""
+    raw = bytes(face.gallery or b'') + faces.to_bytes(vector)
+    face.gallery = raw[-GALLERY_SIZE * VECTOR_BYTES:]
+
+
 def verify(staff, data, cfg):
     """Check a selfie for this member of staff. Returns (score or None, enrolled_now). The first selfie becomes
     their reference face. Raises SelfieRejected (no face, or a different face when matching is on)."""
     from idcards.models import StaffFace
-    vector = None
+    vectors = None
     if faces.available():
         try:
-            vector = faces.embedding(data)
+            vectors = faces.embeddings(data)
         except faces.FaceError as problem:
             raise SelfieRejected(str(problem))
     face = StaffFace.objects.filter(staff=staff).first()
     if face is None:
         StaffFace.objects.create(tenant_id=staff.tenant_id, staff=staff, photo=ContentFile(data, 'face.jpg'),
-                                 embedding=faces.to_bytes(vector) if vector is not None else b'')
+                                 embedding=faces.to_bytes(vectors[0]) if vectors else b'')
         return None, True
-    if not matching(cfg) or vector is None:
+    if not matching(cfg) or not vectors:
         return None, False
     if not face.embedding:                                  # registered before matching was set up on the server
         try:
@@ -75,12 +94,17 @@ def verify(staff, data, cfg):
             face.save(update_fields=['embedding'])
         except (faces.FaceError, OSError, ValueError):
             return None, False
-    score = faces.similarity(vector, faces.from_bytes(face.embedding))
+    score = faces.best_match(vectors, references(face))
     if score < faces.MATCH_AT:
         raise SelfieRejected(f'The face in the photo does not match {staff.full_name}. Make sure it is you, '
-                             'look straight at the camera in good light, and try again.', score, suspicious=True)
+                             'face a window or a light, look straight at the camera and try again.', score,
+                             suspicious=True)
     face.last_matched_at = timezone.now()
-    face.save(update_fields=['last_matched_at'])
+    fields = ['last_matched_at']
+    if score >= LEARN_AT:
+        learn(face, vectors[0])
+        fields.append('gallery')
+    face.save(update_fields=fields)
     return score, False
 
 
@@ -133,7 +157,21 @@ def accept(attempt, by):
         log.selfie.save('selfie.jpg', ContentFile(attempt.selfie.open('rb').read()), save=True)
     attempt.status, attempt.decided_by, attempt.decided_at = ClockAttempt.ACCEPTED, by, timezone.now()
     attempt.save(update_fields=['status', 'decided_by', 'decided_at'])
+    _learn_from(attempt)                                    # an administrator says it was them: remember this face
     return log
+
+
+def _learn_from(attempt):
+    from idcards.models import StaffFace
+    face = StaffFace.objects.filter(staff=attempt.staff).first()
+    if face is None or not attempt.selfie or not faces.available():
+        return
+    try:
+        vector = faces.embedding(attempt.selfie.open('rb').read())
+    except (faces.FaceError, OSError, ValueError):
+        return
+    learn(face, vector)
+    face.save(update_fields=['gallery'])
 
 
 def make_reference(attempt):
@@ -141,7 +179,7 @@ def make_reference(attempt):
     from idcards.models import StaffFace
     data = attempt.selfie.open('rb').read()
     vector = faces.embedding(data) if faces.available() else None
-    StaffFace.objects.filter(staff=attempt.staff).delete()
+    StaffFace.objects.filter(staff=attempt.staff).delete()          # a new face from now on (and nothing learned before)
     return StaffFace.objects.create(tenant_id=attempt.tenant_id, staff=attempt.staff, photo=ContentFile(data, 'face.jpg'),
                                     embedding=faces.to_bytes(vector) if vector is not None else b'')
 

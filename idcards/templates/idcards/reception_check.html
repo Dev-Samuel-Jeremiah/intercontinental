@@ -54,6 +54,18 @@
     fetchWithin(location.pathname + '?format=json', {method: 'POST', body: data, credentials: 'same-origin'}, 45000)
       .then(function (r) { return r.json(); })
       .then(function (d) {
+        if (!d.ok && d.face && stream) {            // the face was not recognised: take another photo straight away
+          sending = false;
+          result(false, d.message || 'Your face was not recognised.');
+          msg.textContent = 'Take another photo: face a window or a light, hold the phone at eye level, and fill the oval.';
+          blob = null;
+          var shotEl = document.getElementById('shot'), videoEl = document.getElementById('video');
+          shotEl.hidden = true; videoEl.hidden = false;
+          var sn = document.getElementById('snap'), rt = document.getElementById('retake'), gb = document.getElementById('send');
+          sn.hidden = false; sn.disabled = false; rt.hidden = true; gb.hidden = true; gb.disabled = false;
+          again.hidden = true;
+          return;
+        }
         stopCamera();
         msg.textContent = d.ok ? 'Done. You can close this page.' : 'Not recorded.';
         result(d.ok, d.message || 'The portal could not record this.');
@@ -92,15 +104,15 @@
   var video = document.getElementById('video'), shot = document.getElementById('shot');
   var snap = document.getElementById('snap'), retake = document.getElementById('retake'), go = document.getElementById('send');
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { fail('This phone cannot open its camera here. Open the link in Chrome or Safari, or use another phone.'); return; }
-  navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 640}, height: {ideal: 480}}, audio: false})
+  navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 720}, height: {ideal: 960}}, audio: false})
     .then(function (s) {
       stream = s; video.srcObject = s; var p = video.play(); if (p && p.catch) p.catch(function () {});
       snap.disabled = false;
     })
     .catch(function () { fail('Allow the camera for this site to clock in, then try again. (If you opened the link from the camera or Google app, open it in Chrome.)'); });
   snap.addEventListener('click', function () {
-    // A small, light photo (plenty to recognise a face) that uploads quickly on mobile data
-    var w = video.videoWidth || 480, h = video.videoHeight || 640, k = Math.min(1, 640 / Math.max(w, h));
+    // A clear photo for the face check (up to 960 pixels), still small enough to send quickly on mobile data
+    var w = video.videoWidth || 480, h = video.videoHeight || 640, k = Math.min(1, 960 / Math.max(w, h));
     var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
     snap.disabled = true;
@@ -109,9 +121,20 @@
       if (!b) { fail('The photo could not be taken. Try again.'); return; }
       blob = b; shot.src = URL.createObjectURL(b); shot.hidden = false; video.hidden = true;
       snap.hidden = true; retake.hidden = false; go.hidden = false; ready();
-      msg.textContent = located ? 'Happy with the photo? Tap the button to clock in or out.' : 'Photo taken. Finding your location…';
-    }, 'image/jpeg', 0.82);
+      res.hidden = true;
+      var light = brightness(c);                   // warn before sending a photo the face check will struggle with
+      msg.textContent = light < 60 ? 'The photo is dark — face a window or a light, then tap Retake. (You can still send it.)'
+                      : light > 225 ? 'The photo is too bright — move so the light is in front of you, not behind, then tap Retake.'
+                      : located ? 'Happy with the photo? Tap the button to clock in or out.' : 'Photo taken. Finding your location…';
+    }, 'image/jpeg', 0.9);
   });
+  function brightness(canvas) {                   // average light of the middle of the photo (where the face is), 0–255
+    var s = document.createElement('canvas'); s.width = 32; s.height = 32;
+    var g = s.getContext('2d'); g.drawImage(canvas, canvas.width * .2, canvas.height * .15, canvas.width * .6, canvas.height * .6, 0, 0, 32, 32);
+    var px = g.getImageData(0, 0, 32, 32).data, sum = 0;
+    for (var i = 0; i < px.length; i += 4) sum += .299 * px[i] + .587 * px[i + 1] + .114 * px[i + 2];
+    return sum / (px.length / 4);
+  }
   retake.addEventListener('click', function () {
     blob = null; shot.hidden = true; video.hidden = false; snap.hidden = false; retake.hidden = true; go.hidden = true;
   });

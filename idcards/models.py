@@ -186,6 +186,9 @@ class StaffFace(TenantModelMixin, models.Model):
     staff = models.OneToOneField('users.Staff', on_delete=models.CASCADE, related_name='clock_face')
     photo = models.FileField(upload_to=_selfie_path, storage=_private)
     embedding = models.BinaryField(blank=True)
+    # Up to six more descriptions of the same face, learned from confident matches and from photos an
+    # administrator accepted, so the check copes with different light, glasses or a headscarf
+    gallery = models.BinaryField(blank=True, default=b'')
     created_at = models.DateTimeField(auto_now_add=True)
     last_matched_at = models.DateTimeField(null=True, blank=True)
 

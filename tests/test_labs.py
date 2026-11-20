@@ -98,7 +98,8 @@ class LabSetupTests(Base):
 class BookingTests(Base):
 
     def test_bookings_are_clash_checked_and_tell_the_technician(self):
-        day = timezone.localdate() + timedelta(days=2)
+        today = timezone.localdate()
+        day = today + timedelta(days=(2 - today.weekday()) % 7 + 7)      # a Wednesday (the lab week is school days)
         made, skipped = svc.book(self.lab, self.teacher, q(date=day, start_time='10:00', end_time='11:20',
                                                            school_class=self.ss2.id, subject=self.chem.id,
                                                            prep_notes='8 burettes', repeat_weeks=2))

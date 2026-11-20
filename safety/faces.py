@@ -60,30 +60,84 @@ def _load():
     return _engine
 
 
-def embedding(image_bytes):
-    """The face description (128 numbers, float32) of the largest face in the photo."""
+DETECT_AT = 0.6             # how sure the detector must be that it sees a face (0.8 missed faces in dim light)
+
+
+def _decode(image_bytes):
     import cv2
-    data = np.frombuffer(image_bytes, dtype=np.uint8)
-    img = cv2.imdecode(data, cv2.IMREAD_COLOR)
+    img = cv2.imdecode(np.frombuffer(image_bytes, dtype=np.uint8), cv2.IMREAD_COLOR)
     if img is None:
         raise FaceError('That photo could not be read. Take it again.')
     h, w = img.shape[:2]
     scale = MAX_SIDE / max(h, w)
     if scale < 1:
         img = cv2.resize(img, (int(w * scale), int(h * scale)))
-        h, w = img.shape[:2]
+    return img
+
+
+def _even_light(img):
+    """The same photo with its lighting evened out: grain smoothed, dark or back-lit faces brought up, harsh light
+    softened."""
+    import cv2
+    img = cv2.bilateralFilter(img, 7, 40, 7)                 # smooth the grain a phone camera adds in dim light
+    lab = cv2.cvtColor(img, cv2.COLOR_BGR2LAB)
+    light, a, b = cv2.split(lab)
+    light = cv2.createCLAHE(clipLimit=2.5, tileGridSize=(8, 8)).apply(light)
+    out = cv2.cvtColor(cv2.merge((light, a, b)), cv2.COLOR_LAB2BGR)
+    if float(out.mean()) < 95:                               # still dark: lift the shadows
+        table = np.array([((i / 255.0) ** 0.7) * 255 for i in range(256)], dtype=np.uint8)
+        out = cv2.LUT(out, table)
+    return out
+
+
+def _largest_face(detector, img):
+    h, w = img.shape[:2]
+    detector.setInputSize((w, h))
+    _, found = detector.detect(img)
+    if found is None or len(found) == 0:
+        return None
+    return max(found, key=lambda f: f[2] * f[3])
+
+
+def embeddings(image_bytes):
+    """Face descriptions (128 numbers each) of the largest face in the photo: one as taken and one with the
+    lighting evened out, so a dim or back-lit selfie can still be matched. Looks again in the brightened photo,
+    then enlarged, before saying there is no face."""
+    import cv2
+    img = _decode(image_bytes)
     detector, recogniser = _load()
     with _lock:                                             # OpenCV's models are not safe to share between threads
-        detector.setInputSize((w, h))
-        _, faces = detector.detect(img)
-        if faces is None or len(faces) == 0:
-            raise FaceError('We could not see a face in the photo. Look straight at the camera in good light and '
-                            'try again.')
-        face = max(faces, key=lambda f: f[2] * f[3])
+        detector.setScoreThreshold(DETECT_AT)
+        even = _even_light(img)
+        src, face = img, _largest_face(detector, img)
+        if face is None:
+            src, face = even, _largest_face(detector, even)
+        if face is None and max(img.shape[:2]) < MAX_SIDE * 1.2:
+            big = cv2.resize(even, None, fx=1.6, fy=1.6, interpolation=cv2.INTER_CUBIC)
+            src, face = big, _largest_face(detector, big)
+            if face is not None:
+                face = face.copy()
+                face[:14] = face[:14] / 1.6                 # back to the size of the photo
+                src = even
+        if face is None:
+            raise FaceError('We could not see a face in the photo. Hold the phone at eye level, face a window '
+                            'or a light (not with the light behind you), and try again.')
         if face[2] < 40 or face[3] < 40:
             raise FaceError('Your face is too small in the photo. Hold the phone closer and try again.')
-        feature = recogniser.feature(recogniser.alignCrop(img, face))
-    return np.asarray(feature, dtype=np.float32).reshape(-1)
+        out = [recogniser.feature(recogniser.alignCrop(src, face))]
+        other = even if src is img else img
+        out.append(recogniser.feature(recogniser.alignCrop(other, face)))
+    return [np.asarray(f, dtype=np.float32).reshape(-1) for f in out]
+
+
+def embedding(image_bytes):
+    """The face description (128 numbers, float32) of the largest face in the photo."""
+    return embeddings(image_bytes)[0]
+
+
+def best_match(vectors, references):
+    """The highest similarity between any description of the new photo and any saved one of the person."""
+    return max((similarity(v, r) for v in vectors for r in references), default=0.0)
 
 
 def similarity(a, b):
