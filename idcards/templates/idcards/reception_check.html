@@ -36,6 +36,7 @@
 <script>
 (function () {
   var NEED_LOC = {{ need_location|yesno:"true,false" }}, NEED_SELFIE = {{ need_selfie|yesno:"true,false" }};
+  var LIMIT = {{ accuracy_limit|default:100 }};      // how precise the position must be for the school-grounds check
   var msg = document.getElementById('msg'), res = document.getElementById('res'), again = document.getElementById('again');
   var where = null, blob = null, stream = null, located = !NEED_LOC, sending = false;
   function fail(text) { msg.textContent = text; again.hidden = false; }
@@ -85,17 +86,18 @@
 
   // Location and camera start together (not one after the other), with progress shown all the time
   if (NEED_LOC) {
-    findPosition(function (secs, best) {
-      if (!NEED_SELFIE || blob) msg.textContent = best ? 'Location found. Sending…' : 'Finding your location… ' + secs + 's (allow location if asked)';
-    }).then(function (coords) {
+    findPosition(function (secs, best, limit) {
+      if (NEED_SELFIE && !blob) return;
+      msg.textContent = !best ? 'Finding your location… ' + secs + 's (allow location if asked)'
+        : best.accuracy <= limit ? 'Location found. Sending…'
+        : 'Getting a precise location (± ' + Math.round(best.accuracy) + ' m)… ' + secs + 's — turn on GPS / Location if it is off';
+    }, LIMIT).then(function (coords) {
       where = coords; located = true; ready();
       if (!NEED_SELFIE) send();
       else if (blob) msg.textContent = 'Happy with the photo? Tap the button to clock in or out.';
     }, function (why) {
       stopCamera();
-      fail(why === 'nogeo' ? 'This phone cannot share its location, so it cannot clock in here.'
-         : why === 'denied' ? 'Location is blocked for this site. Allow location in your browser settings, then try again.'
-         : 'Your phone could not find its position. Turn on GPS / location (or step outside), then try again.');
+      fail(positionHelp(why));
       ['snap', 'retake', 'send'].forEach(function (id) { var b = document.getElementById(id); if (b) b.hidden = true; });
     });
   } else if (!NEED_SELFIE) { send(); }

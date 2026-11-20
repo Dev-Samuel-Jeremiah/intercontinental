@@ -116,3 +116,73 @@ class ClockPhoneTests(TenantTestCase):
                                         'clock_radius_m': '150'}, HTTP_HOST=self.host(self.school))
         cfg = settings_for(self.school)
         self.assertEqual((cfg.clock_one_person_per_phone, cfg.clock_own_phone_only), (False, True))
+
+
+from unittest import mock                                                          # noqa: E402
+
+from django.test import override_settings                                          # noqa: E402
+
+from .test_clock_selfie import MEDIA, fake_embedding, fake_embeddings, photo       # noqa: E402
+
+
+@override_settings(MEDIA_ROOT=MEDIA, PRIVATE_MEDIA_ROOT=MEDIA)
+@mock.patch('safety.faces.available', lambda: True)
+@mock.patch('safety.faces.embedding', fake_embedding)
+@mock.patch('safety.faces.embeddings', fake_embeddings)
+class NewPhoneConfirmedByFaceTests(TenantTestCase):
+    """With 'Own phone only' and the face check on, a new phone (or another browser on the same phone) is
+    accepted when the face matches, and becomes the registered phone; a colleague's phone is still refused."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+        set_current_tenant(self.school)
+        self.musa = make_teacher(self.school, username='musa', full_name='Musa Bello')
+        self.ada = make_teacher(self.school, username='ada', full_name='Ada Obi')
+        station = ReceptionStation.get_or_create_default(self.school)
+        cfg = settings_for(self.school)
+        cfg.working_days, cfg.clock_own_phone_only, cfg.clock_selfie = '0123456', True, 'MATCH'
+        cfg.save()
+        self.path = f'/idcards/reception/scan/{station.station_uid}/?format=json'
+
+    def clock(self, client, user, colour=(200, 30, 30), ua='Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) Safari/604.1'):
+        client.force_login(user)
+        r = client.post(self.path, {'selfie': photo(colour)}, HTTP_HOST=self.host(self.school), HTTP_USER_AGENT=ua).json()
+        StaffClockLog.objects.update(scanned_at=timezone.now() - timedelta(hours=2))   # the next one is not a repeat
+        return r
+
+    def test_the_face_confirms_a_new_phone(self):
+        safari, chrome = Client(), Client()
+        self.assertTrue(self.clock(safari, self.musa)['ok'])                     # first time: his phone and face
+        registered = StaffClockDevice.objects.get(staff__user=self.musa)
+        self.assertIn('Safari', registered.device)
+        # Same iPhone, another browser: the face matches, so it is accepted and becomes his phone
+        r = self.clock(chrome, self.musa, ua='Mozilla/5.0 (iPhone; CPU iPhone OS 18_7 like Mac OS X) CriOS/120 Chrome/120 Safari/604.1')
+        self.assertTrue(r['ok'], r)
+        registered.refresh_from_db()
+        self.assertIn('Chrome', registered.device)
+        self.assertTrue(AuditEvent.objects.filter(action='CLOCK_PHONE').exists())
+        self.assertTrue(Notification.objects.filter(audience=Notification.ADMINS, title__contains='New clock-in phone').exists())
+        self.assertTrue(self.clock(chrome, self.musa)['ok'])                     # and keeps working
+        # Someone else's face on a new phone: refused, nothing changes
+        before = registered.device_id
+        r = self.clock(Client(), self.musa, colour=(30, 30, 200))
+        self.assertFalse(r['ok'])
+        self.assertIn('does not match', r['message'])
+        registered.refresh_from_db()
+        self.assertEqual(registered.device_id, before)
+        # A colleague's registered phone is always refused, whatever the face
+        self.assertTrue(self.clock(Client(), self.ada, colour=(30, 30, 200))['ok'])   # Ada registers her phone
+        r = self.clock(chrome, self.ada, colour=(30, 30, 200))
+        self.assertFalse(r['ok'])
+        self.assertIn('MUSA BELLO', r['message'])                               # his phone (today, and registered)
+
+    def test_photo_only_keeps_the_strict_rule(self):
+        cfg = settings_for(self.school)
+        cfg.clock_selfie = 'PHOTO'                                              # photos kept, faces not compared
+        cfg.save()
+        self.assertTrue(self.clock(Client(), self.musa)['ok'])
+        r = self.clock(Client(), self.musa)
+        self.assertFalse(r['ok'])
+        self.assertIn('only clock in with your registered phone', r['message'])

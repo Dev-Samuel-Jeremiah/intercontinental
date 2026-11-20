@@ -128,14 +128,14 @@
   function locate(path) {
     add('same', 'Checking you are at school…', 'Allow location if your phone asks.');
     var note = results.firstChild.querySelector('div > span');
-    findPosition(function (secs, best) {
-      note.textContent = best ? 'Location found (about ' + Math.round(best.accuracy) + ' m). Sending…' : 'Finding your location… ' + secs + 's';
-    }).then(function (p) {
+    findPosition(function (secs, best, limit) {
+      note.textContent = !best ? 'Finding your location… ' + secs + 's'
+        : best.accuracy <= limit ? 'Location found (about ' + Math.round(best.accuracy) + ' m). Sending…'
+        : 'Getting a precise location (± ' + Math.round(best.accuracy) + ' m)… ' + secs + 's — turn on GPS if it is off';
+    }, {{ accuracy_limit|default:100 }}).then(function (p) {
       scan(path, '&lat=' + p.latitude + '&lng=' + p.longitude + '&accuracy=' + p.accuracy);
     }, function (why) {
-      add('bad', 'Not recorded', why === 'nogeo' ? 'This device cannot share its location, and this code works only on school grounds.'
-                               : why === 'denied' ? 'Location is blocked. Allow location for this site, then scan again.'
-                               : 'Your position could not be found. Turn on GPS / location, then scan again.');
+      add('bad', 'Not recorded', positionHelp(why));
       signal(false); busy = false;
     });
   }

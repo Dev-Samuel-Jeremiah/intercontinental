@@ -566,7 +566,8 @@ def phone_clock(request):
         cfg = svc.settings_for(request.tenant)
         selfie = None
         try:
-            phones.check(staff, device_id, cfg)
+            new_phone_for = phones.check(staff, device_id, cfg,
+                                         selfies.matching(cfg) and bool(request.FILES.get('selfie')))
             score = None
             if selfies.required(cfg):
                 try:
@@ -576,6 +577,10 @@ def phone_clock(request):
                     if problem.suspicious:
                         selfies.record_attempt(staff, selfie, problem, request, device_id=device_id, method='PHONE')
                     raise clock.ClockError(str(problem))
+            if new_phone_for is not None:                   # not their registered phone: the face decides
+                if score is None:
+                    raise phones.DeviceRefused(phones.not_registered(new_phone_for))
+                phones.switch_phone(staff, new_phone_for, device_id, request)
             log = clock.clock_by_phone(staff, request.POST.get('lat'), request.POST.get('lng'),
                                        request.POST.get('accuracy'))
             phones.stamp(log, request, device_id, cfg)
@@ -594,6 +599,6 @@ def phone_clock(request):
     cfg = svc.settings_for(request.tenant)
     logs = clock.today_logs(staff)
     return render(request, 'safety/phone_clock.html', {
-        'cfg': cfg, 'logs': logs, 'staff': staff,
+        'cfg': cfg, 'logs': logs, 'staff': staff, 'accuracy_limit': clock.accuracy_limit(cfg),
         'next_direction': 'out' if logs and logs[-1].direction == 'IN' else 'in',
     })

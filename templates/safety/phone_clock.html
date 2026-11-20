@@ -58,10 +58,14 @@
     shot = await snapshot();
     if (SELFIE && !shot) { show('The camera is not ready yet. Allow the camera, wait a moment, then tap again.', false); return; }
     btn.disabled = true; msg.style.color = ''; msg.textContent = 'Finding where you are…';
-    navigator.geolocation.getCurrentPosition(function (p) {
+    findPosition(function (secs, best, limit) {
+      msg.textContent = !best ? 'Finding where you are… ' + secs + 's'
+        : best.accuracy <= limit ? 'Location found. Sending…'
+        : 'Getting a precise location (± ' + Math.round(best.accuracy) + ' m)… ' + secs + 's — turn on GPS if it is off';
+    }, {{ accuracy_limit|default:100 }}).then(function (p) {
       var data = new FormData();
       if (shot) data.append('selfie', shot, 'selfie.jpg');
-      data.append('lat', p.coords.latitude); data.append('lng', p.coords.longitude); data.append('accuracy', p.coords.accuracy);
+      data.append('lat', p.latitude); data.append('lng', p.longitude); data.append('accuracy', p.accuracy);
       data.append('csrfmiddlewaretoken', '{{ csrf_token }}');
       fetch('', {method: 'POST', body: data, credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (res) {
         btn.disabled = false;
@@ -74,10 +78,10 @@
         var next = res.direction === 'Arrived' ? 'out' : 'in';
         document.getElementById('dir-word').textContent = next; document.getElementById('clk-label').textContent = 'Clock ' + next;
       }).catch(function () { btn.disabled = false; show('Could not reach the school — check your data connection.', false); });
-    }, function (e) { btn.disabled = false; show(e.code === 1 ? 'Allow location for this site to clock in.' : 'Could not find your position: ' + e.message, false); },
-    {enableHighAccuracy: true, timeout: 20000, maximumAge: 0});
+    }, function (why) { btn.disabled = false; show(positionHelp(why), false); });
   });
 })();
 </script>
+{% include "idcards/_find_position.html" %}
 {% endif %}
 {% endblock %}

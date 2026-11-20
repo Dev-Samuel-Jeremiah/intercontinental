@@ -336,7 +336,8 @@ def reception_clock(request, uid):
         return done(render(request, 'idcards/reception_check.html', {
             'station': station, 'staff': staff, 'need_location': cfg.qr_on_premises,
             'need_selfie': selfies.required(cfg), 'first_face': not StaffFace.objects.filter(staff=staff).exists(),
-            'keep_days': cfg.clock_selfie_keep_days}))
+            'keep_days': cfg.clock_selfie_keep_days,
+            'accuracy_limit': __import__('safety.clock', fromlist=['accuracy_limit']).accuracy_limit(cfg)}))
     position = None
     if cfg.qr_on_premises:                                   # a photo of the code is no use away from school
         try:
@@ -348,8 +349,9 @@ def reception_clock(request, uid):
             return done(render(request, 'idcards/scan_error.html', {
                 'message': str(problem), 'eyebrow': 'Not on school grounds', 'icon': 'bi-geo-alt',
                 'help': 'This code works only at school. If you are at school, turn on GPS / location and scan again.'}))
+    face_can_confirm = selfies.matching(cfg) and bool(request.FILES.get('selfie'))
     try:
-        phones.check(staff, device_id, cfg)                 # one person per phone; own phone only
+        new_phone_for = phones.check(staff, device_id, cfg, face_can_confirm)   # one person per phone; own phone only
     except phones.DeviceRefused as problem:
         phones.refused(staff, device_id, request, str(problem))
         if as_json:
@@ -371,6 +373,15 @@ def reception_clock(request, uid):
             return done(render(request, 'idcards/scan_error.html', {
                 'message': str(problem), 'eyebrow': 'Face check', 'icon': 'bi-person-bounding-box',
                 'help': 'Scan the code again to take a new photo.'}))
+    if new_phone_for is not None:                           # not their registered phone: the face decides
+        if score is None:
+            reason = phones.not_registered(new_phone_for)
+            phones.refused(staff, device_id, request, reason)
+            if as_json:
+                return done(JsonResponse({'ok': False, 'message': reason}))
+            return done(render(request, 'idcards/scan_error.html', {'message': reason, 'eyebrow': 'Use your own phone',
+                                                                   'icon': 'bi-phone'}))
+        phones.switch_phone(staff, new_phone_for, device_id, request)
     try:
         log = record_staff_clock(staff, station=station, position=position)
     except ClockClosed as closed:
@@ -403,8 +414,11 @@ def scanner(request):
     if request.user.staff is None and not request.user.is_superuser:
         messages.error(request, 'The scanner is for staff.')
         return redirect('dashboard:router')
+    from safety.clock import accuracy_limit
+    from safety.services import settings_for
     return render(request, 'idcards/scanner.html', {'can_gate': _can_operate_gate(request.user),
-                                                    'site_url': settings.SITE_URL})
+                                                    'site_url': settings.SITE_URL,
+                                                    'accuracy_limit': accuracy_limit(settings_for(request.tenant))})
 
 
 @login_required

@@ -11,7 +11,9 @@ records that code, the phone's IP address and a short description of the phone.
   • One person per phone (on by default): a phone that clocked in one member of staff today cannot clock
     in anyone else today.
   • Own phone only (optional): each member of staff clocks in only with their registered phone — the first
-    phone they use. An administrator can reset it when someone changes phone.
+    phone they use. An administrator can reset it when someone changes phone. When the face check is on and
+    the selfie matches, a new phone (or another browser on the same phone) is accepted and becomes their
+    registered phone; administrators are told. A colleague's phone is always refused.
 
 A refused attempt is recorded and administrators are told. Patterns the rules cannot block outright — someone
 suddenly using a phone they have never used, right after a colleague on the same connection with the same
@@ -74,8 +76,15 @@ def describe(user_agent):
     return kind[:120]
 
 
-def check(staff, device_id, cfg):
-    """Raise DeviceRefused when this phone may not clock this member of staff in or out now."""
+def not_registered(registered):
+    return (f'You can only clock in with your registered phone ({registered.device or "your phone"}). '
+            'If you have changed phone, ask an administrator to reset it.')
+
+
+def check(staff, device_id, cfg, face_can_confirm=False):
+    """Raise DeviceRefused when this phone may not clock this member of staff in or out now. With
+    face_can_confirm, a phone that is simply not their registered one is left to the face check: the registered
+    phone is returned, to be switched (switch_phone) once the face matches."""
     from idcards.models import StaffClockDevice, StaffClockLog
     if cfg.clock_one_person_per_phone:
         other = (StaffClockLog.objects.filter(tenant_id=staff.tenant_id, device_id=device_id,
@@ -86,14 +95,34 @@ def check(staff, device_id, cfg):
                                 'Each member of staff must clock in with their own phone.')
     if cfg.clock_own_phone_only:
         mine = StaffClockDevice.objects.filter(staff=staff).first()
-        if mine and mine.device_id != device_id:
-            raise DeviceRefused(f'You can only clock in with your registered phone ({mine.device or "your phone"}). '
-                                'If you have changed phone, ask an administrator to reset it.')
         theirs = (StaffClockDevice.objects.filter(tenant_id=staff.tenant_id, device_id=device_id)
                   .exclude(staff=staff).select_related('staff').first())
         if theirs:
             raise DeviceRefused(f'This phone is registered to {theirs.staff.full_name} for clocking in. '
                                 'Use your own phone.')
+        if mine and mine.device_id != device_id:
+            if face_can_confirm:
+                return mine                                 # decided by the face check
+            raise DeviceRefused(not_registered(mine))
+    return None
+
+
+def switch_phone(staff, registered, device_id, request):
+    """The face matched on a phone (or browser) that was not registered: it becomes their phone. Told to admins."""
+    from django.urls import reverse
+    from notifications import services as notes
+    from security import services as svc
+    from security.services import user_agent
+    label, old = describe(user_agent(request)), registered.device or 'their old phone'
+    registered.device_id, registered.device, registered.last_used_at = device_id, label, timezone.now()
+    registered.save(update_fields=['device_id', 'device', 'last_used_at'])
+    svc.log_event('CLOCK_PHONE', f'{staff.full_name} clocked in on a new phone ({label}); the face matched, so it '
+                                 f'is now their registered phone (was {old})', request=request, obj=staff,
+                  category='ACCESS')
+    notes.to_admins(staff.tenant, 'report', f'New clock-in phone for {staff.full_name}',
+                    body=f'Face confirmed. Now {label} (was {old}). Reset it on the clock-in log if this is wrong.',
+                    url=reverse('idcards:staff_attendance_log'), icon='phone',
+                    dedupe=f'clock-phone-{staff.pk}-{timezone.localdate():%Y%m%d}')
 
 
 def stamp(log, request, device_id, cfg):

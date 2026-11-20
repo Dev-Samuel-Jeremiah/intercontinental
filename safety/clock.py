@@ -44,6 +44,11 @@ def _coord(raw, lo, hi):
     return v.quantize(Decimal('0.000001'))
 
 
+def accuracy_limit(cfg):
+    """How precise (metres) a phone's position must be for the school-grounds check."""
+    return max(MAX_ACCURACY_M, cfg.clock_radius_m or 0)
+
+
 def on_school_grounds(cfg, lat, lon, accuracy):
     """(lat, lon, metres from school) when the phone's position is on school grounds; ClockError if not."""
     if cfg.school_latitude is None or cfg.school_longitude is None:
@@ -53,9 +58,10 @@ def on_school_grounds(cfg, lat, lon, accuracy):
         accuracy = float(accuracy)
     except (TypeError, ValueError):
         accuracy = 9999
-    if accuracy > max(MAX_ACCURACY_M, cfg.clock_radius_m):
-        raise ClockError(f'Your position is only accurate to about {int(accuracy)} m. Step outside or '
-                         f'turn on GPS and try again.')
+    if accuracy > accuracy_limit(cfg):
+        raise ClockError(f'Your position is only accurate to about {int(accuracy)} m — GPS is off or still '
+                         f'searching. Turn on Location (precise location / GPS), stand near a window or outside '
+                         f'for a few seconds, and try again.')
     dist = distance_m(lat, lon, cfg.school_latitude, cfg.school_longitude)
     if dist > cfg.clock_radius_m:
         raise ClockError(f'You are about {dist} m from school — you need to be within '
