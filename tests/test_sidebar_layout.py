@@ -24,9 +24,15 @@ class SidebarLayoutTests(TenantTestCase):
 
     def test_links_sit_with_their_subject(self):
         where = self.where()
-        for name in ('users:create_staff', 'users:import_staff', 'security:menu_access', 'safety:staff_attendance',
-                     'safety:staff_leave'):
+        for name in ('users:create_staff', 'users:import_staff', 'safety:staff_attendance', 'safety:staff_leave'):
             self.assertEqual(where[name], 'grp-hr', name)
+        # Every settings page is under Settings: how modules work, and who can open what
+        for name in ('safety:staff_hours', 'users:attendance_settings', 'safety:settings', 'admissions:settings',
+                     'results:assessment', 'results:grading', 'communications:settings', 'assistant:settings',
+                     'payroll:settings', 'welfare:settings', 'facilities:settings'):
+            self.assertEqual(where[name], 'grp-module-settings', name)
+        for name in ('security:menu_access', 'security:roles', 'security:admin_access'):
+            self.assertEqual(where[name], 'grp-access', name)
         for name in ('users:all_students', 'users:register_student', 'users:promote_students', 'curriculum:clubs'):
             self.assertEqual(where[name], 'grp-people', name)
         self.assertEqual(where['users:assign_subjects'], 'grp-classes')
