@@ -1,0 +1,68 @@
+{% extends "dashboard/base.html" %}
+{% load paging %}
+{% block title %}Online Classes{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}{% include "classroom/_meeting_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Teaching</div>
+  <h1 class="fin-title">Online Classes</h1>
+  <p class="fin-sub">Paste a Google Meet (or Zoom / Teams) link for your classes. Students and parents are notified and see a <b>Join</b> button; you see who joined.</p>
+</div></div>
+<div class="fin-grid">
+  <div class="panel" id="form"><div class="panel-h"><h3><i class="bi bi-{% if editing %}pencil{% else %}plus-circle{% endif %}"></i> {% if editing %}Change online class{% else %}New online class{% endif %}</h3>
+    {% if editing %}<a class="fin-btn fin-btn-sm" href="{% url 'classroom:meetings' %}">New instead</a>{% endif %}</div>
+  <div class="panel-b">
+  {% if classes %}
+  <form method="post" class="fin-form">{% csrf_token %}
+    <input type="hidden" name="action" value="{% if editing %}edit{% else %}add{% endif %}">{% if editing %}<input type="hidden" name="id" value="{{ editing.pk }}">{% endif %}
+    <div><label>Title</label><input name="title" required maxlength="160" placeholder="e.g. Mathematics revision" value="{{ editing.title|default:'' }}"></div>
+    <div><label>Meeting link</label><input name="url" required maxlength="500" inputmode="url" placeholder="https://meet.google.com/abc-defg-hij" value="{{ editing.url|default:'' }}">
+      <div class="hint" style="margin-top:.3rem">In Google Meet: <b>New meeting → Create a meeting for later</b>, then copy the link here.</div></div>
+    <div class="row2">
+      <div><label>Date and time</label><input type="datetime-local" name="starts_at" required value="{% if editing %}{{ editing.starts_at|date:'Y-m-d\TH:i' }}{% else %}{{ default_start }}{% endif %}"></div>
+      <div><label>Length (minutes)</label><input type="number" name="minutes" min="5" max="300" value="{{ editing.minutes|default:40 }}"></div>
+    </div>
+    <div class="row2">
+      <div><label>Subject (optional)</label><select name="subject"><option value="">—</option>{% for s in subjects %}<option value="{{ s.pk }}"{% if editing.subject_id == s.pk %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+      <div><label>Who can join</label><select name="audience">{% for v, l in audiences %}<option value="{{ v }}"{% if editing.audience == v %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    </div>
+    <div><label>Classes</label><div class="mt-classes">{% for c in classes %}<label><input type="checkbox" name="classes" value="{{ c.pk }}"{% if editing and c in editing.classes.all %} checked{% endif %}> {{ c.name }}</label>{% endfor %}</div></div>
+    <div><label>Note for students / parents (optional)</label><textarea name="notes" rows="2" maxlength="300" placeholder="e.g. Bring your workbook; join with your camera on.">{{ editing.notes|default:'' }}</textarea></div>
+    <button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-send"></i> {% if editing %}Save and tell them{% else %}Post and notify{% endif %}</button>
+  </form>
+  {% else %}<div class="empty"><p>You have no classes yet. Ask the administrator to give you a form class or subject classes.</p></div>{% endif %}
+  </div></div>
+
+  <div>
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-camera-video"></i> Coming up</h3></div><div class="panel-b"><div class="mt-list">
+    {% for m in upcoming %}
+      <div class="mt-card {{ m.state }}">
+        <div class="mt-ico"><i class="bi bi-camera-video-fill"></i></div>
+        <div class="mt-body"><h4>{{ m.title }}</h4>
+          <div class="mt-meta">{% if m.state == 'live' %}<span style="color:#2ecc71;font-weight:700"><span class="live-dot"></span>Live now</span>{% elif m.cancelled %}<span class="chip red">Cancelled</span>{% endif %}
+            <span>{{ m.starts_at|date:"D j M, g:i A" }} · {{ m.minutes }} min</span><span>{{ m.platform }}</span>
+            <span>{% for c in m.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span><span>{{ m.get_audience_display }}</span></div>
+        </div>
+        <div class="mt-act">
+          {% if not m.cancelled %}<a class="mt-join{% if m.state != 'live' %} wait{% endif %}" href="{{ m.url }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Start</a>{% endif %}
+          <a class="fin-btn fin-btn-sm" href="{% url 'classroom:meeting_attendance' m.pk %}"><i class="bi bi-people"></i> Joined</a>
+          <a class="fin-btn fin-btn-sm" href="?edit={{ m.pk }}#form"><i class="bi bi-pencil"></i></a>
+          {% if not m.cancelled %}<form method="post" onsubmit="return confirm('Cancel this online class and tell students and parents?')">{% csrf_token %}<input type="hidden" name="action" value="cancel"><input type="hidden" name="id" value="{{ m.pk }}"><button class="fin-btn fin-btn-sm fin-btn-danger" title="Cancel"><i class="bi bi-x-circle"></i></button></form>{% endif %}
+        </div>
+      </div>
+    {% empty %}<div class="empty"><p>No online classes coming up.</p></div>{% endfor %}
+    </div></div></div>
+
+    <div class="panel" style="margin-top:1rem"><div class="panel-h"><h3><i class="bi bi-clock-history"></i> Past</h3></div>
+    {% paginate past 15 as rows key="p" %}
+    <table class="tbl"><thead><tr><th>Class</th><th>When</th><th>Joined</th><th></th></tr></thead><tbody>
+      {% for m in rows %}<tr><td class="name">{{ m.title }}<div class="hint">{% for c in m.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div></td>
+        <td>{{ m.starts_at|date:"j M, g:i A" }}{% if m.cancelled %} <span class="chip red">cancelled</span>{% endif %}</td>
+        <td>{{ m.joins.count }}</td>
+        <td><a class="fin-btn fin-btn-sm" href="{% url 'classroom:meeting_attendance' m.pk %}">Who joined</a></td></tr>
+      {% empty %}<tr><td colspan="4"><div class="empty"><p>None yet.</p></div></td></tr>{% endfor %}
+    </tbody></table>{% pager %}
+    </div>
+  </div>
+</div>
+{% endblock %}

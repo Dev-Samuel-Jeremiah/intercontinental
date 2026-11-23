@@ -1,0 +1,25 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Who joined — {{ m.title }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Online class attendance</div>
+  <h1 class="fin-title">{{ m.title }}</h1>
+  <p class="fin-sub">{{ m.starts_at|date:"D j M, g:i A" }} · {{ m.platform }} · {% for c in m.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %} · {{ joined }} of {{ rows|length }} students joined.</p>
+</div><div style="display:flex;gap:.4rem"><button class="fin-btn fin-btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> Print</button><a class="fin-btn fin-btn-sm" href="{% url 'classroom:meetings' %}"><i class="bi bi-arrow-left"></i> Back</a></div></div>
+{% if m.audience != 'PARENTS' %}
+<div class="panel"><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Student</th><th>Class</th><th>Status</th><th>First joined</th><th>Times</th></tr></thead><tbody>
+  {% for r in rows %}<tr><td class="name">{{ r.student.full_name }}<div class="hint">{{ r.student.admission_number }}</div></td><td>{{ r.student.class_assigned.name }}</td>
+    <td>{% if r.join %}<span class="chip green">joined</span>{% else %}<span class="chip red">not joined</span>{% endif %}</td>
+    <td>{{ r.join.first_joined|date:"g:i A"|default:"—" }}</td><td>{{ r.join.times|default:"" }}</td></tr>
+  {% empty %}<tr><td colspan="5"><div class="empty"><p>No students in these classes.</p></div></td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endif %}
+{% if m.audience != 'STUDENTS' %}
+<div class="panel" style="margin-top:1rem"><div class="panel-h"><h3><i class="bi bi-people"></i> Parents who joined ({{ parents|length }})</h3></div>
+<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Parent</th><th>Child</th><th>First joined</th><th>Times</th></tr></thead><tbody>
+  {% for j in parents %}<tr><td class="name">{{ j.user.get_full_name|default:j.user.username }}</td><td>{{ j.student.full_name|default:"—" }}</td><td>{{ j.first_joined|date:"g:i A" }}</td><td>{{ j.times }}</td></tr>
+  {% empty %}<tr><td colspan="4"><div class="empty"><p>No parents have joined.</p></div></td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endif %}
+{% endblock %}

@@ -1,6 +1,6 @@
 # classroom/urls.py
 from django.urls import path
-from . import views, views_extra, views_more
+from . import views, views_extra, views_meetings, views_more
 
 app_name = 'classroom'
 
@@ -18,6 +18,11 @@ urlpatterns = [
     path('certificate/verify/<str:ref>/', views_more.verify_certificate, name='verify_certificate'),
     path('certificate/verify/<str:ref>/qr.png', views_more.certificate_qr, name='certificate_qr'),
     path('course/<int:course_id>/copy/', views_extra.clone_course, name='clone_course'),
+    path('online-classes/', views_meetings.meetings, name='meetings'),
+    path('online-classes/mine/', views_meetings.my_meetings, name='my_meetings'),
+    path('online-classes/family/', views_meetings.my_meetings, name='family_meetings'),
+    path('online-classes/<int:pk>/join/', views_meetings.join, name='meeting_join'),
+    path('online-classes/<int:pk>/attendance/', views_meetings.attendance, name='meeting_attendance'),
     path('live/<int:live_id>/join/', views_extra.join_live, name='join_live'),
     path('live/<int:live_id>/attendance/', views_extra.live_attendance, name='live_attendance'),
     path('teacher/courses/add/', views.add_course, name='add_course'),

@@ -1,0 +1,20 @@
+{% with st=m.state %}
+<div class="mt-card {{ st }}">
+  <div class="mt-ico"><i class="bi bi-camera-video-fill"></i></div>
+  <div class="mt-body">
+    <h4>{{ m.title }}</h4>
+    <div class="mt-meta">
+      {% if st == 'live' %}<span style="color:#2ecc71;font-weight:700"><span class="live-dot"></span>Live now</span>{% elif st == 'cancelled' %}<span class="chip red">Cancelled</span>{% endif %}
+      <span><i class="bi bi-calendar-event"></i> {{ m.starts_at|date:"D j M, g:i A" }}</span>
+      <span><i class="bi bi-hourglass-split"></i> {{ m.minutes }} min</span>
+      <span><i class="bi bi-broadcast"></i> {{ m.platform }}</span>
+      {% if m.subject %}<span><i class="bi bi-book"></i> {{ m.subject.name }}</span>{% endif %}
+      {% if m.kids %}<span><i class="bi bi-person"></i> {% for k in m.kids %}{{ k.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% endif %}
+    </div>
+    {% if m.notes %}<div class="mt-notes">{{ m.notes }}</div>{% endif %}
+  </div>
+  {% if st != 'cancelled' and st != 'over' %}<div class="mt-act">
+    <a class="mt-join{% if st != 'live' %} wait{% endif %}" href="{% url 'classroom:meeting_join' m.pk %}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> {% if st == 'live' %}Join now{% else %}Open link{% endif %}</a>
+  </div>{% endif %}
+</div>
+{% endwith %}

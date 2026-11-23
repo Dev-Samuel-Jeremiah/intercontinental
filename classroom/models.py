@@ -399,3 +399,74 @@ class CourseCertificate(TenantModelMixin, models.Model):
 
     class Meta:
         unique_together = ('course', 'student')
+
+
+# ── Online classes: a meeting link (Google Meet, Zoom, Teams) for whole classes ──
+
+class OnlineMeeting(TenantModelMixin, models.Model):
+    """A teacher's online lesson or meeting for one or more classes: students and/or their parents see it and
+    join with one tap."""
+    STUDENTS, PARENTS, BOTH = 'STUDENTS', 'PARENTS', 'BOTH'
+    AUDIENCES = [(STUDENTS, 'Students'), (PARENTS, 'Parents'), (BOTH, 'Students and parents')]
+    title = models.CharField(max_length=160)
+    subject = models.ForeignKey('users.Subject', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    classes = models.ManyToManyField('users.Class', related_name='online_meetings')
+    audience = models.CharField(max_length=8, choices=AUDIENCES, default=STUDENTS)
+    url = models.URLField(max_length=500)
+    starts_at = models.DateTimeField()
+    minutes = models.PositiveSmallIntegerField(default=40)
+    notes = models.CharField(max_length=300, blank=True)
+    cancelled = models.BooleanField(default=False)
+    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['starts_at']
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def ends_at(self):
+        from datetime import timedelta
+        return self.starts_at + timedelta(minutes=self.minutes)
+
+    @property
+    def state(self):
+        """'live' from 15 minutes before the start to the end, 'soon' (later today), 'later', or 'over'."""
+        from datetime import timedelta
+        from django.utils import timezone
+        now = timezone.now()
+        if self.cancelled:
+            return 'cancelled'
+        if self.starts_at - timedelta(minutes=15) <= now <= self.ends_at:
+            return 'live'
+        if now > self.ends_at:
+            return 'over'
+        return 'soon' if timezone.localtime(self.starts_at).date() == timezone.localdate() else 'later'
+
+    @property
+    def platform(self):
+        u = (self.url or '').lower()
+        return 'Google Meet' if 'meet.google' in u else 'Zoom' if 'zoom.' in u else 'Microsoft Teams' if 'teams.' in u \
+            else 'Online meeting'
+
+
+class MeetingJoin(TenantModelMixin, models.Model):
+    """Who opened a meeting's link, and when (the teacher's attendance view)."""
+    meeting = models.ForeignKey(OnlineMeeting, on_delete=models.CASCADE, related_name='joins')
+    user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='+')
+    student = models.ForeignKey('users.Student', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                                help_text='The student (or, for a parent, their child)')
+    as_parent = models.BooleanField(default=False)
+    first_joined = models.DateTimeField(auto_now_add=True)
+    last_joined = models.DateTimeField(auto_now=True)
+    times = models.PositiveSmallIntegerField(default=1)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['first_joined']
+        constraints = [models.UniqueConstraint(fields=['meeting', 'user'], name='one_join_record_per_person')]

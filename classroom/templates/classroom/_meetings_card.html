@@ -1,0 +1,14 @@
+{% if items %}
+<div class="db-card c12" id="online-classes"><div class="db-card-h"><h3><i class="bi bi-camera-video-fill"></i> Online classes</h3>
+  <a href="{% if host %}{% url 'classroom:meetings' %}{% elif parent %}{% url 'classroom:family_meetings' %}{% else %}{% url 'classroom:my_meetings' %}{% endif %}">{% if more %}{{ more }} more · {% endif %}All →</a></div>
+  {% for m in items %}{% with st=m.state %}
+  <div class="db-row" style="align-items:center;gap:.7rem;flex-wrap:wrap">
+    <span class="ico" {% if st == 'live' %}style="background:rgba(46,204,113,.16);color:#2ecc71"{% endif %}><i class="bi bi-camera-video"></i></span>
+    <div class="t" style="flex:1;min-width:10rem"><b>{{ m.title }}</b>
+      <span>{% if st == 'live' %}<b style="color:#2ecc71">● Live now</b> · {% endif %}{{ m.starts_at|date:"D j M, g:i A" }} · {{ m.platform }}{% if m.subject %} · {{ m.subject.name }}{% endif %}{% if host %} · {% for c in m.classes.all %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% endif %}</span></div>
+    <a href="{% if host %}{{ m.url }}{% else %}{% url 'classroom:meeting_join' m.pk %}{% endif %}" target="_blank" rel="noopener"
+       style="display:inline-flex;align-items:center;gap:.35rem;padding:.5rem .95rem;border-radius:10px;font-weight:700;font-size:.82rem;text-decoration:none;white-space:nowrap;{% if st == 'live' %}background:#1e8e4e;color:#fff{% else %}background:rgba(255,255,255,.08);color:inherit{% endif %}">
+      <i class="bi bi-box-arrow-up-right"></i> {% if host %}Start{% elif st == 'live' %}Join now{% else %}Open link{% endif %}</a>
+  </div>{% endwith %}{% endfor %}
+</div>
+{% endif %}

@@ -47,6 +47,7 @@ KINDS = {
     'sheet': ('Academics', 'journal-check'),
     'correction': ('Administration', 'pencil-square'),
     'password': ('Administration', 'key-fill'),
+    'meeting': ('Academics', 'camera-video-fill'),
 }
 CATEGORIES = sorted({c for c, _ in KINDS.values()})
 
