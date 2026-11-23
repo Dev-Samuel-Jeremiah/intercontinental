@@ -364,8 +364,8 @@ def parent_dashboard(request):
     # ----------------------------
     # ATTENDANCE
     # ----------------------------
-    total_present = Attendance.objects.filter(student=student, status='P').count()
-    total_absent = Attendance.objects.filter(student=student, status='A').count()
+    from users.attendance import tally
+    total_present, total_absent = tally(Attendance.objects.filter(student=student).only('status'))
  
     # ----------------------------
     # EXAMS
@@ -1540,23 +1540,25 @@ def mark_attendance(request, class_id):
             messages.error(request, "You can't mark a register for a day that hasn't happened yet.")
             return redirect("users:mark_attendance", class_id=school_class.id)
 
+        from users.attendance import set_status
         for student in students:
-            status = request.POST.get(f"status_{student.id}", "A")  # A = Absent
-            if status not in ("P", "A"):
-                status = "A"
+            status = request.POST.get(f"status_{student.id}", "A")  # A = Absent, H = half day
             # The daily mark (no subject). Lateness and any reason a parent gave are kept.
-            Attendance.objects.update_or_create(
+            mark, _new = Attendance.objects.get_or_create(
                 student=student,
                 school_class=school_class,
                 subject=None,
                 date=selected_date,
-                defaults={"status": status}
+                defaults={"status": "A"}
             )
+            set_status(mark, status, request.POST, student.id).save()
 
         from users.attendance import send_absence_alerts
         told = send_absence_alerts(request.tenant, school_class, selected_date, request.user)
         from notifications.events import absences_marked
         absences_marked(request.tenant, school_class, selected_date, actor=request.user)
+        from notifications.events import half_days_marked
+        half_days_marked(request.tenant, school_class, selected_date, actor=request.user)
         messages.success(
             request,
             f"Attendance for {school_class.name} on {selected_date} saved successfully."
@@ -1567,10 +1569,12 @@ def mark_attendance(request, class_id):
         + f"?date={selected_date}"
         )
 
+    from users.models import ABSENCE_REASONS
     return render(request, "attendance/mark.html", {
         "school_class": school_class,
         "students": students,
-        "date_today": date_today
+        "date_today": date_today,
+        "reasons": ABSENCE_REASONS,
     })
 
 
@@ -1619,8 +1623,8 @@ def attendance_summary(request):
             students = students.filter(id=selected_student_id)
 
         for student in students:
-            total_present = Attendance.objects.filter(student=student, status='P').count()
-            total_absent = Attendance.objects.filter(student=student, status='A').count()
+            from users.attendance import tally
+            total_present, total_absent = tally(Attendance.objects.filter(student=student).only('status'))
             summary_data.append({
                 'student': student,
                 'present': total_present,
@@ -1669,17 +1673,21 @@ def edit_attendance(request, class_id, date):
     attendance_records = Attendance.objects.filter(school_class=school_class, date=date)
 
     if request.method == 'POST':
+        from users.attendance import set_status
         for record in attendance_records:
-            status = request.POST.get(f'status_{record.student.id}', 'A')
-            record.status = status
+            set_status(record, request.POST.get(f'status_{record.student.id}', 'A'), request.POST, record.student.id)
             record.save()
+        from notifications.events import half_days_marked
+        half_days_marked(request.tenant, school_class, record.date if attendance_records else date, actor=request.user)
         messages.success(request, f"Attendance updated for {school_class.name} on {date}")
         return redirect('users:view_attendance', class_id=class_id)
 
+    from users.models import ABSENCE_REASONS
     context = {
         'school_class': school_class,
         'attendance_records': attendance_records,
-        'date_selected': date
+        'date_selected': date,
+        'reasons': ABSENCE_REASONS,
     }
     return render(request, 'attendance/edit.html', context)
 

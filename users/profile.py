@@ -104,10 +104,12 @@ def attendance_summary(student, term=None):
     from users.attendance import daily_marks
     today = timezone.localdate()
 
+    from users.attendance import num, tally
+
     def counts(marks):
-        p = sum(1 for m in marks.values() if m.status == 'P')
-        a = sum(1 for m in marks.values() if m.status == 'A')
-        return {'present': p, 'absent': a, 'days': p + a,
+        p, a = tally(marks.values())
+        return {'present': p, 'absent': a, 'days': num(p + a),
+                'half': sum(1 for m in marks.values() if m.status == 'H'),
                 'rate': round(100 * p / (p + a)) if (p + a) else None}
 
     overall = counts(daily_marks(student, end=today))

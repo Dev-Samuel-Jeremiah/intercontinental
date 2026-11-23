@@ -33,6 +33,64 @@ def settings_for(tenant):
 # Counting
 # ─────────────────────────────────────────────────────────────────────────────
 
+PRESENT, HALF, ABSENT = 'P', 'H', 'A'
+CAME = (PRESENT, HALF)          # in school at some point that day
+
+
+def share(status):
+    """How much of a school day a mark counts as present: a half day is half."""
+    return 1.0 if status == PRESENT else 0.5 if status == HALF else 0.0
+
+
+def num(x):
+    """45.0 -> 45, 45.5 -> 45.5 (for counts that may include half days)."""
+    x = float(x or 0)
+    return int(x) if x.is_integer() else round(x, 1)
+
+
+def tally(marks):
+    """(present, absent) days for an iterable of marks; a half day counts half to each."""
+    marks = [m for m in marks if m.status in (PRESENT, HALF, ABSENT)]
+    present = sum(share(m.status) for m in marks)
+    return num(present), num(len(marks) - present)
+
+
+def present_days(qs):
+    """Days present in a queryset of marks (a half day counts as half)."""
+    agg = qs.aggregate(p=Count('id', filter=Q(status=PRESENT)), h=Count('id', filter=Q(status=HALF)))
+    return num(agg['p'] + agg['h'] / 2)
+
+
+def present_by_student(qs):
+    """{student_id: days present} for a queryset of marks (a half day counts as half)."""
+    rows = qs.values('student_id').annotate(p=Count('id', filter=Q(status=PRESENT)),
+                                            h=Count('id', filter=Q(status=HALF)))
+    return {r['student_id']: r['p'] + r['h'] / 2 for r in rows}
+
+
+def set_status(mark, status, post=None, key=None):
+    """Put a register entry into Present, Absent or Half day from a register form (`post`, with the
+    student's id as `key`). A half day keeps when the child went home and why; changing it back
+    clears those."""
+    status = status if status in (PRESENT, HALF, ABSENT) else ABSENT
+    was_half = mark.status == HALF
+    mark.status = status
+    if status == HALF and post is not None:
+        try:
+            mark.left_at = datetime.strptime(post.get(f'left_{key}') or '', '%H:%M').time()
+        except ValueError:
+            mark.left_at = None
+        why = post.get(f'why_{key}')
+        mark.absence_reason = why if why in dict(ABSENCE_REASONS) else 'SICK'
+        mark.reason_note = (post.get(f'note_{key}') or '').strip()[:255]
+        mark.reason_from = 'STAFF'
+        mark.excused = ''
+    elif was_half:
+        mark.left_at = None
+        mark.absence_reason, mark.reason_note, mark.reason_from, mark.excused = '', '', '', ''
+    return mark
+
+
 def _term_range(term):
     if not term or not term.start_date:
         return None, None
@@ -57,12 +115,12 @@ def term_counts(student, term):
     """Present, absent and late days in the term so far."""
     start, end = _term_range(term)
     if not start:
-        return {'present': 0, 'absent': 0, 'late': 0, 'days': 0, 'excused': 0}
-    marks = daily_marks(student, start, end).values()
-    present = sum(1 for m in marks if m.status == 'P')
-    absent = sum(1 for m in marks if m.status == 'A')
-    return {'present': present, 'absent': absent, 'days': present + absent,
-            'late': sum(1 for m in marks if m.status == 'P' and m.minutes_late),
+        return {'present': 0, 'absent': 0, 'late': 0, 'days': 0, 'excused': 0, 'half': 0}
+    marks = list(daily_marks(student, start, end).values())
+    present, absent = tally(marks)
+    return {'present': present, 'absent': absent, 'days': num(present + absent),
+            'half': sum(1 for m in marks if m.status == HALF),
+            'late': sum(1 for m in marks if m.status in CAME and m.minutes_late),
             'excused': sum(1 for m in marks if m.status == 'A' and m.excused == 'EXCUSED')}
 
 
@@ -122,7 +180,8 @@ def record_arrival(student, moment=None):
         subject=None, date=today,
         defaults={'status': 'P', 'minutes_late': late, 'arrived_at': timezone.localtime(moment).time()})
     if not created and mark.arrived_at is None:
-        mark.status = 'P'
+        if mark.status != HALF:                     # a half day already says they came
+            mark.status = 'P'
         mark.minutes_late = late
         mark.arrived_at = timezone.localtime(moment).time()
         mark.save(update_fields=['status', 'minutes_late', 'arrived_at'])
@@ -131,7 +190,7 @@ def record_arrival(student, moment=None):
 
 def lateness_report(tenant, start, end, school_class=None):
     """Per student: late days and total minutes in the period, worst first."""
-    qs = (Attendance.objects.filter(tenant=tenant, date__gte=start, date__lte=end, status='P',
+    qs = (Attendance.objects.filter(tenant=tenant, date__gte=start, date__lte=end, status__in=CAME,
                                     minutes_late__gt=0, subject__isnull=True)
           .select_related('student', 'student__class_assigned'))
     if school_class:
@@ -221,7 +280,7 @@ def give_reason(student, day, reason, note='', by='PARENT', user=None):
         raise AttendanceError('The student has no class yet.')
     mark = Attendance.objects.filter(tenant_id=student.tenant_id, student=student, date=day,
                                      subject__isnull=True).first()
-    if mark and mark.status == 'P' and day <= today:
+    if mark and mark.status in CAME and day <= today:
         raise AttendanceError(f'The register shows {student.full_name} was present that day.')
     if mark is None:
         mark = Attendance(tenant_id=student.tenant_id, student=student,
@@ -281,7 +340,7 @@ def needing_follow_up(tenant, term):
         marks = daily_marks(s, start, end)
         if not marks:
             continue
-        present = sum(1 for m in marks.values() if m.status == 'P')
+        present, _absent = tally(marks.values())
         rate = round(100 * present / len(marks))
         streak = _streak(marks)
         reasons = []
@@ -291,7 +350,7 @@ def needing_follow_up(tenant, term):
             reasons.append(f'absent {streak} school days running')
         if reasons:
             out.append({'student': s, 'rate': rate, 'streak': streak, 'days': len(marks),
-                        'absent': len(marks) - present, 'reasons': reasons})
+                        'absent': num(len(marks) - present), 'reasons': reasons})
     return sorted(out, key=lambda r: (r['rate'], -r['streak']))
 
 
@@ -322,11 +381,14 @@ def student_heatmap(student, start, end):
                 state = 'none'
             elif m.status == 'A':
                 state = 'excused' if m.excused == 'EXCUSED' else 'absent'
+            elif m.status == HALF:
+                state = 'half'
             else:
                 state = 'late' if m.minutes_late else 'present'
             row.append({'date': d, 'state': state,
                         'title': f"{d:%a %d %b}: " + {'present': 'present', 'late': f'late ({m.minutes_late} min)' if m else '',
                                                       'absent': 'absent', 'excused': 'absent (excused)',
+                                                      'half': 'half day' + (f' (went home {m.left_at:%-I:%M %p})' if m and m.left_at else ''),
                                                       'none': 'not marked', 'out': ''}[state]})
         weeks.append(row)
     return weeks
@@ -336,8 +398,9 @@ def class_heatmap(school_class, start, end):
     """Each school day's presence rate for the class, as a calendar."""
     rows = (Attendance.objects.filter(school_class=school_class, date__gte=start, date__lte=end,
                                       subject__isnull=True)
-            .values('date').annotate(p=Count('id', filter=Q(status='P')), n=Count('id')))
-    rate = {r['date']: round(100 * r['p'] / r['n']) for r in rows if r['n']}
+            .values('date').annotate(p=Count('id', filter=Q(status='P')), h=Count('id', filter=Q(status=HALF)),
+                                     n=Count('id')))
+    rate = {r['date']: round(100 * (r['p'] + r['h'] / 2) / r['n']) for r in rows if r['n']}
     weeks = []
     for week in _weeks(start, end):
         row = []
@@ -369,10 +432,9 @@ def certificate(student, start, end, purpose=''):
         raise AttendanceError('The period cannot end before it starts.')
     end = min(end, timezone.localdate())
     marks = daily_marks(student, start, end)
-    present = sum(1 for m in marks.values() if m.status == 'P')
-    absent = sum(1 for m in marks.values() if m.status == 'A')
+    present, absent = tally(marks.values())
     excused = sum(1 for m in marks.values() if m.status == 'A' and m.excused == 'EXCUSED')
-    days = present + absent
+    days = num(present + absent)
     if not days:
         raise AttendanceError('No attendance was recorded for this student in that period.')
     ref = signing.dumps({'s': student.id, 't': str(student.tenant_id), 'a': start.isoformat(),

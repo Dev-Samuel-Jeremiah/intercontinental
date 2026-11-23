@@ -27,6 +27,8 @@ from decimal import Decimal
 from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
+from users.attendance import present_days
+
 log = logging.getLogger(__name__)
 ZERO = Decimal('0')
 
@@ -269,7 +271,7 @@ def sections(tenant):
         total = att.count()
         expected = sum((by_class[i]['expected'] for i in ids if i in by_class), ZERO)
         paid = sum((by_class[i]['paid'] for i in ids if i in by_class), ZERO)
-        out.append({'name': c.name, 'students': roll, 'attendance': metrics.pct(att.filter(status='P').count(), total),
+        out.append({'name': c.name, 'students': roll, 'attendance': metrics.pct(present_days(att), total),
                     'fees': metrics.pct(paid, expected), 'outstanding': expected - paid})
     return out
 
@@ -429,7 +431,7 @@ def teacher(request, staff):
         for c in my_classes(staff):
             roll = Student.objects.filter(tenant=t, class_assigned=c, status__in=ENROLLED_STATUSES).count()
             marks = Attendance.objects.filter(tenant=t, school_class=c, date=today, subject__isnull=True)
-            present = marks.filter(status='P').count()
+            present = marks.filter(status__in=('P', 'H')).count()
             out.append({'cls': c, 'roll': roll, 'marked': marks.exists(), 'present': present,
                         'form': c.has_form_teacher(staff)})
         return out
@@ -505,8 +507,10 @@ def _attendance_term(student, term):
     if term and term.start_date:
         qs = qs.filter(date__gte=term.start_date)
     total = qs.count()
-    return {'rate': round(100 * qs.filter(status='P').count() / total) if total else None, 'days': total,
-            'absent': qs.filter(status='A').count()}
+    from users.attendance import num
+    present = present_days(qs)
+    return {'rate': round(100 * present / total) if total else None, 'days': total,
+            'absent': num(total - present)}
 
 
 def _homework(student, days=10):

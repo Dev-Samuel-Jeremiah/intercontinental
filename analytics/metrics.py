@@ -40,21 +40,24 @@ def attendance_today(tenant, day=None):
     day = day or timezone.localdate()
     roll = on_roll(tenant)
     records = Attendance.objects.filter(tenant=tenant, date=day, subject__isnull=True, student__in=roll)
-    present = records.filter(status='P').count()
+    from users.attendance import present_days
+    present = records.filter(status__in=('P', 'H')).count()          # came to school today
+    half = records.filter(status='H').count()
     absent = records.filter(status='A').count()
-    late = records.filter(status='P', minutes_late__gt=0).count()
+    late = records.filter(status__in=('P', 'H'), minutes_late__gt=0).count()
     marked_classes = set(records.values_list('school_class_id', flat=True))
     class_ids = set(roll.exclude(class_assigned__isnull=True).values_list('class_assigned_id', flat=True))
     unmarked = list(Class.objects.filter(pk__in=class_ids - marked_classes).order_by('name'))
-    return {'day': day, 'roll': roll.count(), 'present': present, 'absent': absent, 'late': late,
-            'rate': pct(present, present + absent), 'unmarked': unmarked}
+    return {'day': day, 'roll': roll.count(), 'present': present, 'absent': absent, 'late': late, 'half': half,
+            'rate': pct(present_days(records), present + absent), 'unmarked': unmarked}
 
 
 def attendance_rate(tenant, days=30):
     since = timezone.localdate() - timedelta(days=days)
     qs = Attendance.objects.filter(tenant=tenant, subject__isnull=True, date__gte=since)
     total = qs.count()
-    return pct(qs.filter(status='P').count(), total)
+    from users.attendance import present_days
+    return pct(present_days(qs), total)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

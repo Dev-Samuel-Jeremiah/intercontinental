@@ -86,6 +86,8 @@ def child_day(student, day):
         attendance = None
     elif mark.status == 'A':
         attendance = 'Absent'
+    elif mark.status == 'H':
+        attendance = 'Half day' + (f' — went home at {mark.left_at:%-I:%M %p}' if mark.left_at else '')
     elif mark.minutes_late:
         attendance = f'Present — {mark.minutes_late} minutes late'
     else:

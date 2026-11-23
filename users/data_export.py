@@ -101,7 +101,7 @@ def build(student, user, reason):
         except Exception:
             pass
 
-        rows = [(a.date.isoformat(), 'Present' if a.status == 'P' else 'Absent',
+        rows = [(a.date.isoformat(), a.get_status_display(),
                  a.subject.name if a.subject else '', a.remarks or '')
                 for a in Attendance.objects.filter(tenant_id=t, student=student).select_related('subject')]
         z.writestr('attendance.csv', _csv(rows, ['Date', 'Mark', 'Subject', 'Remarks']))

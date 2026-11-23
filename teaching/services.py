@@ -613,8 +613,9 @@ def class_dashboard(cls):
                                                                  subject__isnull=True)}
     since = today - timedelta(days=30)
     att = Attendance.objects.filter(student__in=students, date__gte=since, subject__isnull=True) \
-        .values('student_id').annotate(total=Count('id'), present=Count('id', filter=Q(status='P')))
-    rates = {r['student_id']: round(100 * r['present'] / r['total']) for r in att if r['total']}
+        .values('student_id').annotate(total=Count('id'), present=Count('id', filter=Q(status='P')),
+                                       half=Count('id', filter=Q(status='H')))
+    rates = {r['student_id']: round(100 * (r['present'] + r['half'] / 2) / r['total']) for r in att if r['total']}
     week_end = today + timedelta(days=7)
     birthdays = []
     for s in students:
@@ -692,7 +693,7 @@ def my_classes_overview(staff, tenant, all_classes=False):
                              'percent': round(done * 100 / roll) if roll else 0, 'complete': roll and done >= roll})
         short = ''.join(w[0] if w[0].isalpha() else w for w in cls.name.split())[:3] or cls.name[:2]
         out.append({'cls': cls, 'short': short.upper(), 'roll': roll, 'form': cls.has_form_teacher(staff) if staff else False,
-                    'register_taken': marks.exists(), 'present': marks.filter(status='P').count(),
+                    'register_taken': marks.exists(), 'present': marks.filter(status__in=('P', 'H')).count(),
                     'subjects': subjects})
     return {'term': term, 'classes': out}
 

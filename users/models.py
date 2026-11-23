@@ -393,7 +393,7 @@ class StaffSubjectClass(TenantModelMixin, models.Model):
         return f"{self.staff.full_name} – {self.subject.name} ({self.school_class.name})"
 
 
-ATTENDANCE_STATUS = [('P','Present'),('A','Absent')]
+ATTENDANCE_STATUS = [('P','Present'),('H','Half day'),('A','Absent')]   # half day: came, then went home
 ABSENCE_REASONS = [('SICK', 'Illness'), ('MEDICAL', 'Medical appointment'), ('FAMILY', 'Family matter'),
                    ('RELIGIOUS', 'Religious observance'), ('TRAVEL', 'Travel'),
                    ('BEREAVE', 'Bereavement'), ('OTHER', 'Other')]
@@ -411,7 +411,9 @@ class Attendance(TenantModelMixin, models.Model):
     # Lateness — filled from the gate scanner or by hand. A late student is present.
     minutes_late = models.PositiveSmallIntegerField(default=0)
     arrived_at   = models.TimeField(null=True, blank=True)
-    # Why a student was absent, who said so, and whether the school accepts it.
+    left_at      = models.TimeField(null=True, blank=True,
+                                    help_text='Half day: when the child went home (e.g. fell sick).')
+    # Why a student was absent (or, on a half day, went home), who said so, and whether the school accepts it.
     absence_reason = models.CharField(max_length=10, choices=ABSENCE_REASONS, blank=True)
     reason_note  = models.CharField(max_length=255, blank=True)
     reason_from  = models.CharField(max_length=6, choices=[('PARENT', 'Parent'), ('STAFF', 'Staff')],

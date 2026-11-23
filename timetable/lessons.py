@@ -65,13 +65,15 @@ def roster(slot, day):
     rows = []
     for s in students:
         d = daily.get(s.id)
+        # A half day: gone home before this lesson started
+        gone = bool(d and d.status == 'H' and d.left_at and d.left_at <= slot.time_slot.start_time)
         if s.id in marks:
             status, late = marks[s.id].status, marks[s.id].minutes_late
         else:
-            status, late = ('A' if d and d.status == 'A' else 'P'), 0
+            status, late = ('A' if d and (d.status == 'A' or gone) else 'P'), 0
         rows.append({'student': s, 'status': status, 'minutes_late': late,
                      'away_today': bool(d and d.status == 'A'),
-                     'left_early': bool(d and d.remarks and 'Left ' in d.remarks)})
+                     'left_early': bool(d and (d.status == 'H' or (d.remarks and 'Left ' in d.remarks)))})
     return rows, register
 
 

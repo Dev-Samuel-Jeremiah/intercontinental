@@ -99,7 +99,8 @@ def super_admin_dashboard(request):
 
     # Today's register: share of marks that are "present"
     marked = attendance.count()
-    attendance_today = round(attendance.filter(status='P').count() * 100 / marked, 1) if marked else None
+    from users.attendance import present_days
+    attendance_today = round(present_days(attendance) * 100 / marked, 1) if marked else None
 
     # How far through the active term we are, from its start and end dates
     term_progress = None
@@ -346,7 +347,8 @@ def student_dashboard(request):
                 ),
             })
 
-    total_present = Attendance.objects.filter(student=student, status='P').count()
+    from users.attendance import present_days
+    total_present = present_days(Attendance.objects.filter(student=student))
     total_days = Attendance.objects.filter(student=student).count()
     attendance_percentage = int((total_present / total_days) * 100) if total_days > 0 else 0
 

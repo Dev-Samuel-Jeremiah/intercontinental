@@ -16,6 +16,7 @@ from datetime import date, timedelta
 from django.db.models import Count, Q
 from django.utils import timezone
 
+from users.attendance import present_by_student, present_days
 from users.models import ENROLLED_STATUSES, Attendance, Student
 
 from .models import FeatureRow, Snapshot
@@ -81,7 +82,7 @@ def snapshot(tenant, on=None):
         'girls': students.filter(gender='Female').count(),
         'boys': students.filter(gender='Male').count(),
         'staff': Staff.objects.filter(tenant=tenant).count(),
-        'attendance_7d': round(100 * week.filter(status='P').count() / marked, 1) if marked else None,
+        'attendance_7d': round(100 * present_days(week) / marked, 1) if marked else None,
         'joined_30d': Student.objects.filter(tenant=tenant, created_at__date__gt=on - timedelta(days=30)).count(),
         'left_30d': Student.objects.filter(tenant=tenant, left_on__gt=on - timedelta(days=30)).count(),
         'at_risk': Prediction.objects.filter(tenant=tenant, kind='FAIL_RISK', band='HIGH').count(),
@@ -155,7 +156,7 @@ def _term_extras(tenant, term, student_ids):
     if start and end:
         att = Attendance.objects.filter(tenant=tenant, student_id__in=student_ids, date__gte=start, date__lte=end)
         totals = dict(att.values('student_id').annotate(n=Count('id')).values_list('student_id', 'n'))
-        present = dict(att.filter(status='P').values('student_id').annotate(n=Count('id')).values_list('student_id', 'n'))
+        present = present_by_student(att)
         late = dict(att.filter(minutes_late__gt=0).values('student_id').annotate(n=Count('id')).values_list('student_id', 'n'))
         for sid, n in totals.items():
             out[sid]['attendance'] = 100 * present.get(sid, 0) / n

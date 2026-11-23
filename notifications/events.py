@@ -79,3 +79,29 @@ def _absences_marked(tenant, school_class, day, actor):
         svc.to_admins(tenant, 'absence', f'{new} absence{"s" if new != 1 else ""} in {school_class.name}',
                       body=f'Register for {day:%A %d %B}',
                       url=reverse('users:view_attendance', args=[school_class.pk]), level='warning', actor=actor)
+
+
+def half_days_marked(tenant, school_class, day, actor=None):
+    try:
+        _half_days_marked(tenant, school_class, day, actor)
+    except Exception:
+        log.exception('Could not record half-day notifications')
+
+
+def _half_days_marked(tenant, school_class, day, actor):
+    """Tell each family whose child was marked a half day (came, then went home) — not an absence alert."""
+    from users.models import Attendance
+    marks = Attendance.objects.filter(tenant=tenant, school_class=school_class, date=day, status='H',
+                                      subject__isnull=True).select_related('student')
+    rows = []
+    for m in marks:
+        why = m.get_absence_reason_display().lower() if m.absence_reason else ''
+        when = f' at {m.left_at:%-I:%M %p}' if m.left_at else ''
+        body = (f'{m.student.full_name} came to school on {day:%A %d %B} and went home{when}'
+                + (f' ({why}{": " + m.reason_note if m.reason_note else ""})' if why or m.reason_note else '')
+                + '. It is recorded as a half day.')
+        rows.append(svc.build(tenant, 'absence', f'{m.student.full_name}: half day', N.FAMILY, student=m.student,
+                              body=body, url=reverse('users:parent_absences'), icon='clock-history', actor=actor,
+                              admin_feed=False, dedupe=f'half:{m.student_id}:{day.isoformat()}'))
+    if rows:
+        svc.notify_many(tenant, rows)

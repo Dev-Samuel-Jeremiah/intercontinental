@@ -33,6 +33,15 @@
 .ae-toggle input:focus-visible + label { outline:2px solid var(--champagne-lt); outline-offset:1px; }
 .ae-toggle input[value=P]:checked + label { background:var(--green-dim); color:var(--green); box-shadow:inset 0 0 0 1px var(--green-border); }
 .ae-toggle input[value=A]:checked + label { background:var(--red-dim); color:var(--red); box-shadow:inset 0 0 0 1px var(--red-border); }
+.ae-toggle input[value=H]:checked + label { background:rgba(251,191,36,.14); color:#fbbf24; box-shadow:inset 0 0 0 1px rgba(251,191,36,.45); }
+.ae-status:has(input[value=H]:checked) .half-detail { display:flex; }
+.half-detail{display:none;flex-wrap:wrap;gap:.5rem;align-items:center;width:100%;margin-top:.55rem;font-size:.8rem;color:var(--slate2)}
+.half-detail label{display:inline-flex;align-items:center;gap:.35rem}
+.half-detail input,.half-detail select{padding:.4rem .55rem;border-radius:8px;border:1px solid var(--rim2);background:rgba(0,0,0,.25);color:var(--white);font:inherit;font-size:.8rem;max-width:100%}
+.half-detail input[name^=note_]{flex:1;min-width:12rem}
+@media(max-width:600px){.half-detail input[name^=note_]{min-width:0;width:100%;max-width:16.5rem;flex-basis:100%}.half-detail select{max-width:11rem}}
+.half-detail select option{background:var(--surface2)}
+
 
 .ae-foot { display:flex; justify-content:space-between; align-items:center; gap:1rem; flex-wrap:wrap; padding:1rem 1.25rem; border-top:1px solid var(--rim); background:rgba(255,255,255,.015); }
 .ae-btn { display:inline-flex; align-items:center; gap:.5rem; padding:.7rem 1.3rem; border-radius:11px; font:inherit; font-size:.86rem; font-weight:600; cursor:pointer; border:1px solid var(--rim2); background:rgba(255,255,255,.04); color:var(--slate2); transition:transform .2s var(--ease), box-shadow .2s, color .2s, border-color .2s; }
@@ -73,13 +82,20 @@
         <tr>
           <td class="ae-num">{{ forloop.counter }}</td>
           <td class="ae-name">{{ record.student.full_name }}</td>
-          <td>
+          <td class="ae-status">
             <span class="ae-toggle" role="radiogroup" aria-label="Status for {{ record.student.full_name }}">
               <input type="radio" id="p{{ record.student.id }}" name="status_{{ record.student.id }}" value="P" {% if record.status == 'P' %}checked{% endif %}>
               <label for="p{{ record.student.id }}">Present</label>
-              <input type="radio" id="a{{ record.student.id }}" name="status_{{ record.student.id }}" value="A" {% if record.status != 'P' %}checked{% endif %}>
+              <input type="radio" id="a{{ record.student.id }}" name="status_{{ record.student.id }}" value="A" {% if record.status == 'A' %}checked{% endif %}>
               <label for="a{{ record.student.id }}">Absent</label>
+              <input type="radio" id="h{{ record.student.id }}" name="status_{{ record.student.id }}" value="H" {% if record.status == 'H' %}checked{% endif %}>
+              <label for="h{{ record.student.id }}" title="Came to school, then went home">Half day</label>
             </span>
+            <div class="half-detail">
+  <label>Went home at <input type="time" name="left_{{ record.student.id }}" value="{{ record.left_at|time:"H:i" }}"></label>
+  <label>Why <select name="why_{{ record.student.id }}">{% for v, l in reasons %}<option value="{{ v }}"{% if v == record.absence_reason|default:'SICK' %} selected{% endif %}>{{ l }}</option>{% endfor %}</select></label>
+  <input name="note_{{ record.student.id }}" maxlength="200" placeholder="Note (optional), e.g. fever, picked up by mother" value="{% if record.status == 'H' %}{{ record.reason_note }}{% endif %}">
+</div>
           </td>
         </tr>
         {% endfor %}

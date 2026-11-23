@@ -544,13 +544,13 @@
   {% if heat_weeks %}
   {% if can_manage %}<div style="display:flex;justify-content:flex-end;margin-bottom:.6rem"><a class="fin-btn fin-btn-sm" href="{% url 'users:attendance_certificate' student.id %}"><i class="bi bi-award"></i> Attendance certificate</a></div>{% endif %}
   <div class="panel" style="margin-bottom:1rem"><div class="panel-h"><h3><i class="bi bi-grid-3x3-gap"></i> {{ term.name }} at a glance</h3>
-    {% if term_counts %}<span class="hint">{{ term_counts.present }} present · {{ term_counts.absent }} absent{% if term_counts.excused %} ({{ term_counts.excused }} excused){% endif %} · {{ term_counts.late }} late</span>{% endif %}</div>
+    {% if term_counts %}<span class="hint">{{ term_counts.present }} present · {{ term_counts.absent }} absent{% if term_counts.half %} ({{ term_counts.half }} half day{{ term_counts.half|pluralize }}){% endif %}{% if term_counts.excused %} ({{ term_counts.excused }} excused){% endif %} · {{ term_counts.late }} late</span>{% endif %}</div>
     <div class="panel-b">
       <div style="display:flex">
         <div class="heat-days"><span>Mon</span><span>Tue</span><span>Wed</span><span>Thu</span><span>Fri</span></div>
         <div class="heat">{% for week in heat_weeks %}<div class="heat-week">{% for d in week %}<div class="heat-day {{ d.state }}" title="{{ d.title }}"></div>{% endfor %}</div>{% endfor %}</div>
       </div>
-      <div class="heat-legend"><span><i style="background:#22c55e"></i>present</span><span><i style="background:#fbbf24"></i>late</span><span><i style="background:#ef4444"></i>absent</span><span><i style="background:#60a5fa"></i>absent, excused</span><span><i style="background:rgba(255,255,255,.08)"></i>not marked</span></div>
+      <div class="heat-legend"><span><i style="background:#22c55e"></i>present</span><span><i style="background:#fbbf24"></i>late</span><span><i style="background:#ef4444"></i>absent</span><span><i style="background:#60a5fa"></i>absent, excused</span><span><i style="background:linear-gradient(135deg,#22c55e 50%,#ef4444 50%)"></i>half day</span><span><i style="background:rgba(255,255,255,.08)"></i>not marked</span></div>
     </div></div>
   {% endif %}
   <div class="fin-grid">
@@ -559,7 +559,7 @@
         <div class="hint">This term ({{ term.name }})</div>
         <div style="font-size:1.6rem;font-family:'Cormorant Garamond',serif;color:var(--white)">{% if attendance.term.rate is not None %}{{ attendance.term.rate }}%{% else %}—{% endif %}</div>
         <div class="bar"><span style="width:{{ attendance.term.rate|default:0 }}%"></span></div>
-        <div class="hint" style="margin-top:.4rem">{{ attendance.term.present }} present · {{ attendance.term.absent }} absent</div>
+        <div class="hint" style="margin-top:.4rem">{{ attendance.term.present }} present · {{ attendance.term.absent }} absent{% if attendance.term.half %} · {{ attendance.term.half }} half day{{ attendance.term.half|pluralize }}{% endif %}</div>
         <hr style="border:0;border-top:1px solid var(--rim);margin:1rem 0">
       {% endif %}
       <div class="hint">Since joining</div>
