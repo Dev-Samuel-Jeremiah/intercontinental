@@ -469,7 +469,7 @@ class PasswordHelpRequest(TenantModelMixin, models.Model):
 
 class MenuRule(TenantModelMixin, models.Model):
     """One staff role's menu (staff empty), or one person's own menu, which replaces their role's."""
-    role = models.CharField(max_length=20, help_text='Staff role: TEACHER, ACCOUNT, LIB or PROPRIETOR')
+    role = models.CharField(max_length=20, help_text='Staff role, e.g. TEACHER, ACCOUNT, LIB, PROPRIETOR or PRINCIPAL')
     staff = models.ForeignKey('users.Staff', on_delete=models.CASCADE, null=True, blank=True, related_name='+',
                               help_text='Set for one person\'s own settings')
     hidden = models.JSONField(default=list, blank=True,

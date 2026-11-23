@@ -24,7 +24,9 @@ def _manager_only(view):
 
 ROLE_GROUPS = [('TEACHER', 'teachers'), ('HOD', 'heads of department'), ('QA', 'quality assurance'),
                ('ADMIN', 'administrators'), ('ACCOUNT', 'account officers'),
-               ('LIB', 'librarians')]
+               ('LIB', 'librarians'), ('HEAD_SCHOOL', 'heads of school'), ('PRINCIPAL', 'principals'),
+               ('HEAD_TEACHER', 'head teachers'), ('HEAD_ISLAMIYYA', 'heads of Islamiyya'),
+               ('HEAD_DARUNNOR', 'heads of Darunnor')]
 
 
 def composer_context(request):

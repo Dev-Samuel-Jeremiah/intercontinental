@@ -182,10 +182,15 @@ class Staff(TenantModelMixin, models.Model):
         ('ADMIN','Administrator'),('PROPRIETOR','Proprietor / Proprietress'),('TEACHER','Teacher'),
         ('HOD','Head of Department'),('QA','Quality Assurance'),
         ('ACCOUNT','Account Officer'),('LIB','Librarian'),
+        ('HEAD_SCHOOL','Head of School'),('PRINCIPAL','Principal'),('HEAD_TEACHER','Head Teacher'),
+        ('HEAD_ISLAMIYYA','Head of Islamiyya'),('HEAD_DARUNNOR','Head of Darunnor'),
     ]
-    # Everyone who teaches (pick lists for timetables, allocation, cover…): heads of department and quality
-    # assurance officers are teachers too
-    TEACHING_ROLES = ('TEACHER', 'HOD', 'QA', 'ADMIN')
+    # The school's leaders: they land on the school overview, give tasks to staff and see quality assurance
+    LEADERSHIP_ROLES = ('HEAD_SCHOOL', 'PRINCIPAL', 'HEAD_TEACHER', 'HEAD_ISLAMIYYA', 'HEAD_DARUNNOR')
+    # Everyone who can teach (pick lists for timetables, allocation, cover…): heads of department, quality
+    # assurance officers and the heads of the school and its sections are teachers too
+    TEACHERS = ('TEACHER', 'HOD', 'QA') + LEADERSHIP_ROLES
+    TEACHING_ROLES = TEACHERS + ('ADMIN',)
     user      = models.ForeignKey(User, on_delete=models.CASCADE, related_name='staff_profiles')
     full_name = models.CharField(max_length=255)
     role      = models.CharField(max_length=20, choices=ROLE_CHOICES, default='TEACHER')
@@ -236,6 +241,11 @@ class Staff(TenantModelMixin, models.Model):
         elif old_role == 'ADMIN' and user.is_superuser:
             user.is_superuser = False
             user.save(update_fields=['is_superuser'])
+
+    @property
+    def is_leader(self):
+        """Head of school, principal, head teacher, or head of Islamiyya / Darunnor."""
+        return self.role in self.LEADERSHIP_ROLES
 
     def __str__(self):
         return f"{self.full_name} ({self.role})"

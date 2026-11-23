@@ -28,9 +28,11 @@ def staff_of(user):
 
 
 def can_direct(user):
-    """The proprietor, the school's administrators and the super admin give tasks."""
+    """The proprietor, the school's administrators, the heads of the school and its sections, and the super admin
+    give tasks."""
     staff = staff_of(user)
-    return bool(getattr(user, 'is_superuser', False) or (staff is not None and staff.role in ('PROPRIETOR', 'ADMIN')))
+    return bool(getattr(user, 'is_superuser', False)
+                or (staff is not None and (staff.role in ('PROPRIETOR', 'ADMIN') or staff.is_leader)))
 
 
 def sees_all(user):

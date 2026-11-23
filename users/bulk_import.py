@@ -175,8 +175,13 @@ def _choice(raw, options, what):
     if what == 'gender' and low in ('m', 'f'):
         return 'Male' if low == 'm' else 'Female'
     if what == 'role':
-        alias = {'admin': 'ADMIN', 'administration': 'ADMIN', 'principal': 'ADMIN', 'head teacher': 'ADMIN',
-                 'headteacher': 'ADMIN', 'vice principal': 'ADMIN', 'accountant': 'ACCOUNT', 'bursar': 'ACCOUNT',
+        alias = {'admin': 'ADMIN', 'administration': 'ADMIN', 'principal': 'PRINCIPAL', 'head teacher': 'HEAD_TEACHER',
+                 'headteacher': 'HEAD_TEACHER', 'head master': 'HEAD_TEACHER', 'headmaster': 'HEAD_TEACHER',
+                 'head mistress': 'HEAD_TEACHER', 'headmistress': 'HEAD_TEACHER', 'vice principal': 'ADMIN',
+                 'head of school': 'HEAD_SCHOOL', 'school head': 'HEAD_SCHOOL',
+                 'head of islamiyya': 'HEAD_ISLAMIYYA', 'head of islamiya': 'HEAD_ISLAMIYYA',
+                 'islamiyya head': 'HEAD_ISLAMIYYA', 'head of darunnor': 'HEAD_DARUNNOR',
+                 'head of darunnur': 'HEAD_DARUNNOR', 'darunnor head': 'HEAD_DARUNNOR', 'accountant': 'ACCOUNT', 'bursar': 'ACCOUNT',
                  'account': 'ACCOUNT', 'accounts': 'ACCOUNT', 'library': 'LIB', 'lib': 'LIB',
                  'teachers': 'TEACHER', 'tutor': 'TEACHER', 'class teacher': 'TEACHER',
                  'hod': 'HOD', 'head of department': 'HOD', 'head of dept': 'HOD', 'qa': 'QA',
@@ -493,6 +498,9 @@ ROLE_PERMISSIONS = {
     'TEACHER': dict(can_manage_students=True, can_enter_scores=True),
     'HOD': dict(can_manage_students=True, can_enter_scores=True),
     'QA': dict(can_manage_students=True, can_enter_scores=True),
+    **{r: dict(can_manage_students=True, can_enter_scores=True, can_view_all_results=True, can_view_all_exams=True,
+               can_mark_attendance=True)
+       for r in ('HEAD_SCHOOL', 'PRINCIPAL', 'HEAD_TEACHER', 'HEAD_ISLAMIYYA', 'HEAD_DARUNNOR')},
 }
 
 

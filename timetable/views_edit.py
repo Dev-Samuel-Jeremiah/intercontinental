@@ -119,7 +119,7 @@ def availability(request, config_pk):
     if not can_manage(request.user):
         return _deny(request)
     config = get_object_or_404(TimetableConfiguration, pk=config_pk)
-    teachers = Staff.objects.filter(tenant=request.tenant, role__in=('TEACHER', 'HOD', 'QA', 'ADMIN')).order_by('full_name')
+    teachers = Staff.objects.filter(tenant=request.tenant, role__in=Staff.TEACHING_ROLES).order_by('full_name')
     teacher = teachers.filter(pk=request.GET.get('teacher') or request.POST.get('teacher')).first()
     days = [(c, DAYS[c]) for c, _ in TimetableConfiguration.DAYS if c in config.active_days]
     periods = list(config.get_active_slots())

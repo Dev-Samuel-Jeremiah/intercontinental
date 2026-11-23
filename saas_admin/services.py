@@ -460,7 +460,7 @@ def school_numbers(tenant):
     from .models import Campus, LandingPage
     live = {
         'students': Student.objects.filter(tenant=tenant, status__in=ENROLLED_STATUSES).count(),
-        'teachers': Staff.objects.filter(tenant=tenant, role__in=('TEACHER', 'HOD', 'QA'), user__is_active=True).count(),
+        'teachers': Staff.objects.filter(tenant=tenant, role__in=Staff.TEACHERS, user__is_active=True).count(),
         'classes': Class.objects.filter(tenant=tenant).count(),
         'sections': Campus.objects.filter(tenant=tenant, active=True).count(),
     }

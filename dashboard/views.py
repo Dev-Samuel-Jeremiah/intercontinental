@@ -123,7 +123,7 @@ def super_admin_dashboard(request):
         'total_users':     User.objects.filter(tenant=request.tenant).count(),
         'total_students':  total_students,
         'total_staff':     staff.count(),
-        'total_teachers':  staff.filter(role__in=('TEACHER', 'HOD', 'QA')).count(),
+        'total_teachers':  staff.filter(role__in=Staff.TEACHERS).count(),
         'total_subjects':  Subject.objects.count(),
         'total_classes':   total_classes,
         'total_exams':     exams.count(),

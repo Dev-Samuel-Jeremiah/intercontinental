@@ -32,9 +32,11 @@ def staff_of(user):
 
 
 def is_qa(user):
-    """Quality assurance officers, and the school's leaders (administrators, the proprietor, the super admin)."""
+    """Quality assurance officers, and the school's leaders (administrators, the proprietor, the heads of the school
+    and its sections, the super admin)."""
     staff = staff_of(user)
-    return bool(getattr(user, 'is_superuser', False) or (staff is not None and staff.role in ('QA', 'ADMIN', 'PROPRIETOR')))
+    return bool(getattr(user, 'is_superuser', False)
+                or (staff is not None and (staff.role in ('QA', 'ADMIN', 'PROPRIETOR') or staff.is_leader)))
 
 
 def hod_departments(staff):

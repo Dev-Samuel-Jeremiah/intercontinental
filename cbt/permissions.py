@@ -1,3 +1,6 @@
+from users.models import Staff
+
+
 def is_super_admin(user):
     return user.is_authenticated and user.is_superuser
 
@@ -14,7 +17,7 @@ def is_teacher(user):
     return (
         user.is_authenticated and
         getattr(user, 'staff', None) is not None and
-        user.staff.role in ('TEACHER', 'HOD', 'QA')
+        user.staff.role in Staff.TEACHERS
     )
 
 

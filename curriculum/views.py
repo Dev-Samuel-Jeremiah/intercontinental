@@ -617,6 +617,6 @@ def allocation(request):
     grid = alloc.matrix(request.tenant)
     return render(request, 'curriculum/allocation.html', {
         **grid, 'load': alloc.loads(request.tenant), 'can_manage': can_manage(request.user),
-        'teachers': Staff.objects.filter(tenant=request.tenant, role__in=('TEACHER', 'HOD', 'QA', 'ADMIN')).order_by('full_name'),
+        'teachers': Staff.objects.filter(tenant=request.tenant, role__in=Staff.TEACHING_ROLES).order_by('full_name'),
         'heavy_periods': alloc.HEAVY_PERIODS, 'heavy_allocations': alloc.HEAVY_ALLOCATIONS,
     })

@@ -166,7 +166,7 @@ class StaffTests(Base):
             ['Aisha Danjuma', 'Cleaner', 'admin1', 'Annex', ''],
         ])
         self.assertEqual((checks[0].data['username'], checks[0].data['section']), ('chidi.okafor', 'Secondary'))
-        self.assertEqual((checks[1].data['username'], checks[1].data['role']), ('chidi.okafor2', 'ADMIN'))
+        self.assertEqual((checks[1].data['username'], checks[1].data['role']), ('chidi.okafor2', 'PRINCIPAL'))   # its own role now
         self.assertIn('not a role', ' '.join(checks[2].errors))
         self.assertIn('no section called "Annex"', ' '.join(checks[2].errors))
 

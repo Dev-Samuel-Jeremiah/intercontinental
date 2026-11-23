@@ -23,7 +23,10 @@ from django.urls import Resolver404, resolve
 
 ROLES = [('TEACHER', 'Teachers'), ('HOD', 'Heads of department'), ('QA', 'Quality assurance'),
          ('ACCOUNT', 'Account officers'), ('LIB', 'Librarians'),
-         ('PROPRIETOR', 'Proprietors')]
+         ('PROPRIETOR', 'Proprietors'),
+         ('HEAD_SCHOOL', 'Head of School'), ('PRINCIPAL', 'Principal'), ('HEAD_TEACHER', 'Head Teacher'),
+         ('HEAD_ISLAMIYYA', 'Head of Islamiyya'), ('HEAD_DARUNNOR', 'Head of Darunnor')]
+LEADERS = ('HEAD_SCHOOL', 'PRINCIPAL', 'HEAD_TEACHER', 'HEAD_ISLAMIYYA', 'HEAD_DARUNNOR')
 
 # School administrators see everything — unless the super admin (the developer's account) limits one of them on
 # Security → Administrator Permissions. Their limits are a person rule with this role.
@@ -31,7 +34,8 @@ ADMIN = 'ADMIN'
 SUPER_ONLY = {'security:admin_access'}          # never offered to anyone else, so never limited away
 
 # Which dashboard each role lands on (see dashboard.views.dashboard_router)
-DASHBOARD_OF = {'TEACHER': 'teacher', 'HOD': 'teacher', 'QA': 'quality', 'ACCOUNT': 'admin', 'LIB': 'admin', 'PROPRIETOR': 'proprietor', ADMIN: 'admin'}
+DASHBOARD_OF = {'TEACHER': 'teacher', 'HOD': 'teacher', 'QA': 'quality', 'ACCOUNT': 'admin', 'LIB': 'admin', 'PROPRIETOR': 'proprietor', ADMIN: 'admin',
+                **{r: 'admin' for r in LEADERS}}        # the school's heads land on the school overview
 
 CARDS = {
     'teacher': [('kpis', 'Numbers at the top'), ('today', "Today's timetable"), ('marking', 'Marking & tasks'),
@@ -82,6 +86,8 @@ class _Staff(SimpleNamespace):
     def __getattr__(self, name):                     # permission switches (can_…) may be on for anyone
         if name.startswith('can_'):
             return True
+        if name == 'is_leader':
+            return self.role in LEADERS
         raise AttributeError(name)
 
 
