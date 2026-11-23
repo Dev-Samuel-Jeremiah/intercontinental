@@ -869,8 +869,8 @@ def menu_access(request):
         role = 'TEACHER'
     who = person.full_name if person else roles[role]
     sections = menu.sections_for(role)
-    dash = menu.DASHBOARD_OF[role]
-    cards = menu.CARDS[dash]
+    dash = menu.DASHBOARD_OF.get(role, 'admin')
+    cards = menu.CARDS.get(dash, [])                         # e.g. the QA dashboard has no cards to hide
     every = {i['name'] for g in sections for i in g['items']} | {f'{dash}:{k}' for k, _ in cards}
     back = f"{request.path}?staff={person.pk}" if person else f"{request.path}?role={role}"
 
@@ -923,7 +923,7 @@ def menu_access(request):
         'person_has_own': bool(person and person.pk in own),
         'sections': sections, 'cards': card_rows,
         'dash_label': {'teacher': 'Teacher dashboard', 'admin': 'Office dashboard',
-                       'proprietor': 'Proprietor dashboard'}[dash],
+                       'proprietor': 'Proprietor dashboard', 'quality': 'QA dashboard'}.get(dash, 'Dashboard'),
         'customised': MenuRule._default_manager.filter(tenant=t, role=role, staff__isnull=True).exists(),
         'staff_count': sum(1 for p in people if p.role == role),
         'switches': [(group, [(name, label, getattr(person, name, False)) for name, label in rows])

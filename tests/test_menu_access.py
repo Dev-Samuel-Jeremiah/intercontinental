@@ -34,9 +34,9 @@ class MenuAccessTests(TenantTestCase):
                                 HTTP_HOST=self.host(self.school), follow=True)
 
     def every(self, role):
-        dash = menu.DASHBOARD_OF[role]
+        dash = menu.DASHBOARD_OF.get(role, 'admin')
         return [i['name'] for g in menu.sections_for(role) for i in g['items']] + \
-               [f'{dash}:{k}' for k, _ in menu.CARDS[dash]]
+               [f'{dash}:{k}' for k, _ in menu.CARDS.get(dash, [])]
 
     def test_the_sidebar_is_read_per_role(self):
         teacher = {g['id'] for g in menu.sections_for('TEACHER')}
@@ -216,3 +216,30 @@ class OnePermissionsPageTests(TenantTestCase):
                          HTTP_HOST=self.host(self.school))
         o.refresh_from_db()
         self.assertEqual(o.role, 'ADMIN')
+
+
+class EveryRolePageTests(TenantTestCase):
+    """Module Permissions opens for every role (including Head of Department and Quality Assurance) and for a
+    member of staff in each of them."""
+
+    def test_every_role_and_person_page_opens(self):
+        from django.test import Client
+        from users.models import Staff
+        from .factories import make_admin, make_school, make_teacher
+        from tenants.middleware import set_current_tenant
+        school = make_school('alpha')
+        admin = make_admin(school)
+        c = Client()
+        c.force_login(admin)
+        for role, _label in menu.ROLES:
+            page = c.get(f'/security/menu/?role={role}', HTTP_HOST=self.host(school))
+            self.assertEqual(page.status_code, 200, role)
+            user = make_teacher(school, username=f'p{role.lower()}', full_name=f'PERSON {role}')
+            set_current_tenant(school)
+            person = Staff.objects.get(user=user)
+            Staff.objects.filter(pk=person.pk).update(role=role)
+            page = c.get(f'/security/menu/?staff={person.pk}', HTTP_HOST=self.host(school))
+            self.assertEqual(page.status_code, 200, role)
+            self.assertContains(page, f'PERSON {role}')
+        for code in ('HOD', 'QA'):
+            self.assertContains(c.get('/security/menu/?role=TEACHER', HTTP_HOST=self.host(school)), f'?role={code}')
