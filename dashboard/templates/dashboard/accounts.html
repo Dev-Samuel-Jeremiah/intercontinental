@@ -1,0 +1,142 @@
+{% extends "dashboard/base.html" %}
+{% load humanize %}
+{% block title %}Accounts{% endblock %}
+{% block content %}
+{% include "dashboard/_dash.html" %}
+<style>
+  .ac-money{font-variant-numeric:tabular-nums}
+  .ac-row{display:flex;gap:.8rem;align-items:center;padding:.7rem 1.1rem;border-top:1px solid var(--rim);text-decoration:none;color:inherit}
+  .ac-row:first-child{border-top:0}.ac-row:hover{background:rgba(255,255,255,.025)}
+  .ac-row .t{flex:1;min-width:0}.ac-row b{display:block;color:var(--white);font-size:.88rem}
+  .ac-row span.s{font-size:.76rem;color:var(--slate2)}
+  .ac-amt{font-weight:800;color:var(--white);white-space:nowrap;font-variant-numeric:tabular-nums}
+  .ac-amt.red{color:#fca5a5}.ac-amt.green{color:#6ee7a8}
+  .ac-tag{font-size:.68rem;font-weight:700;padding:.15rem .5rem;border-radius:7px;background:rgba(251,191,36,.14);color:#fbbf24;white-space:nowrap}
+  .ac-actions{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5rem;padding:1rem 1.1rem}
+  .ac-actions a{display:flex;gap:.55rem;align-items:center;padding:.7rem .8rem;border-radius:13px;border:1px solid var(--rim2);background:rgba(255,255,255,.025);
+    color:var(--white);text-decoration:none;font-size:.82rem;font-weight:600}
+  .ac-actions a:hover{border-color:var(--accbd);background:var(--accdim)}
+  .ac-actions i{color:var(--acc2);font-size:1.05rem}
+  .ac-find{display:flex;gap:.4rem;padding:1rem 1.1rem 0}
+  .ac-find input{flex:1;padding:.6rem .85rem;border-radius:11px;background:rgba(0,0,0,.25);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.88rem}
+  .ac-empty{padding:1.2rem 1.1rem;text-align:center;color:var(--slate2);font-size:.86rem}
+</style>
+<div class="db" style="--acc:#22c55e;--acc2:#6ee7a8;--accdim:rgba(34,197,94,.12);--accbd:rgba(34,197,94,.4)">
+
+  <section class="db-hero">
+    <div class="db-hero-row">
+      <div class="db-hello"><span class="db-avatar"><i class="bi bi-calculator-fill"></i></span>
+        <div><div class="db-eyebrow">Accounts office</div>
+          <h1>{{ greeting }}, <em>{{ request.user.staff.full_name|default:request.user.first_name|default:request.user.username }}</em></h1>
+          <p>₦{{ collected.today|floatformat:"0g" }} collected today{% if collected.today_n %} ({{ collected.today_n }} payment{{ collected.today_n|pluralize }}){% endif %}{% if pending.total %} · <b style="color:#fbbf24">{{ pending.total }} waiting for approval</b>{% endif %}{% if term %} · {{ term.name }}{% endif %}</p></div></div>
+      <div class="db-actions">
+        <a class="db-btn pri" href="{% url 'finance:admin_pay_on_behalf' %}"><i class="bi bi-cash-coin"></i> Record a payment</a>
+        <a class="db-btn" href="{% url 'finance:admin_dashboard' %}"><i class="bi bi-check2-square"></i> Approvals{% if pending.payments %} ({{ pending.payments }}){% endif %}</a>
+        <a class="db-btn" href="{% url 'finance:debtors' %}"><i class="bi bi-people"></i> Debtors</a>
+        <a class="db-btn" href="{% url 'finance:income_statement' %}"><i class="bi bi-file-earmark-bar-graph"></i> Income statement</a>
+      </div>
+    </div>
+    {% if fees.expected %}<div class="db-term"><small>Term fees collected</small><div class="bar"><span style="width:{{ fees.rate|default:0 }}%"></span></div><small>{{ fees.rate|default:0 }}% · ₦{{ fees.outstanding|floatformat:"0g" }} outstanding</small></div>{% endif %}
+  </section>
+
+  <div class="db-kpis">
+    <div class="db-kpi"><span class="ic"><i class="bi bi-cash-stack"></i></span><div class="v ac-money" style="font-size:1.55rem">₦{{ collected.today|floatformat:"0g" }}</div><div class="l">Collected today</div>
+      <div class="s">₦{{ collected.week|floatformat:"0g" }} this week · ₦{{ collected.month|floatformat:"0g" }} this month</div></div>
+    <a class="db-kpi" href="{% url 'analytics:fees' %}"><span class="ic"><i class="bi bi-pie-chart-fill"></i></span><div class="v">{% if fees.rate is not None %}{{ fees.rate }}%{% else %}—{% endif %}</div><div class="l">Term fees collected</div>
+      <div class="s">₦{{ fees.paid|default:0|floatformat:"0g" }} of ₦{{ fees.expected|default:0|floatformat:"0g" }}</div>{% if fees.rate is not None %}<div class="meter"><span style="width:{{ fees.rate }}%"></span></div>{% endif %}</a>
+    <a class="db-kpi" href="{% url 'finance:debtors' %}"><span class="ic"><i class="bi bi-hourglass-split"></i></span><div class="v ac-money" style="font-size:1.55rem;color:#fca5a5">₦{{ fees.outstanding|default:0|floatformat:"0g" }}</div><div class="l">Outstanding fees</div>
+      <div class="s warn">{{ debtor_count }} famil{{ debtor_count|pluralize:"y,ies" }} owing{% if overdue_installments %} · {{ overdue_installments }} plan instalment{{ overdue_installments|pluralize }} overdue{% endif %}</div></a>
+    <a class="db-kpi" href="{% url 'finance:admin_dashboard' %}"><span class="ic"><i class="bi bi-inbox-fill"></i></span><div class="v"{% if pending.total %} style="color:#fbbf24"{% endif %}>{{ pending.total }}</div><div class="l">Waiting for approval</div>
+      <div class="s">{{ pending.payments }} payment{{ pending.payments|pluralize }} · {{ pending.topups }} top-up{{ pending.topups|pluralize }} · {{ pending.expenses }} expense{{ pending.expenses|pluralize }} · {{ pending.refunds }} refund{{ pending.refunds|pluralize }}</div></a>
+  </div>
+
+  <div class="db-grid">
+    <div class="db-card c8"><div class="db-card-h"><h3><i class="bi bi-graph-up-arrow"></i> Collections, last 30 days</h3><span class="hint">bars: each day · line: 7-day average</span></div>
+      <div class="db-card-b"><div class="db-chart" style="height:250px"><canvas id="chDaily"></canvas></div></div></div>
+    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-bank"></i> Cash position · this term</h3><a href="{% url 'finance:income_statement' %}">Statement →</a></div>
+      <a class="ac-row" href="{% url 'finance:income_statement' %}"><div class="t"><b>Money in</b><span class="s">approved payments</span></div><span class="ac-amt green">₦{{ cash.income|floatformat:"0g" }}</span></a>
+      <a class="ac-row" href="{% url 'finance:expenses' %}"><div class="t"><b>Money out</b><span class="s">paid expenses</span></div><span class="ac-amt red">₦{{ cash.spent|floatformat:"0g" }}</span></a>
+      <div class="ac-row" style="background:rgba(255,255,255,.03)"><div class="t"><b>Net</b><span class="s">in minus out</span></div><span class="ac-amt {% if cash.net < 0 %}red{% else %}green{% endif %}">₦{{ cash.net|floatformat:"0g" }}</span></div>
+      <a class="ac-row" href="{% url 'finance:petty_cash' %}"><div class="t"><b>Petty cash</b><span class="s">should be in the tin</span></div><span class="ac-amt">₦{{ cash.petty|floatformat:"0g" }}</span></a>
+      {% if pending.bank %}<a class="ac-row" href="{% url 'finance:bank_reconciliation' %}"><div class="t"><b>Bank lines not matched</b><span class="s">reconcile them</span></div><span class="ac-tag">{{ pending.bank }}</span></a>{% endif %}</div>
+
+    <div class="db-card c7"><div class="db-card-h"><h3><i class="bi bi-inbox"></i> Payments waiting for approval</h3><a href="{% url 'finance:admin_dashboard' %}">Approve →</a></div>
+      {% for p in pending_payments %}<a class="ac-row" href="{% url 'finance:admin_dashboard' %}"><div class="t"><b>{{ p.wallet.student.full_name }}</b><span class="s">{{ p.get_method_display }} · {{ p.reference }} · {{ p.created_at|timesince }} ago</span></div><span class="ac-amt">₦{{ p.amount|floatformat:"2g" }}</span></a>
+      {% empty %}<div class="ac-empty"><i class="bi bi-check2-all"></i> Nothing waiting — all payments are approved.</div>{% endfor %}</div>
+    <div class="db-card c5"><div class="db-card-h"><h3><i class="bi bi-lightning"></i> Quick actions</h3></div>
+      <form class="ac-find" method="get" action="{% url 'finance:admin_student_wallet' %}"><input type="search" name="q" placeholder="Find a student's account…" aria-label="Find a student"><button class="db-btn" type="submit" style="padding:.55rem .8rem"><i class="bi bi-search"></i></button></form>
+      <div class="ac-actions">
+        <a href="{% url 'finance:admin_pay_on_behalf' %}"><i class="bi bi-cash-coin"></i> Record payment</a>
+        <a href="{% url 'finance:admin_invoices' %}"><i class="bi bi-receipt"></i> Invoices</a>
+        <a href="{% url 'finance:manage_fees' %}"><i class="bi bi-list-columns"></i> Fee structures</a>
+        <a href="{% url 'finance:expenses' %}"><i class="bi bi-wallet2"></i> Expenses</a>
+        <a href="{% url 'communications:fee_reminders' %}"><i class="bi bi-send"></i> Fee reminders</a>
+        <a href="{% url 'finance:payment_plans' %}"><i class="bi bi-calendar2-week"></i> Payment plans</a>
+        <a href="{% url 'finance:refunds' %}"><i class="bi bi-arrow-counterclockwise"></i> Refunds</a>
+        <a href="{% url 'finance:bank_reconciliation' %}"><i class="bi bi-bank"></i> Bank reconciliation</a>
+        <a href="{% url 'finance:tax' %}"><i class="bi bi-percent"></i> Tax centre</a>
+        <a href="{% url 'finance:accounting_export' %}"><i class="bi bi-journal-arrow-down"></i> Export books</a>
+      </div></div>
+
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-bar-chart"></i> Money in vs out, by month</h3></div>
+      <div class="db-card-b"><div class="db-chart" style="height:240px"><canvas id="chMonthly"></canvas></div></div></div>
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-person-exclamation"></i> Who owes most</h3><a href="{% url 'finance:debtors' %}">All debtors →</a></div>
+      {% for d in debtors %}<a class="ac-row" href="{% url 'finance:debtor_history' d.student.pk %}"><div class="t"><b>{{ d.student.full_name }}</b><span class="s">{{ d.student.class_assigned.name|default:"" }} · paid ₦{{ d.paid|floatformat:"0g" }} of ₦{{ d.due|floatformat:"0g" }}</span></div><span class="ac-amt red">₦{{ d.balance|floatformat:"0g" }}</span></a>
+      {% empty %}<div class="ac-empty">Nobody owes fees this term.</div>{% endfor %}</div>
+
+    <div class="db-card c6"><div class="db-card-h"><h3><i class="bi bi-mortarboard"></i> Fees collected by class</h3><a href="{% url 'analytics:fees' %}">Fee analytics →</a></div>
+      {% if by_class %}<div class="db-card-b"><div class="db-chart" style="height:{% widthratio by_class|length 1 30 %}px;min-height:200px;max-height:520px"><canvas id="chClass"></canvas></div></div>
+      {% else %}<div class="db-empty">No fees billed for this term yet.</div>{% endif %}</div>
+    <div class="db-card c3"><div class="db-card-h"><h3><i class="bi bi-credit-card"></i> How families pay</h3></div>
+      {% if methods %}<div class="db-card-b"><div class="db-chart" style="height:210px"><canvas id="chMethods"></canvas></div></div>{% else %}<div class="db-empty">No payments this term.</div>{% endif %}</div>
+    <div class="db-card c3"><div class="db-card-h"><h3><i class="bi bi-clock-history"></i> How long debts have waited</h3></div>
+      <div class="db-card-b"><div class="db-chart" style="height:210px"><canvas id="chAgeing"></canvas></div></div></div>
+
+    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-wallet2"></i> Spending this term</h3><a href="{% url 'finance:budgets' %}">Budgets →</a></div>
+      {% if spending %}<div class="db-card-b"><div class="db-chart" style="height:220px"><canvas id="chSpend"></canvas></div></div>{% else %}<div class="db-empty">No paid expenses this term.</div>{% endif %}</div>
+    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-hourglass"></i> Expenses &amp; refunds to approve</h3></div>
+      {% for e in pending_expenses %}<a class="ac-row" href="{% url 'finance:expenses' %}"><div class="t"><b>{{ e.description|truncatechars:40 }}</b><span class="s">{{ e.category.name|default:"" }} · {{ e.spent_on|date:"j M" }}</span></div><span class="ac-amt">₦{{ e.amount|floatformat:"0g" }}</span></a>{% endfor %}
+      {% for r in pending_refunds %}<a class="ac-row" href="{% url 'finance:refunds' %}"><div class="t"><b>Refund · {{ r.student.full_name }}</b><span class="s">{{ r.get_reason_display }}</span></div><span class="ac-amt">₦{{ r.amount|floatformat:"0g" }}</span></a>{% endfor %}
+      {% if not pending_expenses and not pending_refunds %}<div class="ac-empty"><i class="bi bi-check2-all"></i> Nothing waiting.</div>{% endif %}</div>
+    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-receipt-cutoff"></i> Latest payments</h3><a href="{% url 'finance:admin_dashboard' %}">All →</a></div>
+      {% for p in recent %}<div class="ac-row"><div class="t"><b>{{ p.wallet.student.full_name }}</b><span class="s">{{ p.get_method_display }} · {{ p.created_at|date:"j M, g:i A" }}</span></div><span class="ac-amt green">₦{{ p.amount|floatformat:"0g" }}</span></div>
+      {% empty %}<div class="ac-empty">No payments yet.</div>{% endfor %}</div>
+  </div>
+</div>
+{{ daily|json_script:"ac-daily" }}{{ monthly|json_script:"ac-monthly" }}{{ methods|json_script:"ac-methods" }}{{ ageing|json_script:"ac-ageing" }}{{ spending|json_script:"ac-spend" }}
+<script>
+(function () {
+  function j(id) { var el = document.getElementById(id); return el ? JSON.parse(el.textContent) : []; }
+  var naira = function (v) { v = Number(v) || 0; return '₦' + (Math.abs(v) >= 1e6 ? (v / 1e6).toFixed(1) + 'm' : Math.abs(v) >= 1e3 ? Math.round(v / 1e3) + 'k' : v); };
+  var money = {beginAtZero: true, suggestedMax: 10000, ticks: {callback: naira, precision: 0}};
+  var tip = {tooltip: {callbacks: {label: function (c) { return (c.dataset.label ? c.dataset.label + ': ' : '') + '₦' + Number(c.raw).toLocaleString(); }}}};
+  var palette = ['#34d399', '#60a5fa', '#fbbf24', '#a78bfa', '#f472b6', '#22d3ee', '#fb923c', '#94a3b8'];
+  var daily = j('ac-daily');
+  dbChart('chDaily', {data: {labels: daily.map(function (r) { return r.day; }), datasets: [
+    {type: 'bar', label: 'Collected', data: daily.map(function (r) { return r.amount; }), backgroundColor: 'rgba(52,211,153,.55)'},
+    {type: 'line', label: '7-day average', data: daily.map(function (r) { return r.avg; }), borderColor: '#fbbf24', tension: .35, pointRadius: 0}]},
+    options: {scales: {y: money, x: {ticks: {maxTicksLimit: 10}}}, plugins: Object.assign({legend: {display: true, position: 'bottom', labels: {boxWidth: 10}}}, tip)}});
+  var monthly = j('ac-monthly');
+  dbChart('chMonthly', {data: {labels: monthly.map(function (r) { return r.month; }), datasets: [
+    {type: 'bar', label: 'Money in', data: monthly.map(function (r) { return r.income; }), backgroundColor: '#34d399'},
+    {type: 'bar', label: 'Money out', data: monthly.map(function (r) { return r.expenses; }), backgroundColor: '#f87171'},
+    {type: 'line', label: 'Net', data: monthly.map(function (r) { return r.net; }), borderColor: '#60a5fa', tension: .3}]},
+    options: {scales: {y: {ticks: {callback: naira}}}, plugins: Object.assign({legend: {display: true, position: 'bottom', labels: {boxWidth: 10}}}, tip)}});
+  var cls = [{% for r in by_class %}{n: "{{ r.name|escapejs }}", r: {{ r.rate|default:0 }}}{% if not forloop.last %}, {% endif %}{% endfor %}];
+  if (cls.length) dbChart('chClass', {type: 'bar', data: {labels: cls.map(function (r) { return r.n; }), datasets: [{data: cls.map(function (r) { return r.r; }),
+    backgroundColor: cls.map(function (r) { return r.r >= 80 ? '#34d399' : r.r >= 50 ? '#fbbf24' : '#f87171'; })}]},
+    options: {indexAxis: 'y', scales: {x: {min: 0, max: 100, ticks: {callback: function (v) { return v + '%'; }}}}}});
+  var methods = j('ac-methods');
+  if (methods.length) dbChart('chMethods', {type: 'doughnut', data: {labels: methods.map(function (r) { return r.label; }),
+    datasets: [{data: methods.map(function (r) { return r.total; }), backgroundColor: palette, borderWidth: 0}]},
+    options: {cutout: '62%', plugins: Object.assign({legend: {display: true, position: 'bottom', labels: {boxWidth: 9, font: {size: 10}}}}, tip)}});
+  var age = j('ac-ageing');
+  dbChart('chAgeing', {type: 'bar', data: {labels: age.map(function (r) { return r.label; }), datasets: [{label: 'Owed', data: age.map(function (r) { return r.amount; }),
+    backgroundColor: ['#fbbf24', '#fb923c', '#f87171', '#dc2626']}]}, options: {scales: {y: money}, plugins: tip}});
+  var spend = j('ac-spend');
+  if (spend.length) dbChart('chSpend', {type: 'doughnut', data: {labels: spend.map(function (r) { return r.category; }),
+    datasets: [{data: spend.map(function (r) { return r.total; }), backgroundColor: palette, borderWidth: 0}]},
+    options: {cutout: '62%', plugins: Object.assign({legend: {display: true, position: 'bottom', labels: {boxWidth: 9, font: {size: 10}}}}, tip)}});
+})();
+</script>
+{% endblock %}

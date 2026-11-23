@@ -613,8 +613,17 @@ def admin_student_wallet(request, student_id=None):
     if not student_id or student_id == 0:
         student_id = request.GET.get("student_id") or request.POST.get("student_id")
     if not student_id:
+        students = Student.objects.all().order_by("full_name")
+        q = (request.GET.get("q") or "").strip()[:80]
+        if q:                                   # the accounts dashboard's "Find a student's account"
+            students = students.filter(Q(full_name__icontains=q) | Q(admission_number__icontains=q))
+            if students.count() == 1:
+                return redirect("finance:admin_student_wallet_id", students.first().pk)
+            if not students.exists():
+                messages.error(request, f'No student matches "{q}".')
+                students = Student.objects.all().order_by("full_name")
         return render(request,"finance/admin_student_wallet.html",
-                      {"student":None,"students_all":Student.objects.all().order_by("full_name")})
+                      {"student":None,"students_all":students,"q":q})
     student   = get_object_or_404(Student, id=student_id)
     # Always use the FAMILY wallet (oldest sibling owns it)
     wallet    = _get_family_wallet_for_student(student)

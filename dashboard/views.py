@@ -45,6 +45,8 @@ def dashboard_router(request):
             return redirect('dashboard:teacher')
         if staff.role == 'QA':
             return redirect('quality:dashboard')
+        if staff.role == 'ACCOUNT':                  # the accounts office: its own dashboard
+            return redirect('dashboard:accounts')
         return redirect('dashboard:admin')
 
     student = user.student  # uses tenant-scoped property on User
@@ -386,6 +388,19 @@ def proprietor_dashboard(request):
         .prefetch_related('assignments__staff').order_by('due_date', '-created_at')[:8],
         'team': desk.performance(request.user)[:12], 'greeting': insights.greeting(),
         'sees_all': desk.sees_all(request.user), **composer_context(request)})
+
+
+def accounts_dashboard(request):
+    """The accountant's dashboard: collections, fees owed, approvals waiting, cash position, debtors."""
+    guard = _require_login(request)
+    if guard:
+        return guard
+    from finance.views import _is_finance_staff
+    if not _is_finance_staff(request.user):
+        return redirect('dashboard:router')
+    from finance.services.dashboard import accounts
+    from . import insights
+    return render(request, 'dashboard/accounts.html', {**accounts(request.tenant), 'greeting': insights.greeting()})
 
 
 def proprietor_overview(request):
