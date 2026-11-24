@@ -308,6 +308,8 @@ def school_settings(request):
                 rs.theme = theme
             rs.show_ca_breakdown      = 'show_ca_breakdown' in request.POST
             rs.show_class_average     = 'show_class_average' in request.POST
+            rs.show_position          = 'show_position' in request.POST
+            rs.show_subject_position  = 'show_subject_position' in request.POST
             rs.show_skills_section    = 'show_skills_section' in request.POST
             rs.show_behaviour_section = 'show_behaviour_section' in request.POST
             rs.footer_note            = request.POST.get('footer_note', '').strip()
