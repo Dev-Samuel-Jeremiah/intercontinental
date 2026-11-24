@@ -79,18 +79,40 @@ def _coord(raw):
 @_manager_only
 def home(request):
     if request.method == 'POST':
+        action = request.POST.get('action') or 'add'
+        route = Route.objects.filter(tenant=request.tenant, pk=request.POST.get('id') or 0).first()
         try:
+            if action == 'delete' and route:
+                riders = route.riders.filter(active=True).count()
+                if riders:
+                    raise svc.TransportError(f'{route.name} still has {riders} student{"s" if riders != 1 else ""} on it. '
+                                             'Move or remove them on the route page first.')
+                if route.trips.exists():
+                    raise svc.TransportError(f'{route.name} has trip records (who rode the bus and when), so it cannot '
+                                             'be deleted. Edit it and untick "In use" to switch it off instead.')
+                name = route.name
+                route.delete()
+                messages.success(request, f'Route "{name}" deleted.')
+                return redirect('transport:home')
             if not (request.POST.get('name') or '').strip():
                 raise svc.TransportError('Name the route.')
-            Route.objects.create(
-                tenant=request.tenant, name=request.POST['name'].strip()[:80],
+            fields = dict(
+                name=request.POST['name'].strip()[:80],
                 vehicle=Vehicle.objects.filter(tenant=request.tenant, pk=request.POST.get('vehicle') or 0).first(),
                 driver=Driver.objects.filter(tenant=request.tenant, pk=request.POST.get('driver') or 0).first(),
                 attendant=Driver.objects.filter(tenant=request.tenant, pk=request.POST.get('attendant') or 0).first(),
                 morning_departs=_time(request.POST.get('morning_departs')),
                 afternoon_departs=_time(request.POST.get('afternoon_departs')),
                 fee_term=_money(request.POST.get('fee_term')), fee_month=_money(request.POST.get('fee_month')))
-            messages.success(request, 'Route added. Now add its stops.')
+            if action == 'edit' and route:
+                for k, v in fields.items():
+                    setattr(route, k, v)
+                route.active = bool(request.POST.get('active'))
+                route.save()
+                messages.success(request, f'Route "{route.name}" saved.')
+            else:
+                Route.objects.create(tenant=request.tenant, **fields)
+                messages.success(request, 'Route added. Now add its stops.')
         except svc.TransportError as problem:
             messages.error(request, str(problem))
         return redirect('transport:home')
@@ -99,8 +121,9 @@ def home(request):
     for r in routes:
         r.n = counts.get(r.pk, 0)
     docs, licences = svc.expiring(request.tenant)
+    editing = next((r for r in routes if str(r.pk) == request.GET.get('edit')), None)
     return render(request, 'transport/home.html', {
-        'routes': routes, 'docs': docs, 'licences': licences,
+        'routes': routes, 'docs': docs, 'licences': licences, 'editing': editing,
         'vehicles': Vehicle.objects.filter(tenant=request.tenant, active=True),
         'drivers': Driver.objects.filter(tenant=request.tenant, active=True, role='DRIVER'),
         'attendants': Driver.objects.filter(tenant=request.tenant, active=True, role='ATTENDANT'),

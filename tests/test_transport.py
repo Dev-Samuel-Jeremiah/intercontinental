@@ -463,3 +463,46 @@ class BusApplicationTests(Base):
             svc.decide_application(app, self.admin, True)
         app.refresh_from_db()
         self.assertEqual(app.status, 'PENDING')
+
+
+class RouteEditDeleteTests(Base):
+    """The routes list: Edit fills the form with the route; Delete removes a route nobody uses, and refuses one with
+    students on it or trip records (that history stays)."""
+
+    def setUp(self):
+        super().setUp()
+        self.client.force_login(self.admin)
+
+    def test_edit_a_route(self):
+        page = self._get(f'/transport/?edit={self.route.pk}')
+        self.assertContains(page, 'Edit route')
+        self.assertContains(page, 'value="Lekki"')
+        self.assertContains(page, 'value="06:30"')
+        self._post('/transport/', {'action': 'edit', 'id': self.route.pk, 'name': 'Lekki Phase 1', 'vehicle': self.bus.pk,
+                                   'driver': self.drv.pk, 'morning_departs': '06:45', 'afternoon_departs': '14:30',
+                                   'fee_term': '35000', 'fee_month': '12000', 'active': '1'})
+        self.again()
+        self.route.refresh_from_db()
+        self.assertEqual((self.route.name, self.route.morning_departs, self.route.fee_term, self.route.active),
+                         ('Lekki Phase 1', time(6, 45), D('35000'), True))
+        self.assertEqual(Route.objects.count(), 1)                    # changed, not added
+
+    def test_delete_a_route_nobody_uses(self):
+        spare = Route.objects.create(tenant=self.school, name='Doray')
+        page = self._get('/transport/')
+        self.assertContains(page, 'Delete')
+        self._post('/transport/', {'action': 'delete', 'id': spare.pk})
+        self.again()
+        self.assertFalse(Route.objects.filter(pk=spare.pk).exists())
+
+    def test_a_route_in_use_is_kept(self):
+        self.enrol_both()
+        page = self._post('/transport/', {'action': 'delete', 'id': self.route.pk}, follow=True)
+        self.assertContains(page, 'still has 2 students on it')
+        self.again()
+        Rider.objects.filter(route=self.route).update(active=False)
+        svc.trip_for(self.route, 'AM', user=self.driver_user)
+        page = self._post('/transport/', {'action': 'delete', 'id': self.route.pk}, follow=True)
+        self.assertContains(page, 'has trip records')
+        self.again()
+        self.assertTrue(Route.objects.filter(pk=self.route.pk).exists())

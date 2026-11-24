@@ -17,25 +17,30 @@
 {% endif %}
 <div class="fin-grid">
   <div style="display:grid;gap:1.2rem">
-    <div class="panel"><div class="panel-h"><h3>Routes</h3></div><div class="panel-b"><table class="tbl">
-      <thead><tr><th>Route</th><th>Bus</th><th>Driver</th><th class="num">Riders</th></tr></thead><tbody>
-      {% for r in routes %}<tr><td class="name"><a href="{% url 'transport:route' r.pk %}">{{ r.name }}</a>{% if not r.active %} <span class="chip">Off</span>{% endif %}</td><td>{{ r.vehicle|default:"—" }}</td><td>{{ r.driver.name|default:"—" }}</td><td class="num">{{ r.n }}{% if r.vehicle %} / {{ r.vehicle.capacity }}{% endif %}</td></tr>
-      {% empty %}<tr><td colspan="4" class="empty">No routes yet. Add vehicles and drivers first, then a route.</td></tr>{% endfor %}
+    <style>@media(max-width:600px){.tr-hide-sm{display:none}}</style>
+    <div class="panel"><div class="panel-h"><h3>Routes</h3></div><div class="panel-b" style="overflow-x:auto"><table class="tbl">
+      <thead><tr><th>Route</th><th class="tr-hide-sm">Bus</th><th class="tr-hide-sm">Driver</th><th class="num">Riders</th><th></th></tr></thead><tbody>
+      {% for r in routes %}<tr{% if editing and editing.pk == r.pk %} style="background:rgba(244,210,31,.08)"{% endif %}><td class="name"><a href="{% url 'transport:route' r.pk %}">{{ r.name }}</a>{% if not r.active %} <span class="chip">Off</span>{% endif %}</td><td class="tr-hide-sm">{{ r.vehicle|default:"—" }}</td><td class="tr-hide-sm">{{ r.driver.name|default:"—" }}</td><td class="num">{{ r.n }}{% if r.vehicle %} / {{ r.vehicle.capacity }}{% endif %}</td>
+        <td style="white-space:nowrap;text-align:right;padding-left:0"><a class="fin-btn fin-btn-sm" style="padding:.32rem .5rem;font-size:.74rem" href="?edit={{ r.pk }}#route-form" title="Edit {{ r.name }}"><i class="bi bi-pencil"></i> Edit</a>
+          <form method="post" style="display:inline" onsubmit="return confirm('Delete the route {{ r.name|escapejs }}? This cannot be undone.')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="{{ r.pk }}"><button class="fin-btn fin-btn-sm fin-btn-danger" style="padding:.32rem .5rem;font-size:.74rem" title="Delete {{ r.name }}"><i class="bi bi-trash"></i> Delete</button></form></td></tr>
+      {% empty %}<tr><td colspan="5" class="empty">No routes yet. Add vehicles and drivers first, then a route.</td></tr>{% endfor %}
     </tbody></table></div></div>
     <div class="panel"><div class="panel-h"><h3>Today's trips</h3></div><div class="panel-b"><table class="tbl" data-no-export><tbody>
       {% for t in trips %}<tr><td class="name">{{ t.route.name|default:"Field trip" }} · {{ t.get_leg_display }}</td><td>{% if t.ended_at %}<span class="chip ok">Ended {{ t.ended_at|time:"g:i A" }}</span>{% elif t.started_at %}<span class="chip gold">On the road</span>{% else %}<span class="chip">Not started</span>{% endif %}{% if t.delay_minutes %} <span class="chip red">{{ t.delay_minutes }} min late</span>{% endif %}</td></tr>
       {% empty %}<tr><td class="empty">No trip has started today.</td></tr>{% endfor %}
     </tbody></table></div></div>
   </div>
-  <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}
-    <h3 style="margin:0 0 .6rem">New route</h3>
-    <div><label>Name</label><input name="name" required maxlength="80" placeholder="e.g. Lekki – Ajah"></div>
-    <div class="row2"><div><label>Bus</label><select name="vehicle"><option value="">—</option>{% for v in vehicles %}<option value="{{ v.pk }}">{{ v }} ({{ v.capacity }} seats)</option>{% endfor %}</select></div>
-    <div><label>Driver</label><select name="driver"><option value="">—</option>{% for d in drivers %}<option value="{{ d.pk }}">{{ d.name }}</option>{% endfor %}</select></div></div>
-    <div><label>Attendant</label><select name="attendant"><option value="">—</option>{% for d in attendants %}<option value="{{ d.pk }}">{{ d.name }}</option>{% endfor %}</select></div>
-    <div class="row2"><div><label>Morning departs</label><input type="time" name="morning_departs"></div><div><label>Afternoon departs</label><input type="time" name="afternoon_departs"></div></div>
-    <div class="row2"><div><label>Fee per term</label><input name="fee_term" value="0" inputmode="decimal"></div><div><label>Fee per month</label><input name="fee_month" value="0" inputmode="decimal"></div></div>
-    <button class="fin-btn fin-btn-gold" type="submit">Add route</button>
+  <form method="post" class="panel fin-form" style="padding:1.2rem" id="route-form">{% csrf_token %}
+    {% if editing %}<input type="hidden" name="action" value="edit"><input type="hidden" name="id" value="{{ editing.pk }}">{% endif %}
+    <h3 style="margin:0 0 .6rem;display:flex;justify-content:space-between;align-items:center;gap:.5rem">{% if editing %}Edit route{% else %}New route{% endif %}{% if editing %}<a class="fin-btn fin-btn-sm" href="{% url 'transport:home' %}">Cancel</a>{% endif %}</h3>
+    <div><label>Name</label><input name="name" required maxlength="80" placeholder="e.g. Lekki – Ajah" value="{{ editing.name|default:'' }}"></div>
+    <div class="row2"><div><label>Bus</label><select name="vehicle"><option value="">—</option>{% for v in vehicles %}<option value="{{ v.pk }}"{% if editing.vehicle_id == v.pk %} selected{% endif %}>{{ v }} ({{ v.capacity }} seats)</option>{% endfor %}</select></div>
+    <div><label>Driver</label><select name="driver"><option value="">—</option>{% for d in drivers %}<option value="{{ d.pk }}"{% if editing.driver_id == d.pk %} selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div></div>
+    <div><label>Attendant</label><select name="attendant"><option value="">—</option>{% for d in attendants %}<option value="{{ d.pk }}"{% if editing.attendant_id == d.pk %} selected{% endif %}>{{ d.name }}</option>{% endfor %}</select></div>
+    <div class="row2"><div><label>Morning departs</label><input type="time" name="morning_departs" value="{{ editing.morning_departs|time:'H:i' }}"></div><div><label>Afternoon departs</label><input type="time" name="afternoon_departs" value="{{ editing.afternoon_departs|time:'H:i' }}"></div></div>
+    <div class="row2"><div><label>Fee per term</label><input name="fee_term" value="{% if editing %}{{ editing.fee_term|floatformat:'-2' }}{% else %}0{% endif %}" inputmode="decimal"></div><div><label>Fee per month</label><input name="fee_month" value="{% if editing %}{{ editing.fee_month|floatformat:'-2' }}{% else %}0{% endif %}" inputmode="decimal"></div></div>
+    {% if editing %}<label style="display:flex;align-items:center;gap:.5rem;margin:0"><input type="checkbox" name="active" value="1" style="width:auto"{% if editing.active %} checked{% endif %}> In use (untick to switch the route off)</label>{% endif %}
+    <button class="fin-btn fin-btn-gold" type="submit">{% if editing %}Save route{% else %}Add route{% endif %}</button>
   </form>
 </div>
 {% endblock %}
