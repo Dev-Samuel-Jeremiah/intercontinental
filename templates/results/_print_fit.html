@@ -1,0 +1,33 @@
+{% comment %}Report card on paper (Print, Save as PDF, and the PDF download): the same design as on screen, never the phone
+   layout, tightened so a normal report card fits one A4 page and no section is cut across two pages.{% endcomment %}
+<style>
+  @page { size: A4; margin: 6mm; }
+  @media print {
+    html, body { background: #fff !important; }
+    .letterhead-body { padding: .6rem 1.2rem !important; }
+    .letterhead-logo img { width: 70px !important; }
+    .passport-frame { width: 80px !important; height: 100px !important; }
+    .info-cell { padding: .28rem .8rem !important; }
+    .info-cell-value { font-size: .84rem !important; }
+    .paper-section-head { padding: .34rem 1.1rem !important; }
+    .results-table th { padding: .34rem .5rem !important; }
+    .results-table td { padding: .16rem .5rem !important; }
+    .grade-pill { width: 22px !important; height: 22px !important; font-size: .7rem !important; border-width: 1.5px !important; }
+    .score-total { padding: .04rem .42rem !important; }
+    .paper-remark-text { min-height: 36px !important; padding: .4rem .7rem !important; line-height: 1.45 !important; }
+    .paper-signature { padding: .35rem 1rem .45rem !important; }
+    .results-table tr, .totals-band, .sb-wrapper, .paper-remarks-wrap, .paper-signature, .next-term-strip,
+    .letterhead, .info-band { break-inside: avoid; page-break-inside: avoid; }
+    .paper-section-head { break-after: avoid; page-break-after: avoid; }
+    .report-paper, .report-paper * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+  {% if not is_pdf %}
+  /* The browser prints at the paper's width (about 750px), where the desktop layout would wrap: lay the card out
+     at its screen width and scale it to the page instead, so it looks exactly like the screen. */
+  @media print {
+    .result-shell, .card-wrap { width: 1040px !important; max-width: none !important; zoom: .71; margin: 0 !important;
+                                animation: none !important; opacity: 1 !important; transform: none !important; }
+    .batch-wrap { padding: 0 !important; }
+  }
+  {% endif %}
+</style>
