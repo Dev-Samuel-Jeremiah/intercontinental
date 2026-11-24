@@ -532,17 +532,30 @@ def result_notifications(request):
         if class_id:
             qs = qs.filter(class_assigned_id=class_id)
 
-        def notify_all(student_ids):
-            for student in Student.objects.filter(id__in=student_ids):
-                send_result_notification(student, term, session, channel)
-            return f'{len(student_ids)} result notifications processed'
-
+        if channel not in ('ALL', 'APP', 'BOTH', 'EMAIL', 'SMS'):
+            channel = 'ALL'
         student_ids = list(qs.values_list('id', flat=True))
-        run_in_background(notify_all, student_ids, tenant=request.tenant)
-        messages.success(request,
-            f"Result notifications are being sent to {len(student_ids)} "
-            f"parent{'' if len(student_ids) == 1 else 's'} in the background. "
-            f"Delivery results appear in Message Logs.")
+        n = len(student_ids)
+        done = []
+
+        # In the app: the notification bell (and a push to phones with the school's app), for parents and students
+        if channel in ('ALL', 'APP'):
+            from notifications.events import results_announced
+            results_announced(request.tenant, student_ids, term, actor=request.user)
+            done.append(f"{n} famil{'y' if n == 1 else 'ies'} and their children notified in the app")
+
+        # Email and/or SMS, in the background
+        send_by = {'ALL': 'BOTH'}.get(channel, channel)
+        if send_by in ('BOTH', 'EMAIL', 'SMS'):
+            def notify_all(student_ids):
+                for student in Student.objects.filter(id__in=student_ids):
+                    send_result_notification(student, term, session, send_by)
+                return f'{len(student_ids)} result notifications processed'
+            run_in_background(notify_all, student_ids, tenant=request.tenant)
+            how = {'BOTH': 'email and SMS', 'EMAIL': 'email', 'SMS': 'SMS'}[send_by]
+            done.append(f"{how} going to {n} parent{'' if n == 1 else 's'} in the background "
+                        f"(delivery results appear in Message Logs)")
+        messages.success(request, 'Result notifications: ' + '; '.join(done) + '.')
         return redirect('communications:dashboard')
 
     from users.models import Class

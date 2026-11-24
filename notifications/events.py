@@ -25,6 +25,29 @@ def results_published(tenant, student_ids, term_id, actor=None):
         log.exception('Could not record result notifications')
 
 
+def results_announced(tenant, student_ids, term, actor=None):
+    """Communications › Result Notifications, "App notification": tell each family (and the student) on the
+    notification bell and the phone app that the term's result is ready. Sent again on another day if the school
+    sends it again; twice on one day is once. Returns how many notices went out."""
+    from users.models import Student
+    if not student_ids or term is None:
+        return 0
+    label = f'{term.name} {term.session.name}' if getattr(term, 'session_id', None) else term.name
+    day = timezone.localdate().isoformat()
+    parent_url, student_url = reverse('users:parent_dashboard'), reverse('dashboard:router')
+    rows = []
+    for st in Student.objects.filter(tenant=tenant, pk__in=student_ids).select_related('user'):
+        rows.append(svc.build(tenant, 'result', f"{st.full_name}'s {term.name} result is ready", N.FAMILY,
+                              student=st, body=f'{label} · open the parent portal to view it', url=parent_url,
+                              level='success', actor=actor, admin_feed=False,
+                              dedupe=f'resultnote:{term.pk}:{st.pk}:{day}:family'))
+        if st.user_id:
+            rows.append(svc.build(tenant, 'result', f'Your {term.name} result is ready', N.USER,
+                                  recipient=st.user, student=st, body=label, url=student_url, level='success',
+                                  actor=actor, admin_feed=False, dedupe=f'resultnote:{term.pk}:{st.pk}:{day}:student'))
+    return svc.notify_many(tenant, rows)
+
+
 def _results_published(tenant, student_ids, term_id, actor):
     from academics.models import Term
     from users.models import Student
