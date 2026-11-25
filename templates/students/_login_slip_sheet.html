@@ -4,29 +4,30 @@
     {% for st in page %}{% if forloop.counter0|divisibleby:2 %}<tr>{% endif %}
       <td class="ls-cell"><div class="ls-card">
         <table class="ls-head"><tr>
-          <td style="width:11mm">{% if logo %}<img class="ls-logo" src="{{ logo }}" alt="">{% endif %}</td>
+          <td style="width:9.5mm">{% if logo %}<img class="ls-logo" src="{{ logo }}" alt="">{% endif %}</td>
           <td><div class="ls-school">{{ school.name|upper }}</div><div class="ls-tag">Portal login slip</div></td>
-          <td style="text-align:right;width:24mm"><span class="ls-class">{{ cls.name }}</span></td>
         </tr></table>
         <div class="ls-who">
           <div class="ls-name">{{ st.full_name }}</div>
-          <div class="ls-adm">Admission no. <b>{{ st.admission_number }}</b></div>
+          <div class="ls-adm"><span class="ls-class">{{ cls.name }}</span>Admission no. <b>{{ st.admission_number }}</b></div>
         </div>
         <table class="ls-boxes"><tr>
           <td class="ls-box">
-            <div class="ls-box-h">Student</div>
+            <div class="ls-box-h">Student login</div>
             <div class="ls-k">Admission no.</div><div class="ls-v">{{ st.admission_number }}</div>
             <div class="ls-k">Password</div>
             {% if st.user.term_password %}<div class="ls-v">{{ st.user.term_password }}</div>{% else %}<div class="ls-v none">Ask the school office</div>{% endif %}
           </td>
           <td class="ls-box parent">
-            <div class="ls-box-h">Parent</div>
+            <div class="ls-box-h">Parent login</div>
             <div class="ls-k">Admission no.</div><div class="ls-v">{{ st.admission_number }}</div>
             <div class="ls-k">Password</div>
             {% if st.parent_term_password %}<div class="ls-v">{{ st.parent_term_password }}</div>{% else %}<div class="ls-v none">Ask the school office</div>{% endif %}
           </td>
         </tr></table>
-        <div class="ls-foot">Log in at<b>{{ portal }}</b>·<span style="padding-left:.8mm">Keep this slip safe</span></div>
+        <div class="ls-guide">
+          <b>How to log in:</b> go to<span class="ls-url">{{ login_at }}</span>, choose <b>Student</b> or <b>Parent</b>, then enter the admission no. and password above. Use the same details in the school app.
+        </div>
       </div></td>
     {% if forloop.counter|divisibleby:2 or forloop.last %}{% if forloop.last and not forloop.counter|divisibleby:2 %}<td class="ls-cell" style="border:none"></td>{% endif %}</tr>{% endif %}{% endfor %}
   </table>

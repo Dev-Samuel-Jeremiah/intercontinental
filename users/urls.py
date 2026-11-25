@@ -7,6 +7,8 @@ app_name = "users"
 urlpatterns = [
     # Home page
     path('', views.home, name='home'),
+    # The short address printed on login slips: the home page's sign-in choices (staff, students, parents)
+    path('login/', views.login_choice, name='login_choice'),
 
     # Authentication
     path('staff/login/', views.staff_login, name='staff_login'),

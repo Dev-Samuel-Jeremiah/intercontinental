@@ -62,3 +62,45 @@ class LoginSlipTests(TenantTestCase):
     def test_teachers_cannot_see_passwords(self):
         r = self.get(f'/students/login-slips/?class={self.jss1.pk}', user=self.teacher)
         self.assertEqual(r.status_code, 302)
+
+
+class LoginAddressTests(TenantTestCase):
+    """The short address printed on the slips: /login opens the home page's sign-in choices."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+
+    def test_login_opens_the_sign_in_choices(self):
+        r = self.client.get('/login/', HTTP_HOST=self.host(self.school))
+        self.assertRedirects(r, '/#portal', fetch_redirect_response=False)
+        self.client.force_login(self.admin)
+        r = self.client.get('/login/', HTTP_HOST=self.host(self.school))
+        self.assertRedirects(r, '/dashboard/', fetch_redirect_response=False)
+
+    def test_slips_say_where_to_log_in(self):
+        from users.views_login_slips import login_address
+        from types import SimpleNamespace
+        self.assertEqual(login_address(SimpleNamespace(portal_url='https://intercontinentalschools.com.ng')),
+                         'www.intercontinentalschools.com.ng/login')
+        self.assertEqual(login_address(SimpleNamespace(portal_url='https://www.example.com')), 'www.example.com/login')
+        jss = make_class(self.school, 'JSS 1')
+        make_student(self.school, 'A/001', full_name='ADA OBI', school_class=jss)
+        self.client.force_login(self.admin)
+        page = self.client.get(f'/students/login-slips/?class={jss.pk}', HTTP_HOST=self.host(self.school))
+        self.assertContains(page, 'How to log in:')
+        self.assertContains(page, 'Use the same details in the school app.')
+
+
+class SlipLogoTests(TenantTestCase):
+    """The school logo is never left off a slip: a picture that cannot be resized is used as it is."""
+
+    def test_logo_falls_back_to_the_file_itself(self):
+        from django.core.files.base import ContentFile
+        from users.views_login_slips import _logo_data
+        school = make_school('alpha')
+        school.logo.save('logo.svg', ContentFile(b'<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>'))
+        data = _logo_data(school)
+        self.assertTrue(data.startswith('data:image/svg+xml;base64,'), data[:40])
+        self.assertEqual(_logo_data(make_school('beta')), '')

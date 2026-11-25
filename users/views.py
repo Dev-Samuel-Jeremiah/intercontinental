@@ -133,6 +133,14 @@ from .models import Student as LocalStudent, Attendance as LocalAttendance
 
 
 
+def login_choice(request):
+    """/login — the address on login slips: signed in already, the dashboard; otherwise the home page's sign-in
+    choices for staff, students and parents."""
+    if request.user.is_authenticated:
+        return redirect('dashboard:router')
+    return redirect(reverse('users:home') + '#portal')
+
+
 def home(request):
     """School portal home — redirect to dashboard if logged in, else show the school's landing page."""
     if request.user.is_authenticated:

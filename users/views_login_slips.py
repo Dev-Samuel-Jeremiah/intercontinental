@@ -16,21 +16,55 @@ PER_PAGE = 10                    # two columns, five rows on A4
 
 
 def _logo_data(tenant):
-    """The school logo, small, as an inline image (it prints in the PDF without a second request)."""
-    if not getattr(tenant, 'logo', None):
+    """The school logo for the slips. Small and inline when possible (it prints in the PDF without another
+    request); otherwise the file as it is; otherwise its web address. Never blank when the school has a logo."""
+    import logging
+    import mimetypes
+    log = logging.getLogger(__name__)
+    logo = getattr(tenant, 'logo', None)
+    if not logo:
         return ''
     try:
         from PIL import Image
-        with tenant.logo.open('rb') as fh:
-            im = Image.open(fh)
-            im.thumbnail((180, 180))
-            if im.mode not in ('RGB', 'RGBA'):
-                im = im.convert('RGBA')
-            out = io.BytesIO()
-            im.save(out, 'PNG', optimize=True)
+        logo.open('rb')
+        try:
+            im = Image.open(logo)
+            im.load()
+        finally:
+            logo.close()
+        im.thumbnail((180, 180))
+        if im.mode not in ('RGB', 'RGBA'):
+            im = im.convert('RGBA')
+        out = io.BytesIO()
+        im.save(out, 'PNG', optimize=True)
         return 'data:image/png;base64,' + base64.b64encode(out.getvalue()).decode()
     except Exception:
+        log.warning('Login slips: could not resize the school logo', exc_info=True)
+    try:
+        logo.open('rb')
+        try:
+            raw = logo.read()
+        finally:
+            logo.close()
+        kind = mimetypes.guess_type(logo.name)[0] or 'image/png'
+        return f'data:{kind};base64,' + base64.b64encode(raw).decode()
+    except Exception:
+        log.warning('Login slips: could not read the school logo', exc_info=True)
+    try:
+        url = logo.url
+        return url if url.startswith('http') else tenant.portal_url.rstrip('/') + url
+    except Exception:
         return ''
+
+
+def login_address(tenant):
+    """The short sign-in address printed on slips, e.g. www.intercontinentalschools.com.ng/login."""
+    from urllib.parse import urlparse
+    host = urlparse(tenant.portal_url).netloc or tenant.portal_url
+    if host.count('.') >= 1 and ':' not in host and not host.startswith('www.') and host.count('.') <= 2 \
+            and not host.split('.')[0].endswith(('portal', 'app')):
+        host = 'www.' + host
+    return f'{host}/login'
 
 
 def _fill_missing(students):
@@ -74,7 +108,7 @@ def login_slips(request):
     ctx = {
         'classes': classes, 'cls': cls, 'students': students, 'missing': missing,
         'pages': [students[i:i + PER_PAGE] for i in range(0, len(students), PER_PAGE)],
-        'school': tenant, 'logo': _logo_data(tenant), 'portal': tenant.portal_url,
+        'school': tenant, 'logo': _logo_data(tenant), 'portal': tenant.portal_url, 'login_at': login_address(tenant),
     }
     if cls and request.GET.get('print'):
         return render(request, 'students/login_slips_print.html', ctx)
