@@ -1,0 +1,48 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Login Slips{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "students/_login_slip_styles.html" %}
+<style>
+  .ls-bar { display: flex; flex-wrap: wrap; gap: .6rem; align-items: end; }
+  .ls-bar .fin-form { display: flex; gap: .6rem; flex-wrap: wrap; align-items: end; flex: 1; min-width: 240px; }
+  .ls-preview { background: #e9edf3; border-radius: 16px; padding: 14px; overflow-x: auto; }
+  .ls-preview .ls-page { background: #fff; padding: 6mm 0; margin-bottom: 14px; box-shadow: 0 10px 30px -18px rgba(0,0,0,.6); border-radius: 6px; }
+  .ls-note { display: flex; gap: .6rem; align-items: center; padding: .8rem 1rem; border-radius: 12px; border: 1px solid rgba(251,191,36,.45);
+             background: rgba(251,191,36,.1); color: #fcd34d; font-size: .86rem; margin-bottom: 1rem; flex-wrap: wrap; }
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Students</div>
+  <h1 class="fin-title">Login <em>slips</em></h1>
+  <p class="fin-sub">Choose a class to make a login slip for each child, with the student's and the parent's portal login. Ten slips to an A4 page with cut lines, like ID cards: print, cut and hand them out.</p>
+</div></div>
+
+<div class="panel" style="margin-bottom:1rem"><div class="panel-b ls-bar">
+  <form method="get" class="fin-form">
+    <div style="flex:1;min-width:200px"><label>Class</label>
+      <select name="class" onchange="this.form.submit()"><option value="">Choose a class…</option>
+        {% for c in classes %}<option value="{{ c.pk }}"{% if cls and c.pk == cls.pk %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+    <button class="fin-btn" type="submit"><i class="bi bi-funnel"></i> Show</button>
+  </form>
+  {% if cls and students %}
+  <a class="fin-btn fin-btn-gold" href="?class={{ cls.pk }}&download=pdf"><i class="bi bi-file-earmark-pdf"></i> Download PDF</a>
+  <a class="fin-btn" href="?class={{ cls.pk }}&print=1" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Print</a>
+  {% endif %}
+</div></div>
+
+{% if not cls %}
+  <div class="panel"><div class="panel-b empty" style="text-align:center;padding:2.4rem 1rem">
+    <i class="bi bi-person-vcard" style="font-size:2rem;opacity:.6"></i>
+    <p style="margin:.6rem 0 0">Choose a class to see its login slips.</p></div></div>
+{% elif not students %}
+  <div class="panel"><div class="panel-b empty">No students in {{ cls.name }}.</div></div>
+{% else %}
+  {% if missing %}<div class="ls-note"><i class="bi bi-exclamation-triangle"></i>
+    <span>{{ missing }} password{{ missing|pluralize }} missing in {{ cls.name }} — those slips say "Ask the school office".</span>
+    <form method="post" style="margin-left:auto">{% csrf_token %}<input type="hidden" name="action" value="fill"><input type="hidden" name="class" value="{{ cls.pk }}">
+      <button class="fin-btn fin-btn-sm" type="submit" onclick="return confirm('Create the missing passwords for {{ cls.name|escapejs }}? Existing passwords are not changed.')"><i class="bi bi-key"></i> Create missing passwords</button></form>
+  </div>{% endif %}
+  <p class="fin-sub" style="margin:0 0 .8rem">{{ students|length }} slip{{ students|length|pluralize }} · {{ pages|length }} page{{ pages|length|pluralize }}. If a student or parent has changed their password, their slip shows the one the school issued; reset it on the student's page if needed.</p>
+  <div class="ls-preview">{% include "students/_login_slip_sheet.html" %}</div>
+{% endif %}
+{% endblock %}

@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_achievements, views_attendance, views_import, views_me, views_numbers, views_profile, views_records, views_roster, views_staff_logins
+from . import views, views_achievements, views_attendance, views_import, views_login_slips, views_me, views_numbers, views_profile, views_records, views_roster, views_staff_logins
 from users.views import parent_login, parent_dashboard
 
 app_name = "users"
@@ -32,6 +32,7 @@ urlpatterns = [
     path('import/<str:kind>/logins.xlsx', views_import.import_credentials, name='import_credentials'),
     path('students/generate_password/', views.generate_student_password_view, name='generate_student_password'),
     path('students/all/', views.all_students, name='all_students'),
+    path('students/login-slips/', views_login_slips.login_slips, name='login_slips'),
     path('students/export/', views.export_students_excel, name='export_students_excel'),
     path('students/promote/', views.promote_students, name='promote_students'),
 
