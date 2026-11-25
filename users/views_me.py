@@ -21,6 +21,9 @@ def my_profile(request):
             elif action == 'details':
                 changed = profile.save_details(user, request.POST)
                 messages.success(request, 'Your details are saved.' if changed else 'Nothing changed.')
+            elif action == 'personal':
+                changed = profile.save_personal(user, request.POST)
+                messages.success(request, 'Your personal details are saved.' if changed else 'Nothing changed.')
             elif action == 'password':
                 profile.change_password(request, request.POST.get('current_password', ''),
                                         request.POST.get('new_password', ''), request.POST.get('confirm_password', ''))
@@ -28,14 +31,18 @@ def my_profile(request):
                                           'other phones and computers will need the new password.')
         except profile.ProfileError as problem:
             messages.error(request, str(problem))
-            return redirect(f"{request.path}#{'password' if action == 'password' else 'details'}")
-        return redirect(f"{request.path}#{'password' if action == 'password' else 'top'}")
+            anchor = {'password': 'password', 'personal': 'personal'}.get(action, 'details')
+            return redirect(f"{request.path}#{anchor}")
+        return redirect(f"{request.path}#{ {'password': 'password', 'personal': 'personal'}.get(action, 'top') }")
 
     kind = profile.kind_of(user)
     from security import services as svc
     cfg = svc.settings_for(getattr(request, 'tenant', None)) if getattr(request, 'tenant', None) else None
+    details = profile.personal(user)
     return render(request, 'users/my_profile.html', {
         'kind': kind, 'facts': profile.facts(user),
+        'personal_sections': profile.sections_for(user, details),
+        'personal_done': profile.completeness(user, details),
         'role_label': {'admin': 'School administrator', 'student': 'Student', 'parent': 'Parent'}.get(
             kind, user.staff.get_role_display() if user.staff else 'Staff'),
         'min_length': max(getattr(cfg, 'min_length', 8), 8),

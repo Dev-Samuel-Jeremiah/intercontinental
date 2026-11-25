@@ -985,3 +985,78 @@ class AttendanceSession(TenantModelMixin, models.Model):
 
     def __str__(self):
         return f"{self.name} ({self.starts_at:%-I:%M %p} – {self.ends_at:%-I:%M %p})"
+
+
+NIGERIAN_STATES = ['Abia', 'Adamawa', 'Akwa Ibom', 'Anambra', 'Bauchi', 'Bayelsa', 'Benue', 'Borno', 'Cross River',
+                   'Delta', 'Ebonyi', 'Edo', 'Ekiti', 'Enugu', 'FCT (Abuja)', 'Gombe', 'Imo', 'Jigawa', 'Kaduna', 'Kano',
+                   'Katsina', 'Kebbi', 'Kogi', 'Kwara', 'Lagos', 'Nasarawa', 'Niger', 'Ogun', 'Ondo', 'Osun', 'Oyo',
+                   'Plateau', 'Rivers', 'Sokoto', 'Taraba', 'Yobe', 'Zamfara']
+
+
+class PersonalDetails(models.Model):
+    """What a person tells the school about themselves on My Profile (staff, students and parents). Where the
+    school already keeps the same detail (a staff member's HR record, a student's record) the two are kept in step."""
+    TITLES = [(t, t) for t in ('Mr', 'Mrs', 'Miss', 'Ms', 'Dr', 'Prof', 'Mallam', 'Malama', 'Alhaji', 'Hajiya',
+                               'Engr', 'Barr', 'Pastor', 'Rev', 'Chief', 'Ustaz', 'Ustaza')]
+    GENDERS = [('Male', 'Male'), ('Female', 'Female')]
+    MARITAL = [(m, m) for m in ('Single', 'Married', 'Divorced', 'Widowed', 'Separated')]
+    RELIGIONS = [(r, r) for r in ('Islam', 'Christianity', 'Traditional', 'Other')]
+    BLOOD_GROUPS = [(b, b) for b in ('A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-')]
+    GENOTYPES = [(g, g) for g in ('AA', 'AS', 'AC', 'SS', 'SC', 'CC')]
+    QUALIFICATIONS = [(q, q) for q in ('SSCE / WAEC / NECO', 'OND', 'NCE', 'HND', "Bachelor's degree (B.Sc / B.A / B.Ed)",
+                                       'PGDE', "Master's degree (M.Sc / M.A / M.Ed)", 'PhD', 'Islamic / Qur’anic studies',
+                                       'Professional certificate', 'Other')]
+    STATES = [(s, s) for s in NIGERIAN_STATES]
+    RELATIONSHIPS = [(r, r) for r in ('Father', 'Mother', 'Guardian', 'Grandparent', 'Uncle', 'Aunt', 'Sibling', 'Spouse',
+                                      'Son', 'Daughter', 'Friend', 'Other')]
+
+    user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='personal')
+    # About you
+    title = models.CharField(max_length=12, blank=True, choices=TITLES)
+    gender = models.CharField(max_length=10, blank=True, choices=GENDERS)
+    date_of_birth = models.DateField(null=True, blank=True)
+    marital_status = models.CharField(max_length=12, blank=True, choices=MARITAL)
+    nationality = models.CharField(max_length=60, blank=True, default='Nigerian')
+    state_of_origin = models.CharField(max_length=40, blank=True, choices=STATES)
+    lga = models.CharField('Local government area', max_length=80, blank=True)
+    religion = models.CharField(max_length=20, blank=True, choices=RELIGIONS)
+    languages = models.CharField('Languages spoken', max_length=160, blank=True)
+    # Where to reach you
+    address = models.CharField('Home address', max_length=255, blank=True)
+    city = models.CharField('Town / city', max_length=80, blank=True)
+    state_of_residence = models.CharField(max_length=40, blank=True, choices=STATES)
+    alt_phone = models.CharField('Other phone', max_length=20, blank=True)
+    whatsapp = models.CharField('WhatsApp number', max_length=20, blank=True)
+    # Health
+    blood_group = models.CharField(max_length=4, blank=True, choices=BLOOD_GROUPS)
+    genotype = models.CharField(max_length=3, blank=True, choices=GENOTYPES)
+    medical_notes = models.CharField('Allergies or medical conditions', max_length=255, blank=True)
+    # Next of kin and emergency contact
+    next_of_kin_name = models.CharField('Next of kin', max_length=120, blank=True)
+    next_of_kin_relationship = models.CharField('Relationship', max_length=20, blank=True, choices=RELATIONSHIPS)
+    next_of_kin_phone = models.CharField('Next of kin phone', max_length=20, blank=True)
+    next_of_kin_address = models.CharField('Next of kin address', max_length=255, blank=True)
+    emergency_name = models.CharField('Emergency contact', max_length=120, blank=True)
+    emergency_phone = models.CharField('Emergency phone', max_length=20, blank=True)
+    # Staff: education and work
+    qualification = models.CharField('Highest qualification', max_length=60, blank=True, choices=QUALIFICATIONS)
+    course = models.CharField('Course of study', max_length=120, blank=True)
+    institution = models.CharField(max_length=160, blank=True)
+    graduation_year = models.PositiveSmallIntegerField('Year obtained', null=True, blank=True)
+    experience_years = models.PositiveSmallIntegerField('Years of teaching / work experience', null=True, blank=True)
+    trcn_number = models.CharField('TRCN registration no.', max_length=30, blank=True)
+    previous_employer = models.CharField('Previous school / employer', max_length=160, blank=True)
+    # Parents
+    occupation = models.CharField(max_length=120, blank=True)
+    employer = models.CharField('Employer / business', max_length=160, blank=True)
+    office_address = models.CharField('Office address', max_length=255, blank=True)
+    relationship_to_child = models.CharField("Relationship to the child", max_length=20, blank=True, choices=RELATIONSHIPS)
+    # Students
+    hobbies = models.CharField('Hobbies and interests', max_length=200, blank=True)
+    ambition = models.CharField('What I want to be', max_length=120, blank=True)
+    # Anyone
+    bio = models.TextField('A short note about you', max_length=600, blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f'Personal details — {self.user}'

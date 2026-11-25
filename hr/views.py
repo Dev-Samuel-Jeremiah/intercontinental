@@ -191,7 +191,12 @@ def staff_file(request, staff_id):
         'training': staff.training.all(), 'cases': staff.disciplinary.all(), 'exits': staff.exits.all(),
         'appraisals': staff.appraisals.select_related('cycle'), 'departments': Department.objects.filter(tenant=request.tenant),
         'contract_kinds': Contract.KINDS, 'case_kinds': DisciplinaryCase.KINDS, 'exit_kinds': ExitCase.KINDS,
-        'today': timezone.localdate()})
+        'today': timezone.localdate(), 'personal_view': _personal_view(staff.user)})
+
+
+def _personal_view(user):
+    from users.account import shared_view
+    return shared_view(user)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

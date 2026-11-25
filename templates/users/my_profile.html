@@ -49,6 +49,32 @@
   .pf-link:hover{background:rgba(255,255,255,.03)}
   .pf-link .ic{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;background:var(--accdim);color:var(--acc2);flex-shrink:0}
   .pf-link .txt{flex:1;min-width:0}.pf-link small{display:block;color:var(--slate2);font-size:.76rem}
+  /* Personal details */
+  .pd{margin-top:1.25rem}
+  .pd-top{display:flex;gap:1rem;align-items:center;flex-wrap:wrap;padding:1rem 1.2rem;border-bottom:1px solid var(--rim)}
+  .pd-top p{margin:0;color:var(--slate2);font-size:.86rem;flex:1;min-width:220px}
+  .pd-done{min-width:200px}
+  .pd-done b{color:var(--gold-ink-lt, var(--champagne-lt))}
+  .pd-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:.35rem}
+  .pd-bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,#f4d21f,#22c55e)}
+  .pd-sec{padding:1.1rem 1.2rem .3rem;border-bottom:1px solid var(--rim)}
+  .pd-sec h4{margin:0 0 .85rem;font-size:.9rem;font-weight:700;color:var(--white);display:flex;gap:.5rem;align-items:center}
+  .pd-sec h4 i{color:var(--gold-ink-lt, var(--champagne-lt))}
+  .pd-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:.9rem 1rem;margin-bottom:.9rem}
+  .pd-grid .wide{grid-column:span 2}
+  .pd-grid .full{grid-column:1 / -1}
+  @media(max-width:900px){.pd-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:560px){.pd-grid{grid-template-columns:1fr}.pd-grid .wide{grid-column:auto}}
+  .pd-grid label{display:block;font-size:.72rem;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--slate2);margin-bottom:.35rem}
+  .pd-grid input,.pd-grid select,.pd-grid textarea{width:100%;padding:.72rem .85rem;border-radius:12px;border:1px solid var(--rim2);background:rgba(0,0,0,.28);
+    color:var(--white);font:inherit;font-size:.9rem;outline:none}
+  .pd-grid textarea{min-height:92px;resize:vertical}
+  .pd-grid select option{background:var(--surface2,#172f5c)}
+  .pd-grid input:focus,.pd-grid select:focus,.pd-grid textarea:focus{border-color:var(--champagne);box-shadow:0 0 0 3px rgba(244,210,31,.12)}
+  .pd-grid input[readonly]{color:var(--slate2);background:rgba(255,255,255,.02)}
+  .pd-grid .lock{font-size:.72rem;color:var(--slate);margin-top:.3rem}
+  .pd-save{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;padding:1rem 1.2rem 1.2rem}
+  .pd-save p{margin:0;font-size:.78rem;color:var(--slate2)}
 </style>
 
 <div class="db pf" id="top">
@@ -153,6 +179,44 @@
         {% if kind == 'student' %}<a class="pf-link" href="{% url 'idcards:my_id_card' %}"><span class="ic"><i class="bi bi-person-vcard"></i></span><span class="txt">My ID card<small>Your student card</small></span><i class="bi bi-chevron-right"></i></a>{% endif %}
       </div>
     </div>
+  </div>
+
+  <div class="db-card pd" id="personal">
+    <div class="db-card-h"><h3><i class="bi bi-person-vcard"></i> Personal details</h3></div>
+    <div class="pd-top">
+      <p>Keep your details up to date so the school can reach you and the right people in an emergency.{% if kind == 'staff' or kind == 'admin' %} Your date of birth, address and emergency contact also update your staff record.{% endif %}</p>
+      <div class="pd-done"><small style="color:var(--slate2)">Profile complete: <b>{{ personal_done }}%</b></small><div class="pd-bar"><i style="width:{{ personal_done }}%"></i></div></div>
+    </div>
+    <form method="post">{% csrf_token %}<input type="hidden" name="action" value="personal">
+      {% for sec in personal_sections %}
+      <div class="pd-sec">
+        <h4><i class="bi bi-{{ sec.icon }}"></i> {{ sec.title }}</h4>
+        <div class="pd-grid">
+          {% for f in sec.fields %}
+          <div class="{% if f.type == 'textarea' %}full{% elif f.wide %}wide{% endif %}">
+            <label for="pd-{{ f.name }}">{{ f.label }}</label>
+            {% if f.locked %}
+              <input id="pd-{{ f.name }}" value="{% if f.type == 'date' %}{{ user.student.date_of_birth|date:'j F Y' }}{% else %}{{ f.value }}{% endif %}" readonly>
+              <div class="lock"><i class="bi bi-lock"></i> On the school's record — ask the office to change it.</div>
+            {% elif f.type == 'select' %}
+              <select id="pd-{{ f.name }}" name="{{ f.name }}"><option value="">—</option>{% for v, l in f.choices %}<option value="{{ v }}"{% if v == f.value %} selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+            {% elif f.type == 'textarea' %}
+              <textarea id="pd-{{ f.name }}" name="{{ f.name }}" maxlength="600" placeholder="{% if kind == 'staff' or kind == 'admin' %}e.g. the subjects you love teaching, your experience, what you bring to the school{% else %}Anything you would like the school to know{% endif %}">{{ f.value }}</textarea>
+            {% elif f.type == 'number' %}
+              <input id="pd-{{ f.name }}" name="{{ f.name }}" type="number" min="0" max="{% if f.name == 'graduation_year' %}2100{% else %}60{% endif %}" inputmode="numeric" value="{{ f.value }}">
+            {% elif f.type == 'date' %}
+              <input id="pd-{{ f.name }}" name="{{ f.name }}" type="date" value="{{ f.value }}">
+            {% else %}
+              <input id="pd-{{ f.name }}" name="{{ f.name }}" type="{% if f.type == 'tel' %}tel{% else %}text{% endif %}"{% if f.type == 'tel' %} inputmode="tel" placeholder="0803 123 4567"{% endif %}{% if f.max %} maxlength="{{ f.max }}"{% endif %} value="{{ f.value }}"{% if f.name == 'languages' %} placeholder="e.g. English, Hausa, Arabic"{% elif f.name == 'lga' %} placeholder="e.g. Nassarawa"{% endif %}>
+            {% endif %}
+          </div>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+      <div class="pd-save"><button class="db-btn pri" type="submit"><i class="bi bi-check2-circle"></i> Save personal details</button>
+        <p><i class="bi bi-shield-lock"></i> Only you and the school's administrators can see these details.</p></div>
+    </form>
   </div>
 </div>
 

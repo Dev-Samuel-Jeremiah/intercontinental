@@ -206,3 +206,203 @@ def change_password(request, current, new, confirm):
     svc.remember_password(user, user.password)
     svc.log_event('PASSWORD', 'Changed their own password from My profile', request=request)
     update_session_auth_hash(request, user)               # stay signed in here; other devices are signed out
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Personal details
+# ─────────────────────────────────────────────────────────────────────────────
+
+# (heading, icon, fields) per section; which sections each kind of person fills in
+_ABOUT = ('About you', 'person-badge', ['title', 'gender', 'date_of_birth', 'marital_status', 'nationality',
+                                        'state_of_origin', 'lga', 'religion', 'languages'])
+_ABOUT_STUDENT = ('About you', 'person-badge', ['gender', 'date_of_birth', 'nationality', 'state_of_origin', 'lga',
+                                                'religion', 'languages'])
+_REACH = ('Where to reach you', 'geo-alt', ['address', 'city', 'state_of_residence', 'alt_phone', 'whatsapp'])
+_HEALTH = ('Health', 'heart-pulse', ['blood_group', 'genotype', 'medical_notes'])
+_KIN = ('Next of kin', 'people', ['next_of_kin_name', 'next_of_kin_relationship', 'next_of_kin_phone',
+                                  'next_of_kin_address'])
+_EMERGENCY = ('Emergency contact', 'telephone-plus', ['emergency_name', 'emergency_phone'])
+_WORK = ('Education and work', 'mortarboard', ['qualification', 'course', 'institution', 'graduation_year',
+                                               'experience_years', 'trcn_number', 'previous_employer'])
+_PARENT = ('Work and family', 'briefcase', ['relationship_to_child', 'occupation', 'employer', 'office_address'])
+_STUDENT = ('Interests', 'stars', ['hobbies', 'ambition'])
+_BIO = ('A little about you', 'chat-quote', ['bio'])
+
+SECTIONS = {
+    'staff': [_ABOUT, _REACH, _WORK, _HEALTH, _KIN, _EMERGENCY, _BIO],
+    'admin': [_ABOUT, _REACH, _WORK, _HEALTH, _KIN, _EMERGENCY, _BIO],
+    'student': [_ABOUT_STUDENT, _REACH, _HEALTH, _STUDENT, _EMERGENCY],
+    'parent': [_ABOUT, _REACH, _PARENT, _KIN, _BIO],
+}
+PHONE_FIELDS = {'alt_phone', 'whatsapp', 'next_of_kin_phone', 'emergency_phone'}
+WIDE_FIELDS = {'address', 'next_of_kin_address', 'office_address', 'medical_notes', 'bio', 'previous_employer',
+               'institution', 'hobbies', 'languages'}
+
+
+def personal(user):
+    """The person's details, filled in from the school's records where they have not said yet."""
+    from users.models import PersonalDetails
+    d, created = PersonalDetails.objects.get_or_create(user=user)
+    kind = kind_of(user)
+    changed = []
+
+    def take(field, value):
+        if value and not getattr(d, field):
+            setattr(d, field, value)
+            changed.append(field)
+    if kind in ('staff', 'admin') and user.staff:
+        rec = getattr(user.staff, 'record', None) if _has_record(user.staff) else None
+        if rec:
+            take('date_of_birth', rec.date_of_birth)
+            take('address', rec.address)
+            take('emergency_name', rec.emergency_name)
+            take('emergency_phone', rec.emergency_phone)
+    elif kind == 'student' and user.student:
+        s = user.student
+        take('date_of_birth', s.date_of_birth)
+        take('gender', s.gender)
+        take('address', s.address)
+    if changed:
+        d.save(update_fields=changed + ['updated_at'])
+    return d
+
+
+def _has_record(staff):
+    try:
+        return staff.record is not None
+    except Exception:
+        return False
+
+
+def locked_fields(user):
+    """Details the school keeps itself and the person cannot change here (a student's date of birth and gender,
+    once the school has recorded them)."""
+    if kind_of(user) == 'student' and user.student:
+        s = user.student
+        return {n for n in ('date_of_birth', 'gender') if getattr(s, n)}
+    return set()
+
+
+def sections_for(user, details):
+    """[{'title', 'icon', 'fields': [{'name', 'label', 'type', 'value', 'choices', 'wide'}]}] for the form."""
+    from users.models import PersonalDetails
+    meta = {f.name: f for f in PersonalDetails._meta.get_fields() if hasattr(f, 'verbose_name')}
+    out, locked = [], locked_fields(user)
+    for title, icon, names in SECTIONS[kind_of(user)]:
+        fields = []
+        for name in names:
+            f = meta[name]
+            value = getattr(details, name)
+            kind = ('select' if f.choices else 'date' if name == 'date_of_birth'
+                    else 'number' if name in ('graduation_year', 'experience_years')
+                    else 'tel' if name in PHONE_FIELDS else 'textarea' if name == 'bio' else 'text')
+            fields.append({'name': name, 'label': f.verbose_name[:1].upper() + f.verbose_name[1:], 'type': kind,
+                           'value': value.isoformat() if kind == 'date' and value else ('' if value is None else value),
+                           'choices': f.choices or [], 'wide': name in WIDE_FIELDS,
+                           'max': getattr(f, 'max_length', None), 'locked': name in locked})
+        out.append({'title': title, 'icon': icon, 'fields': fields})
+    return out
+
+
+def completeness(user, details):
+    names = [n for _t, _i, fields in SECTIONS[kind_of(user)] for n in fields]
+    filled = sum(1 for n in names if getattr(details, n) not in (None, ''))
+    return round(100 * filled / len(names)) if names else 100
+
+
+def save_personal(user, data):
+    """Save what the person filled in; returns the labels of what changed. Keeps the school's own copies in step:
+    a staff member's HR record, and a student's record where the school has not filled it in."""
+    from datetime import date, datetime
+    from users.models import PersonalDetails
+    d = personal(user)
+    locked = locked_fields(user)
+    allowed = [n for _t, _i, fields in SECTIONS[kind_of(user)] for n in fields if n not in locked]
+    meta = {f.name: f for f in PersonalDetails._meta.get_fields() if hasattr(f, 'verbose_name')}
+    changed = []
+    for name in allowed:
+        if name not in data:
+            continue
+        f, raw = meta[name], (data.get(name) or '').strip()
+        label = f.verbose_name
+        if name == 'date_of_birth':
+            if raw:
+                try:
+                    value = datetime.strptime(raw, '%Y-%m-%d').date()
+                except ValueError:
+                    raise ProfileError('Enter your date of birth as a date.')
+                if not date(1930, 1, 1) <= value <= date.today():
+                    raise ProfileError('That date of birth does not look right.')
+            else:
+                value = None
+        elif name in ('graduation_year', 'experience_years'):
+            if raw and not raw.isdigit():
+                raise ProfileError(f'{label[:1].upper() + label[1:]} must be a number.')
+            value = int(raw) if raw else None
+            if name == 'graduation_year' and value and not 1950 <= value <= date.today().year:
+                raise ProfileError('That year does not look right.')
+            if name == 'experience_years' and value and value > 60:
+                raise ProfileError('Years of experience must be 60 or fewer.')
+        else:
+            value = re.sub(r'\s+', ' ', raw) if name != 'bio' else raw
+            if f.choices and value and value not in dict(f.choices):
+                raise ProfileError(f'Choose your {label} from the list.')
+            if name in PHONE_FIELDS and value and not PHONE.match(value):
+                raise ProfileError(f'Enter the {label} with digits only, e.g. 0803 123 4567.')
+            value = value[:f.max_length] if getattr(f, 'max_length', None) else value
+        if getattr(d, name) != value:
+            setattr(d, name, value)
+            changed.append(label)
+    if changed:
+        d.save()
+        _sync_records(user, d)
+    return changed
+
+
+def _sync_records(user, d):
+    kind = kind_of(user)
+    if kind in ('staff', 'admin') and user.staff:
+        from hr.models import StaffRecord
+        rec, _ = StaffRecord.objects.get_or_create(staff=user.staff, defaults={'tenant_id': user.staff.tenant_id})
+        fields = []
+        for src, dst in (('date_of_birth', 'date_of_birth'), ('address', 'address'),
+                         ('emergency_name', 'emergency_name'), ('emergency_phone', 'emergency_phone')):
+            value = getattr(d, src)
+            if value and getattr(rec, dst) != value:
+                setattr(rec, dst, value)
+                fields.append(dst)
+        if fields:
+            rec.save(update_fields=fields)
+    elif kind == 'student' and user.student:
+        s, fields = user.student, []
+        for name in ('date_of_birth', 'gender', 'address'):    # the school's record wins once it is filled in
+            if getattr(d, name) and not getattr(s, name):
+                setattr(s, name, getattr(d, name))
+                fields.append(name)
+        if fields:
+            s.save(update_fields=fields)
+
+
+def shared_view(user):
+    """What the person has filled in, grouped, for the school's view of them (HR file, student profile)."""
+    from users.models import PersonalDetails
+    if user is None:
+        return []
+    d = PersonalDetails.objects.filter(user=user).first()
+    if d is None:
+        return []
+    meta = {f.name: f for f in PersonalDetails._meta.get_fields() if hasattr(f, 'verbose_name')}
+    out = []
+    for title, icon, names in SECTIONS[kind_of(user)]:
+        rows = []
+        for name in names:
+            value = getattr(d, name)
+            if value in (None, ''):
+                continue
+            if name == 'date_of_birth':
+                value = value.strftime('%-d %B %Y')
+            label = meta[name].verbose_name
+            rows.append((label[:1].upper() + label[1:], value))
+        if rows:
+            out.append({'title': title, 'icon': icon, 'rows': rows})
+    return out

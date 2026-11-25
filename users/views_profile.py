@@ -67,8 +67,9 @@ def student_profile_view(request, student_id):
     timeline = student_profile.timeline(student, include_fees=fees_allowed,
                                         include_health=bool(health and health['nurse']), include_documents=manage)
 
+    from .account import shared_view
     return render(request, 'students/profile.html', {
-        'student': student,
+        'student': student, 'personal_view': shared_view(student.user) if manage else [],
         'can_manage': manage, 'can_see_fees': fees_allowed,
         'siblings': student_profile.siblings(student),
         'results': student_profile.results_history(student),
