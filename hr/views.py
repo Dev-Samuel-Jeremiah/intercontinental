@@ -67,7 +67,31 @@ def directory(request):
     if not can_view(request.user):
         return _deny(request, 'The staff directory is for staff.')
     from curriculum.models import Department
-    staff = Staff.objects.filter(tenant=request.tenant, user__is_active=True).select_related('user').order_by('full_name')
+    from users.models import AttendanceSession
+    sessions = list(AttendanceSession.objects.filter(tenant=request.tenant))
+    is_admin = can_manage(request.user)
+    if request.method == 'POST' and request.POST.get('action') == 'set_session':
+        if not is_admin:
+            return _deny(request)
+        ids = [int(i) for i in request.POST.getlist('ids') if str(i).isdigit()]
+        raw = request.POST.get('session') or ''
+        target = next((s for s in sessions if str(s.pk) == raw), None)
+        if not ids:
+            messages.error(request, 'Tick the staff you want to move first.')
+        elif raw not in ('none',) and target is None:
+            messages.error(request, 'Choose the attendance section to move them to.')
+        else:
+            n = Staff.objects.filter(tenant=request.tenant, pk__in=ids).update(attendance_session=target)
+            where = target.name if target else "the school's main working hours"
+            messages.success(request, f'{n} staff member{"s" if n != 1 else ""} moved to {where}.')
+        back = request.POST.get('back') or ''
+        return redirect(request.path + ('?' + back if back and not back.startswith(('/', 'http')) else ''))
+    staff = Staff.objects.filter(tenant=request.tenant, user__is_active=True).select_related('user', 'attendance_session').order_by('full_name')
+    section = request.GET.get('section') or ''
+    if section == 'none':
+        staff = staff.filter(attendance_session__isnull=True)
+    elif section.isdigit():
+        staff = staff.filter(attendance_session_id=int(section))
     q = (request.GET.get('q') or '').strip()
     if q:
         staff = staff.filter(Q(full_name__icontains=q) | Q(record__job_title__icontains=q) |
@@ -78,8 +102,8 @@ def directory(request):
     records = {r.staff_id: r for r in StaffRecord.objects.filter(staff__in=staff).select_related('department')}
     people = [{'staff': s, 'record': records.get(s.pk)} for s in staff if not (records.get(s.pk) and records[s.pk].left_on)]
     return render(request, 'hr/directory.html', {
-        'people': people, 'q': q, 'department': dept, 'is_admin': can_manage(request.user),
-        'departments': Department.objects.filter(tenant=request.tenant)})
+        'people': people, 'q': q, 'department': dept, 'is_admin': is_admin, 'sessions': sessions, 'section': section,
+        'departments': Department.objects.filter(tenant=request.tenant), 'query': request.GET.urlencode()})
 
 
 @login_required

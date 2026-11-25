@@ -7,6 +7,18 @@
   .person{display:flex;gap:.8rem;align-items:center;padding:1rem;border:1px solid var(--rim);border-radius:16px;background:rgba(255,255,255,.03)}
   .person img,.person .ph{width:54px;height:54px;border-radius:50%;object-fit:cover;flex-shrink:0;background:rgba(244,210,31,.15);display:flex;align-items:center;justify-content:center;font-weight:700;color:var(--champagne-lt,#ffe066)}
   .person .who{min-width:0}.person .who b{display:block}.person .who small{display:block;color:var(--slate2);font-size:.78rem;overflow:hidden;text-overflow:ellipsis}
+  .person{position:relative}
+  .person .pick{position:absolute;top:.6rem;right:.6rem;width:18px;height:18px;accent-color:#f4d21f;cursor:pointer}
+  .person.picked{border-color:rgba(244,210,31,.6);background:rgba(244,210,31,.07)}
+  .sec-chip{display:block;width:fit-content;margin:.25rem 0 .1rem;text-align:left;padding:.08rem .5rem;border-radius:999px;font-size:.7rem;font-weight:600;background:rgba(56,189,248,.14);color:#7dd3fc}
+  .sec-chip.main{background:rgba(255,255,255,.07);color:var(--slate2)}
+  .bulk{position:sticky;top:.5rem;z-index:5;display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;padding:.7rem .9rem;margin-bottom:1rem;border:1px solid var(--rim2);border-radius:14px;background:var(--surface2,#172f5c);box-shadow:0 10px 24px -14px rgba(0,0,0,.7)}
+  .bulk b{color:var(--champagne-lt,#ffe066)}
+  .bulk select{padding:.5rem .6rem;border-radius:10px;border:1px solid var(--rim2);background:rgba(0,0,0,.25);color:var(--white);font:inherit;font-size:.85rem;max-width:100%}
+  .bulk select option{background:var(--surface2,#172f5c)}
+  .bulk label{display:flex;align-items:center;gap:.4rem;font-size:.84rem;cursor:pointer}
+  .bulk input[type=checkbox]{width:16px;height:16px;accent-color:#f4d21f}
+  @media(max-width:600px){.bulk{position:static}}
 </style>
 <div class="fin-head"><div>
   <div class="fin-eyebrow">People &amp; HR</div>
@@ -17,15 +29,31 @@
 <form method="get" class="fin-form" style="display:flex;gap:.6rem;flex-wrap:wrap;margin-bottom:1.2rem">
   <input name="q" value="{{ q }}" placeholder="Name, job title, phone or extension" style="flex:1;min-width:200px">
   <select name="department" style="max-width:220px"><option value="">All departments</option>{% for d in departments %}<option value="{{ d.pk }}" {% if d.pk == department %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
+  {% if sessions %}<select name="section" style="max-width:240px"><option value="">All attendance sections</option><option value="none" {% if section == 'none' %}selected{% endif %}>Main working hours (no section)</option>{% for s in sessions %}<option value="{{ s.pk }}" {% if section == s.pk|stringformat:'s' %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>{% endif %}
   <button class="fin-btn fin-btn-gold" type="submit">Search</button>
 </form>
+{% if is_admin %}<form method="post" id="bulk-form">{% csrf_token %}
+<input type="hidden" name="action" value="set_session"><input type="hidden" name="back" value="{{ query }}">
+<div class="bulk">
+  <label><input type="checkbox" id="pick-all"> Select all on this page</label>
+  <span><b id="pick-n">0</b> selected</span>
+  {% if sessions %}
+  <span style="margin-left:auto;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+    <span style="font-size:.84rem">Move to</span>
+    <select name="session" required><option value="">Choose attendance section…</option>{% for s in sessions %}<option value="{{ s.pk }}">{{ s }}</option>{% endfor %}<option value="none">Main working hours (no section)</option></select>
+    <button class="fin-btn fin-btn-gold fin-btn-sm" type="submit" id="pick-go" disabled><i class="bi bi-arrow-left-right"></i> Move</button>
+  </span>
+  {% else %}<span class="hint" style="margin-left:auto">No attendance sections yet — add them under <a href="{% url 'safety:staff_hours' %}">Staff hours &amp; working days</a>.</span>{% endif %}
+</div>
+{% endif %}
 <div class="dir">
 {% paginate people %}{% for p in people %}
-  <div class="person">
+  <div class="person">{% if is_admin %}<input type="checkbox" class="pick" name="ids" value="{{ p.staff.pk }}" aria-label="Select {{ p.staff.full_name }}">{% endif %}
     {% if p.record.photo %}<img src="{% url 'hr:photo' p.staff.pk %}" alt="">{% else %}<div class="ph">{{ p.staff.full_name|slice:":1" }}</div>{% endif %}
     <div class="who">
       <b>{% if is_admin %}<a href="{% url 'hr:staff_file' p.staff.pk %}">{{ p.staff.full_name }}</a>{% else %}{{ p.staff.full_name }}{% endif %}</b>
       <small>{{ p.record.job_title|default:p.staff.get_role_display }}{% if p.record.department %} · {{ p.record.department.name }}{% endif %}</small>
+      {% if sessions %}<span class="sec-chip{% if not p.staff.attendance_session %} main{% endif %}" title="Attendance section"><i class="bi bi-clock"></i> {{ p.staff.attendance_session.name|default:"Main hours" }}</span>{% endif %}
       {% if p.record.phone %}<small><i class="bi bi-telephone"></i> <a href="tel:{{ p.record.phone }}">{{ p.record.phone }}</a>{% if p.record.extension %} · ext {{ p.record.extension }}{% endif %}</small>{% elif p.record.extension %}<small>Ext {{ p.record.extension }}</small>{% endif %}
       {% if p.staff.user.email %}<small><i class="bi bi-envelope"></i> <a href="mailto:{{ p.staff.user.email }}">{{ p.staff.user.email }}</a></small>{% endif %}
       {% if request.user.is_superuser %}<small class="dir-acts"><a href="{% url 'users:edit_staff' p.staff.pk %}"><i class="bi bi-pencil-square"></i> Edit</a>{% if not p.staff.user.is_superuser and p.staff.user != request.user %} · <a href="{% url 'users:delete_staff' p.staff.pk %}" style="color:#ff7a7a"><i class="bi bi-trash3"></i> Remove</a>{% endif %}</small>{% endif %}
@@ -33,4 +61,27 @@
   </div>
 {% empty %}<p class="empty">Nobody matches.</p>{% endfor %}{% pager %}
 </div>
+{% if is_admin %}</form>
+<script>
+(function () {
+  var form = document.getElementById('bulk-form'); if (!form) return;
+  var boxes = form.querySelectorAll('.pick'), all = document.getElementById('pick-all'),
+      n = document.getElementById('pick-n'), go = document.getElementById('pick-go');
+  function sync() {
+    var c = 0;
+    boxes.forEach(function (b) { b.closest('.person').classList.toggle('picked', b.checked); if (b.checked) c++; });
+    n.textContent = c; if (go) go.disabled = !c;
+    all.checked = c && c === boxes.length; all.indeterminate = c > 0 && c < boxes.length;
+  }
+  boxes.forEach(function (b) { b.addEventListener('change', sync); });
+  all.addEventListener('change', function () { boxes.forEach(function (b) { b.checked = all.checked; }); sync(); });
+  form.addEventListener('submit', function (e) {
+    var sel = form.querySelector('select[name=session]');
+    var label = sel && sel.options[sel.selectedIndex] ? sel.options[sel.selectedIndex].text : '';
+    if (!confirm('Move ' + n.textContent + ' staff to ' + label + '?')) e.preventDefault();
+  });
+  sync();
+})();
+</script>
+{% endif %}
 {% endblock %}
