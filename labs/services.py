@@ -756,7 +756,7 @@ def send_to_results(school_class, subject, term, column, user):
     from results.release import may_edit_scores
     if term is None:
         raise LabError('There is no active term.')
-    scheme = AssessmentScheme.for_tenant(school_class.tenant)
+    scheme = AssessmentScheme.for_class(school_class)
     col = next((c for c in scheme.ca_columns if c['key'] == column), None)
     if col is None:
         raise LabError('Choose one of the result sheet\'s CA columns.')

@@ -28,7 +28,7 @@ def update_term_result(attempt: ExamAttempt):
         defaults={'class_assigned': student.class_assigned})
     if column == 'exam':
         term_result.raw_exam_score = attempt.score
-    scheme = AssessmentScheme.for_tenant(exam.tenant)
+    scheme = AssessmentScheme.for_class(term_result.class_assigned or student.class_assigned, exam.tenant)
     top = getattr(scheme, f'{column}_max')
     lock = lock_for(exam.term)
     from django.contrib.auth.models import AnonymousUser

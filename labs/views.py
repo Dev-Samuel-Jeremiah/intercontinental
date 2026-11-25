@@ -314,7 +314,7 @@ def readiness(request):
     subject = subjects.filter(pk=request.GET.get('subject') or request.POST.get('subject')).first()
     term = svc.active_term(tenant)
     from results.models import AssessmentScheme
-    columns = AssessmentScheme.for_tenant(tenant).ca_columns
+    columns = AssessmentScheme.for_class(school_class, tenant).ca_columns
     if request.method == 'POST' and school_class and subject:
         try:
             n, col = svc.send_to_results(school_class, subject, term, request.POST.get('column'), request.user)

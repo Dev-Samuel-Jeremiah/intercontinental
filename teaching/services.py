@@ -88,7 +88,7 @@ def gradebook_for(cls, subject, term, staff):
     gb = Gradebook.objects.filter(school_class=cls, subject=subject, term=term).first()
     if gb:
         return gb
-    scheme = AssessmentScheme.for_tenant(cls.tenant)
+    scheme = AssessmentScheme.for_class(cls)
     cols = [c['key'] for c in scheme.ca_columns]
     mapping = dict(zip(['TEST', 'HOMEWORK', 'CLASSWORK'], cols))
     return Gradebook.objects.create(tenant_id=cls.tenant_id, school_class=cls, subject=subject, term=term,
@@ -98,7 +98,7 @@ def gradebook_for(cls, subject, term, staff):
 def set_weights(gb, data):
     from results.models import AssessmentScheme
     weights, columns = {}, {}
-    valid_cols = {c['key'] for c in AssessmentScheme.for_tenant(gb.tenant).ca_columns}
+    valid_cols = {c['key'] for c in AssessmentScheme.for_class(gb.school_class, gb.tenant).ca_columns}
     for key, _label in CATEGORIES:
         raw = str(data.get(f'w_{key}') or '0')
         if not raw.isdigit():
@@ -184,7 +184,7 @@ def standings(gb):
 def push_to_report(gb):
     """Write each mapped category's percentage, scaled to the column's maximum, into the term result."""
     from results.models import AssessmentScheme, TermResult
-    scheme = AssessmentScheme.for_tenant(gb.tenant)
+    scheme = AssessmentScheme.for_class(gb.school_class, gb.tenant)
     maxes = {c['key']: c['max'] for c in scheme.ca_columns}
     if not gb.report_columns:
         raise TeachError('Choose which report-card column each category goes into first.')

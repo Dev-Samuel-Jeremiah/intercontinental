@@ -6,8 +6,9 @@ register = template.Library()
 
 
 @register.simple_tag(takes_context=True)
-def ca_scheme(context):
-    """{% ca_scheme as ca %} — the school's assessment columns, labels and maximums."""
+def ca_scheme(context, school_class=None):
+    """{% ca_scheme as ca %} — the school's assessment columns, labels and maximums;
+    {% ca_scheme some_class as ca %} — that class's (the exam alone out of 100 for a class that does no CA)."""
     request = context.get('request')
     tenant = getattr(request, 'tenant', None)
     if tenant is None:
@@ -18,6 +19,8 @@ def ca_scheme(context):
         cache = AssessmentScheme.for_tenant(tenant)
         if request is not None:
             request._ca_scheme = cache
+    if school_class is not None and getattr(school_class, 'exam_only', False):
+        return AssessmentScheme.for_class(school_class, tenant)
     return cache
 
 

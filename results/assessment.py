@@ -79,7 +79,8 @@ def conflicts(tenant, term, structure):
     """
     if not term:
         return {}
-    qs = TermResult.objects.filter(tenant=tenant, term=term, is_not_offering=False)
+    qs = TermResult.objects.filter(tenant=tenant, term=term, is_not_offering=False) \
+        .exclude(class_assigned__exam_only=True)        # classes with no CA keep their own exam out of 100
     out = {}
     for key, (label, top) in structure.items():
         n = qs.filter(**{f'{key}_score__gt': top}).count()
@@ -176,3 +177,36 @@ def clear_and_save(tenant, structure, term, kept=None, by=None, request=None):
                                  f'(columns switched off in the assessment structure)', request=request, user=by,
                       changes={'cleared_marks': {str(k): v for k, v in before.items()}}, category='RESULTS')
     return scheme, len(before)
+
+
+def set_exam_only(tenant, wanted_ids, term):
+    """Switch classes to "no CA, exam out of 100" (or back). A class only switches when this term's scores fit:
+    to exam only, nobody may have CA marks yet; back to CA, no exam score may be above the school's exam maximum.
+    Returns (switched on, switched off, [(class, reason)] refused)."""
+    from users.models import Class
+    scheme = AssessmentScheme.for_tenant(tenant)
+    wanted = {int(i) for i in wanted_ids if str(i).isdigit()}
+    on, off, refused = [], [], []
+    for cls in Class.objects.filter(tenant=tenant).order_by('name'):
+        want = cls.pk in wanted
+        if want == cls.exam_only:
+            continue
+        results = TermResult.objects.filter(tenant=tenant, class_assigned=cls, is_not_offering=False)
+        if term:
+            results = results.filter(term=term)
+        if want:
+            n = results.filter(Q(ca1_score__gt=0) | Q(ca2_score__gt=0) | Q(ca3_score__gt=0) | Q(essay_score__gt=0)).count()
+            if n:
+                refused.append((cls, f'{n} result{"s" if n != 1 else ""} this term already '
+                                     f'{"have" if n != 1 else "has"} CA marks'))
+                continue
+        else:
+            n = results.filter(exam_score__gt=scheme.exam_max).count()
+            if n:
+                refused.append((cls, f'{n} exam score{"s" if n != 1 else ""} this term '
+                                     f'{"are" if n != 1 else "is"} above {scheme.exam_max}'))
+                continue
+        cls.exam_only = want
+        cls.save(update_fields=['exam_only'])
+        (on if want else off).append(cls)
+    return on, off, refused

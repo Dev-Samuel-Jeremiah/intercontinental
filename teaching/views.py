@@ -187,7 +187,8 @@ def gradebook(request, pk):
     return render(request, 'teaching/gradebook.html', {
         'gb': gb, 'items': items, 'rows': rows, 'categories': CATEGORIES,
         'used': [(k, label) for k, label in CATEGORIES if k in gb.weights],
-        'ca_columns': AssessmentScheme.for_tenant(request.tenant).ca_columns, 'today': timezone.localdate()})
+        'ca_columns': AssessmentScheme.for_class(gb.school_class, request.tenant).ca_columns,
+        'today': timezone.localdate()})
 
 
 @_staff_only

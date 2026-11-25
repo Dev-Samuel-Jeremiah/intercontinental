@@ -116,7 +116,7 @@ def score_sheet(request):
     from openpyxl.worksheet.datavalidation import DataValidation
     from curriculum.progression import offers
     school_class, subject, term = _sheet_target(request, request.GET)
-    scheme = AssessmentScheme.for_tenant(request.tenant)
+    scheme = AssessmentScheme.for_class(school_class, request.tenant)
     cols = scheme.columns
     existing = {tr.student_id: tr for tr in TermResult.objects.filter(
         tenant=request.tenant, class_assigned=school_class, subject=subject, term=term, session=term.session)}
@@ -243,7 +243,7 @@ def score_upload(request):
         allowed, why = may_edit_scores(request.user, school_class, subject, term)
         if not allowed:
             raise AssessmentError(why)
-        scheme = AssessmentScheme.for_tenant(request.tenant)
+        scheme = AssessmentScheme.for_class(school_class, request.tenant)
         rows = read_sheet(request.FILES['sheet'], school_class, subject, term, scheme)
         n = save_sheet(rows, school_class, subject, term, scheme)
         messages.success(request, f'Scores uploaded for {n} student{"s" if n != 1 else ""}.')

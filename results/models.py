@@ -395,6 +395,24 @@ class AssessmentScheme(TenantModelMixin, models.Model):
             return cls()
         return cls.objects.filter(tenant=tenant).first() or cls(tenant=tenant)
 
+    @classmethod
+    def for_class(cls, school_class, tenant=None):
+        """The structure a class uses: the school's, or — for a class that does no CA — the exam alone out of 100.
+        The exam-only version is never saved; it only changes what the class's score sheets and report cards use."""
+        base = cls.for_tenant(tenant if tenant is not None else getattr(school_class, 'tenant', None))
+        if school_class is None or not getattr(school_class, 'exam_only', False):
+            return base
+        import copy
+        only = copy.copy(base)
+        only.pk = only.id = None
+        for key in ('ca1', 'ca2', 'ca3', 'essay'):
+            setattr(only, f'{key}_max', 0)
+        only.exam_max = 100
+        only.exam_only = True
+        return only
+
+    exam_only = False
+
     @property
     def columns(self):
         """[{key, field, label, max}] for every column in use, in order."""

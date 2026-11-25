@@ -259,6 +259,8 @@ class Class(TenantModelMixin, models.Model):
     arm         = models.CharField(max_length=30, blank=True, help_text='e.g. "A", "Gold", "Bright Sparks".')
     form_teachers = models.ManyToManyField('Staff', blank=True, related_name='form_classes',
                                            help_text='A class can have more than one form teacher.')
+    # No continuous assessment: the exam alone is out of 100 (Results › Assessment structure)
+    exam_only = models.BooleanField(default=False, help_text='This class does no CA; its exam is out of 100.')
     # Morning, afternoon, Islamiyya…: when this class resumes and closes (empty = the school's main times)
     attendance_session = models.ForeignKey('AttendanceSession', on_delete=models.SET_NULL, null=True, blank=True,
                                            related_name='classes')

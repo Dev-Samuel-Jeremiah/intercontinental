@@ -23,6 +23,18 @@ def assessment_settings(request):
     scheme = AssessmentScheme.for_tenant(request.tenant)
     posted = None
     clear_offer = []
+    if request.method == 'POST' and request.POST.get('action') == 'exam_only':
+        on, off, refused = assessment.set_exam_only(request.tenant, request.POST.getlist('exam_only'), term)
+        if on:
+            messages.success(request, 'Exam only (out of 100) now: ' + ', '.join(c.name for c in on) + '.')
+        if off:
+            messages.success(request, f'Back to the school\'s CA structure: ' + ', '.join(c.name for c in off) + '.')
+        for cls, why in refused:
+            messages.error(request, f'{cls.name} was not switched: {why}. Clear or correct those scores in score '
+                                    'entry first.')
+        if not (on or off or refused):
+            messages.info(request, 'Nothing changed.')
+        return redirect(f"{request.path}#exam-only")
     if request.method == 'POST':
         try:
             kept = {}
@@ -58,7 +70,9 @@ def assessment_settings(request):
                      'name': {'ca1': 'CA column 1', 'ca2': 'CA column 2', 'ca3': 'CA column 3',
                               'essay': 'Extra paper (theory, essay or practical)',
                               'exam': 'Examination'}[key]})
+    from users.models import Class
     return render(request, 'results/assessment.html', {
+        'classes': Class.objects.filter(tenant=request.tenant).order_by('name'),
         'scheme': scheme, 'rows': rows, 'presets': assessment.PRESETS, 'term': term, 'clear_offer': clear_offer,
         'saved': scheme.pk is not None,
     })

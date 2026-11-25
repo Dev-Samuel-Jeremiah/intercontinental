@@ -984,9 +984,9 @@ body {
           <thead>
             <tr>
               <th class="col-subj">Subject</th>
-              {% ca_scheme as ca %}
+              {% ca_scheme card.results.0.class_assigned as ca %}
               {% if result_settings.show_ca_breakdown %}{% for c in ca.ca_columns %}<th>{{ c.label }}{% if c.max %} <small>({{ c.max }})</small>{% endif %}</th>{% endfor %}
-              {% else %}<th>CA <small>({{ ca.ca_max }})</small></th>{% endif %}
+              {% elif ca.ca_columns %}<th>CA <small>({{ ca.ca_max }})</small></th>{% endif %}
               {% if ca.essay_max %}<th>{{ ca.essay_label }} <small>({{ ca.essay_max }})</small></th>{% endif %}
               <th>{{ ca.exam_label }} ({{ ca.exam_max }}%)</th>
               <th>Total (100%)</th>
@@ -999,7 +999,7 @@ body {
             <tr>
               <td class="col-subj">{{ tr.subject.name }}</td>
               {% if result_settings.show_ca_breakdown %}{% for c in ca.ca_columns %}<td><span class="score-num">{{ tr|score:c.field|floatformat:"-1" }}</span></td>{% endfor %}
-              {% else %}<td><span class="score-num">{{ tr|ca_total:ca|floatformat:"-1" }}</span></td>{% endif %}
+              {% elif ca.ca_columns %}<td><span class="score-num">{{ tr|ca_total:ca|floatformat:"-1" }}</span></td>{% endif %}
               {% if ca.essay_max %}<td><span class="score-num">{{ tr.essay_score|floatformat:"-1" }}</span></td>{% endif %}
               <td><span class="score-num">{{ tr.exam_score|floatformat:"-1" }}</span></td>
               <td>

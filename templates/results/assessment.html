@@ -79,6 +79,36 @@
     <p class="hint">The CBT score fills the examination column when you import it from CBT scores.</p>
   </div></div>
 </div>
+
+<style>
+  .xo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.6rem;margin:.4rem 0 1rem}
+  .xo{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:.7rem .85rem;border-radius:12px;
+      border:1px solid var(--rim2);background:rgba(255,255,255,.025);cursor:pointer;transition:border-color .15s,background .15s}
+  .xo:hover{border-color:rgba(244,210,31,.4)}
+  .xo .nm{font-weight:600;font-size:.88rem;color:var(--white);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .xo .sub{display:block;font-size:.72rem;color:var(--slate2);font-weight:500}
+  .xo input{position:absolute;opacity:0;pointer-events:none}
+  .xo .sw{position:relative;flex:0 0 42px;height:24px;border-radius:99px;background:rgba(255,255,255,.14);transition:background .2s}
+  .xo .sw::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#fff;transition:transform .2s}
+  .xo input:checked ~ .sw{background:#f4d21f}
+  .xo input:checked ~ .sw::after{transform:translateX(18px)}
+  .xo:has(input:checked){border-color:rgba(244,210,31,.55);background:rgba(244,210,31,.08)}
+  .xo input:focus-visible ~ .sw{outline:2px solid #ffe066;outline-offset:2px}
+</style>
+<div class="panel" id="exam-only" style="margin-top:1.2rem"><div class="panel-h"><h3><i class="bi bi-toggles"></i> Classes with no CA (exam only)</h3>
+  <span class="hint">{% with n=classes|length %}{{ n }} class{{ n|pluralize:"es" }}{% endwith %}</span></div><div class="panel-b">
+  <p class="hint" style="margin-top:0">Switch on a class that does no continuous assessment. Its score entry, score sheets, CBT imports, gradebooks and report cards then use <b>Exam out of 100</b>, with no CA columns. Every other class keeps the structure above{% if saved %} ({{ scheme.summary }}){% endif %}.</p>
+  <form method="post">{% csrf_token %}<input type="hidden" name="action" value="exam_only">
+    <div class="xo-grid">
+      {% for c in classes %}
+      <label class="xo"><span style="min-width:0"><span class="nm">{{ c.name }}</span><span class="sub">{% if c.exam_only %}Exam only · out of 100{% else %}CA + exam{% endif %}</span></span>
+        <input type="checkbox" name="exam_only" value="{{ c.pk }}"{% if c.exam_only %} checked{% endif %}><span class="sw" aria-hidden="true"></span></label>
+      {% empty %}<p class="empty">No classes yet.</p>{% endfor %}
+    </div>
+    {% if classes %}<button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2-circle"></i> Save classes</button>
+    <p class="hint" style="margin:.6rem 0 0">A class switches only when this term's scores fit: no CA marks yet to go exam only, and no exam score above {{ scheme.exam_max }} to go back to CA.</p>{% endif %}
+  </form>
+</div></div>
 <script>
 (function(){
   var f=document.getElementById('ca-form'),box=document.getElementById('sum'),v=document.getElementById('sum-v');

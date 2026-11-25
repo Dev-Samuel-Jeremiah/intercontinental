@@ -595,6 +595,9 @@ def manual_score_entry(request):
         subjects = Subject.objects.filter(
             classsubject__school_class_id=selected_class
         ).distinct().order_by('name')
+        if str(selected_class).isdigit():           # a class that does no CA: the exam alone, out of 100
+            scheme = AssessmentScheme.for_class(Class.objects.filter(pk=selected_class).first(),
+                                                getattr(request, 'tenant', None))
 
     if not full_access:
         # Only my own classes, and in each class only the subjects I teach there
@@ -857,7 +860,8 @@ def cbt_scores_reference(request):
         if not allowed:
             messages.error(request, why)
             return redirect(back)
-        exam_max = AssessmentScheme.for_tenant(getattr(request, 'tenant', None)).exam_max
+        exam_max = AssessmentScheme.for_class(Class.objects.filter(pk=selected_class).first(),
+                                              getattr(request, 'tenant', None)).exam_max
         too_high = [r['student'].full_name for r in rows if r['cbt_score'] > exam_max]
         if too_high:
             messages.error(request, f"Nothing imported: {', '.join(too_high[:5])} scored above the exam column's "
