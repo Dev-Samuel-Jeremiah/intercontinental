@@ -34,6 +34,10 @@ def assessment_settings(request):
                                     'entry first.')
         if not (on or off or refused):
             messages.info(request, 'Nothing changed.')
+        # Shown again right above the switches, where the person pressed Save
+        request.session['exam_only_result'] = {
+            'on': [c.name for c in on], 'off': [c.name for c in off],
+            'refused': [[c.name, why] for c, why in refused], 'none': not (on or off or refused)}
         return redirect(f"{request.path}#exam-only")
     if request.method == 'POST':
         try:
@@ -71,8 +75,10 @@ def assessment_settings(request):
                               'essay': 'Extra paper (theory, essay or practical)',
                               'exam': 'Examination'}[key]})
     from users.models import Class
+    classes = list(Class.objects.filter(tenant=request.tenant).order_by('name'))
     return render(request, 'results/assessment.html', {
-        'classes': Class.objects.filter(tenant=request.tenant).order_by('name'),
+        'classes': classes, 'exam_only_count': sum(1 for c in classes if c.exam_only),
+        'exam_only_result': request.session.pop('exam_only_result', None),
         'scheme': scheme, 'rows': rows, 'presets': assessment.PRESETS, 'term': term, 'clear_offer': clear_offer,
         'saved': scheme.pk is not None,
     })

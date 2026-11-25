@@ -40,6 +40,7 @@ class ExamOnlyTests(Base):
         self.assertContains(page, 'Classes with no CA (exam only)')
         page = self.switch(self.pry)
         self.assertContains(page, 'Exam only (out of 100) now: NURSERY 1')
+        self.assertContains(page, 'Now exam only (out of 100): <b>NURSERY 1</b>')
         set_current_tenant(self.school)
         self.assertTrue(Class.objects.get(pk=self.pry.pk).exam_only)
         self.assertFalse(Class.objects.get(pk=self.jss1.pk).exam_only)
@@ -62,6 +63,8 @@ class ExamOnlyTests(Base):
         self._result(ca1_score=8, exam_score=50)                      # JSS 1A already has CA marks
         page = self.switch(self.jss1)
         self.assertContains(page, 'JSS 1A was not switched')
+        self.assertContains(page, '1 result this term already has CA marks')    # shown by the switches too
+        self.assertContains(page, 'Not switched')
         set_current_tenant(self.school)
         self.assertFalse(Class.objects.get(pk=self.jss1.pk).exam_only)
         # And back: an exam-only class with an exam above 70 cannot go back to CA
