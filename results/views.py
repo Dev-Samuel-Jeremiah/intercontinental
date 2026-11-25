@@ -503,6 +503,8 @@ def term_results(request):
             a.skill_id: a.score
             for a in SkillAssessment.objects.filter(student=student, term=term, session=session)
         }
+    else:
+        results = []            # nothing until a student is chosen (and never every result in the school)
 
     context = {
         'results':               results,
