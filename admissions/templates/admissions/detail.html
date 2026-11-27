@@ -36,6 +36,13 @@
           <dt>Date of birth</dt><dd>{{ application.date_of_birth|date:"j F Y"|default:"—" }}{% if application.age %} · {{ application.age }} years{% endif %}</dd>
           <dt>Class applied for</dt><dd>{% if application.class_wanted %}“{{ application.class_wanted }}” (as the parent wrote it){% if application.applying_for %} → {{ application.applying_for.name }}{% else %} — <b>choose the class below</b>{% endif %}{% else %}{{ application.applying_for.name|default:"—" }}{% endif %}</dd>
           <dt>Previous school</dt><dd>{{ application.previous_school|default:"—" }}</dd>
+          {% if application.last_class %}<dt>Last class attended</dt><dd>{{ application.last_class }}</dd>{% endif %}
+          {% if application.previous_schools %}<dt>Previous schools</dt><dd>{{ application.previous_schools|linebreaksbr }}</dd>{% endif %}
+          {% if application.religion %}<dt>Religion</dt><dd>{{ application.religion }}</dd>{% endif %}
+          {% if application.nationality or application.state_of_origin %}<dt>Nationality · state</dt><dd>{{ application.nationality|default:"—" }}{% if application.state_of_origin %} · {{ application.state_of_origin }}{% endif %}</dd>{% endif %}
+          {% if application.languages %}<dt>Languages</dt><dd>{{ application.languages }}</dd>{% endif %}
+          {% if application.has_ailment is not None %}<dt>Ailment / allergy</dt><dd>{% if application.has_ailment %}<b style="color:var(--amber)">Yes</b> — {{ application.ailment_details }}{% else %}No{% endif %}</dd>{% endif %}
+          {% if application.takes_medication is not None %}<dt>Medication</dt><dd>{% if application.takes_medication %}<b style="color:var(--amber)">Yes</b> — {{ application.medication_details }}{% else %}No{% endif %}</dd>{% endif %}
           <dt>Applied on</dt><dd>{{ application.created_at|date:"j F Y, g:i a" }}</dd>
           {% if application.source %}<dt>Heard about us</dt><dd>{{ application.get_source_display }}{% if application.source_detail %} — {{ application.source_detail }}{% endif %}</dd>{% endif %}
         </dl>
@@ -50,7 +57,12 @@
           <dt>Phone</dt><dd><a href="tel:{{ application.parent_phone }}" style="color:var(--gold-ink-lt, var(--champagne-lt))">{{ application.parent_phone }}</a></dd>
           <dt>Email</dt><dd>{% if application.parent_email %}<a href="mailto:{{ application.parent_email }}" style="color:var(--gold-ink-lt, var(--champagne-lt))">{{ application.parent_email }}</a>{% else %}—{% endif %}</dd>
           <dt>Address</dt><dd>{{ application.address|default:"—"|linebreaksbr }}</dd>
+          {% if application.emergency_phone %}<dt>Emergency</dt><dd><a href="tel:{{ application.emergency_phone }}" style="color:var(--gold-ink-lt, var(--champagne-lt))">{{ application.emergency_phone }}</a></dd>{% endif %}
+          {% if application.father_name %}<dt>Father</dt><dd>{{ application.father_name }}{% if application.father_occupation %} · {{ application.father_occupation }}{% endif %}{% if application.father_phone %} · {{ application.father_phone }}{% endif %}{% if application.father_email %} · {{ application.father_email }}{% endif %}{% if application.father_address %}<br><span class="hint">{{ application.father_address }}</span>{% endif %}</dd>{% endif %}
+          {% if application.mother_name %}<dt>Mother</dt><dd>{{ application.mother_name }}{% if application.mother_occupation %} · {{ application.mother_occupation }}{% endif %}{% if application.mother_phone %} · {{ application.mother_phone }}{% endif %}{% if application.mother_email %} · {{ application.mother_email }}{% endif %}{% if application.mother_address %}<br><span class="hint">{{ application.mother_address }}</span>{% endif %}</dd>{% endif %}
+          {% if application.declared_at %}<dt>Declaration</dt><dd><i class="bi bi-check2-circle" style="color:var(--green)"></i> Accepted by {{ application.declared_by }} on {{ application.declared_at|date:"j M Y, g:i A" }}</dd>{% endif %}
         </dl>
+        <a class="fin-btn fin-btn-sm" href="{% url 'application_form' application.reference %}" target="_blank" rel="noopener" style="margin-top:.8rem"><i class="bi bi-printer"></i> Print the admission form</a>
       </div>
     </div>
 

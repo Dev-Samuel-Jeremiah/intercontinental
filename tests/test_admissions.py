@@ -36,6 +36,11 @@ class PublicApplicationTests(TenantTestCase):
             'parent_name': 'NGOZI NWOSU', 'relationship': 'Mother',
             'parent_phone': '08031234567', 'parent_email': 'ngozi@example.com',
             'address': '12 Awolowo Road', 'source': 'SOCIAL', 'source_detail': 'Facebook',
+            # The rest of the school's admission form
+            'religion': 'Christianity', 'nationality': 'Nigerian', 'state_of_origin': 'Anambra',
+            'languages': 'English, Igbo', 'last_class': 'Primary 6', 'has_ailment': 'no', 'takes_medication': 'no',
+            'mother_name': 'NGOZI NWOSU', 'mother_phone': '08031234567', 'emergency_phone': '08039876543',
+            'accept': 'on',
         }
         data.update(overrides)
         return data
@@ -369,3 +374,79 @@ class ParentHandoverTests(TenantTestCase):
         text = sms.call_args.args[1]
         self.assertIn(cred['admission_number'], text)
         self.assertIn(cred['parent_password'], text)
+
+
+class PaperFormTests(TenantTestCase):
+    """The online form asks everything on the school's paper admission form: personal data (A), the father and
+    mother (B), health with details for a Yes, the emergency number, and the declaration and rules (Part II), which
+    must be accepted. The completed form prints like the paper one; enrolment carries the family into the records."""
+
+    def setUp(self):
+        super().setUp()
+        self.school = make_school('alpha')
+        set_current_tenant(self.school)
+        s = get_settings(self.school)
+        s.applications_open = True
+        s.save()
+
+    def payload(self, **over):
+        data = PublicApplicationTests._payload(self)
+        data.update(father_name='EMEKA NWOSU', father_occupation='Engineer, Dangote', father_phone='08035550000',
+                    father_email='emeka@example.com', previous_schools='Little Steps, 2019 – 2025')
+        data.update(over)
+        return data
+
+    def apply(self, **over):
+        return self.client.post('/apply/', self.payload(**over), HTTP_HOST=self.host(self.school), follow=True)
+
+    def test_the_form_shows_every_part(self):
+        page = self.client.get('/apply/', HTTP_HOST=self.host(self.school))
+        for text in ("Candidate's personal data", "Parents' / guardians' data", 'Part II',
+                     'All pupils must resume to school by 7:30am', 'REGISTRATION FEE IS NOT REFUNDABLE',
+                     'Attestation from the head teacher', 'State of origin', 'In case of emergency, contact'):
+            self.assertContains(page, text)
+
+    def test_declaration_and_details_are_required(self):
+        page = self.apply(accept='')
+        self.assertContains(page, 'Please read and accept the declaration and the rules.')
+        page = self.apply(has_ailment='yes', ailment_details='')
+        self.assertContains(page, 'You answered Yes')
+        page = self.apply(father_name='', mother_name='')
+        self.assertContains(page, 'or the mother')
+        page = self.apply(emergency_phone='')
+        self.assertContains(page, 'emergency')
+        set_current_tenant(self.school)
+        self.assertFalse(Application.objects.exists())
+
+    def test_a_full_application_prints_like_the_paper_form(self):
+        self.apply(has_ailment='yes', ailment_details='Peanut allergy')
+        set_current_tenant(self.school)
+        a = Application.objects.get()
+        self.assertEqual((a.father_name, a.state_of_origin, a.has_ailment, a.ailment_details),
+                         ('EMEKA NWOSU', 'Anambra', True, 'Peanut allergy'))
+        self.assertEqual(a.declared_by, 'NGOZI NWOSU')
+        self.assertIsNotNone(a.declared_at)
+        page = self.client.get(f'/apply/{a.reference}/form/', HTTP_HOST=self.host(self.school))
+        for text in ("A: CANDIDATE", "B: PARENTS", 'EMEKA NWOSU', 'Peanut allergy', 'PART II',
+                     'ATTESTATION FROM HEAD TEACHER', 'Accepted online by NGOZI NWOSU'):
+            self.assertContains(page, text)
+        # Someone else cannot open it
+        other = self.client_class()
+        self.assertEqual(other.get(f'/apply/{a.reference}/form/', HTTP_HOST=self.host(self.school)).status_code, 404)
+
+    def test_enrolment_carries_the_family_into_the_records(self):
+        from admissions.services import enrol_applicant
+        from users.models import Guardian, PersonalDetails
+        self.apply(takes_medication='yes', medication_details='Inhaler daily')
+        set_current_tenant(self.school)
+        a = Application.objects.get()
+        a.status = Application.ACCEPTED
+        a.applying_for = make_class(self.school, 'JSS 1')
+        a.save()
+        student, _ = enrol_applicant(a)
+        set_current_tenant(self.school)
+        self.assertEqual(sorted(Guardian.objects.filter(student=student).values_list('relationship', flat=True)),
+                         ['FATHER', 'MOTHER'])
+        d = PersonalDetails.objects.get(user=student.user)
+        self.assertEqual((d.state_of_origin, d.religion, d.emergency_phone), ('Anambra', 'Christianity', '08039876543'))
+        self.assertIn('Inhaler daily', d.medical_notes)

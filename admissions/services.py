@@ -148,6 +148,36 @@ def change_status(application, new_status, actor=None, note=''):
 
 
 @transaction.atomic
+def _carry_details(application, student):
+    """The admission form's family and personal details onto the new student's record: the father and mother as
+    guardians, and religion, state of origin, languages, health and the emergency contact on the student's profile."""
+    from users.models import Guardian, PersonalDetails
+    try:
+        for name, rel, phone, email, address, job in (
+                (application.father_name, 'FATHER', application.father_phone, application.father_email,
+                 application.father_address, application.father_occupation),
+                (application.mother_name, 'MOTHER', application.mother_phone, application.mother_email,
+                 application.mother_address, application.mother_occupation)):
+            if name:
+                Guardian.objects.create(tenant=application.tenant, student=student, full_name=name[:160],
+                                        relationship=rel, phone=(phone or '')[:20], email=email or '',
+                                        address=(address or '')[:255], occupation=(job or '')[:120])
+        health = '; '.join(x for x in (
+            f'Ailment/allergy: {application.ailment_details}' if application.has_ailment else '',
+            f'Medication: {application.medication_details}' if application.takes_medication else '') if x)
+        PersonalDetails.objects.update_or_create(user=student.user, defaults={
+            'gender': application.gender or '', 'date_of_birth': application.date_of_birth,
+            'religion': application.religion if application.religion in dict(PersonalDetails.RELIGIONS) else '',
+            'nationality': application.nationality or '',
+            'state_of_origin': application.state_of_origin if application.state_of_origin in dict(PersonalDetails.STATES) else '',
+            'languages': application.languages[:160], 'address': (application.address or '')[:255],
+            'medical_notes': health[:255], 'emergency_name': application.parent_name[:120],
+            'emergency_phone': (application.emergency_phone or '')[:20]})
+    except Exception:                                    # never let the extras stop an enrolment
+        import logging
+        logging.getLogger(__name__).exception('Could not copy admission details to the student record')
+
+
 def enrol_applicant(application, actor=None, school_class=None, send_credentials=False):
     """Turn an accepted applicant into a Student with login details.
 
@@ -181,6 +211,8 @@ def enrol_applicant(application, actor=None, school_class=None, send_credentials
         parent_email=application.parent_email or None,
         parent_term_password=parent_password, address=application.address or None,
     )
+
+    _carry_details(application, student)
 
     application.student = student
     application.status = Application.ENROLLED

@@ -1,9 +1,20 @@
 {% extends "admissions/public_base.html" %}
 {% block title %}Apply for admission{% endblock %}
 {% block body %}
+<style>
+  .sec-tag{display:inline-block;font-size:.7rem;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--gold);margin-bottom:.35rem}
+  .sub-h{font-size:.86rem;font-weight:700;color:var(--text);margin:1.1rem 0 .6rem;display:flex;gap:.45rem;align-items:center}
+  .sub-h:first-of-type{margin-top:0}
+  .rules{margin:.2rem 0 1rem;padding-left:1.15rem;color:var(--text-2);font-size:.88rem;line-height:1.6}
+  .rules li{margin-bottom:.45rem}
+  .declare{padding:1rem 1.1rem;border-radius:14px;border:1px solid var(--rim2);background:rgba(255,255,255,.03);color:var(--text-2);font-size:.88rem;line-height:1.65;font-style:italic}
+  .accept{display:flex;gap:.7rem;align-items:flex-start;padding:1rem 1.1rem;margin-top:1rem;border-radius:14px;border:1px solid rgba(244,210,31,.45);background:rgba(244,210,31,.07);cursor:pointer;font-size:.9rem;color:var(--text);font-weight:600}
+  .accept input{width:20px;height:20px;margin-top:.1rem;accent-color:#f4d21f;flex-shrink:0}
+  .nonref{margin-top:1rem;text-align:center;font-weight:800;letter-spacing:.06em;font-size:.86rem;color:var(--gold)}
+</style>
 <div class="eyebrow">Admissions {% if settings_obj.session %}· {{ settings_obj.session.name }}{% endif %}</div>
 <h1>Apply to <em>{{ tenant.name }}</em></h1>
-<p class="lead">Fill in your child's details below. It takes about three minutes, and you'll get a reference number to track your application.</p>
+<p class="lead">This is the school's admission form, online. Fill in each part; it takes about ten minutes. You'll get a reference number to track your application, and you can print a copy of the completed form.</p>
 
 {% if settings_obj.instructions %}
 <div class="note" style="margin-top:1.4rem"><i class="bi bi-info-circle-fill"></i><div>{{ settings_obj.instructions|linebreaksbr }}</div></div>
@@ -11,83 +22,107 @@
 
 {% if settings_obj.application_fee %}
 <div class="note" style="margin-top:1rem"><i class="bi bi-cash-coin"></i>
-  <div>An application fee of <strong style="color:var(--text)">₦{{ settings_obj.application_fee|floatformat:0 }}</strong> applies. The school will contact you with payment details after you submit.</div>
+  <div>A registration fee of <strong style="color:var(--text)">₦{{ settings_obj.application_fee|floatformat:0 }}</strong> applies{% if settings_obj.fee_not_refundable %} and is <strong style="color:var(--text)">not refundable</strong>{% endif %}. The school will contact you with payment details after you submit.</div>
 </div>
 {% endif %}
 
 <form method="post" enctype="multipart/form-data" novalidate>
   {% csrf_token %}
-
-  {% if form.non_field_errors %}
-  <div class="errors" style="margin-top:1.4rem">{{ form.non_field_errors }}</div>
+  {% if form.errors %}
+  <div class="errors" style="margin-top:1.4rem">Please check the items marked below.{{ form.non_field_errors }}</div>
   {% endif %}
 
   <div class="card">
-    <h2>The child</h2>
-    <p class="hint">Please use the names exactly as they appear on the birth certificate.</p>
+    <span class="sec-tag">Part A</span>
+    <h2>Candidate's personal data</h2>
+    <p class="hint">Please write the child's names exactly as they should appear on certificates.</p>
     <div class="grid">
-      <div class="field full">
-        <label for="{{ form.full_name.id_for_label }}">{{ form.full_name.label }} <span class="req">*</span></label>
-        {{ form.full_name }}{% for e in form.full_name.errors %}<span class="err">{{ e }}</span>{% endfor %}
-      </div>
-      <div class="field">
-        <label for="{{ form.gender.id_for_label }}">{{ form.gender.label }}</label>
-        {{ form.gender }}
-      </div>
-      <div class="field">
-        <label for="{{ form.date_of_birth.id_for_label }}">{{ form.date_of_birth.label }}</label>
-        {{ form.date_of_birth }}{% for e in form.date_of_birth.errors %}<span class="err">{{ e }}</span>{% endfor %}
-      </div>
-      <div class="field">
-        <label for="{{ form.class_wanted.id_for_label }}">{{ form.class_wanted.label }} <span class="req">*</span></label>
-        {{ form.class_wanted }}{% for e in form.class_wanted.errors %}<span class="err">{{ e }}</span>{% endfor %}
-      </div>
-      <div class="field">
-        <label for="{{ form.previous_school.id_for_label }}">{{ form.previous_school.label }}</label>
-        {{ form.previous_school }}
-      </div>
+      {% include "admissions/_field.html" with f=form.full_name full=True %}
+      {% include "admissions/_field.html" with f=form.date_of_birth %}
+      {% include "admissions/_field.html" with f=form.gender %}
+      {% include "admissions/_field.html" with f=form.religion %}
+      {% include "admissions/_field.html" with f=form.class_wanted %}
+      {% include "admissions/_field.html" with f=form.nationality %}
+      {% include "admissions/_field.html" with f=form.state_of_origin %}
+      {% include "admissions/_field.html" with f=form.languages %}
+      {% include "admissions/_field.html" with f=form.last_class %}
+      {% include "admissions/_field.html" with f=form.previous_school full=True %}
+      {% include "admissions/_field.html" with f=form.previous_schools full=True %}
+      {% include "admissions/_field.html" with f=form.address full=True %}
       <div class="field full">
         <label for="{{ form.passport.id_for_label }}">{{ form.passport.label }}</label>
-        {{ form.passport }}
-        <span class="help">A clear photo of the child's face. JPG or PNG.</span>
+        {{ form.passport }}<span class="help">A clear photo of the child's face. JPG or PNG.</span>
       </div>
+    </div>
+    <div class="sub-h"><i class="bi bi-heart-pulse"></i> Health</div>
+    <div class="grid">
+      {% include "admissions/_field.html" with f=form.has_ailment %}
+      {% include "admissions/_field.html" with f=form.ailment_details %}
+      {% include "admissions/_field.html" with f=form.takes_medication %}
+      {% include "admissions/_field.html" with f=form.medication_details %}
     </div>
   </div>
 
   <div class="card">
-    <h2>Parent or guardian</h2>
-    <p class="hint">This is how the school will reach you about the application.</p>
+    <span class="sec-tag">Part B</span>
+    <h2>Parents' / guardians' data</h2>
+    <p class="hint">Give the father's and the mother's details — at least one of them.</p>
+    <div class="sub-h"><i class="bi bi-person"></i> Father</div>
     <div class="grid">
-      <div class="field">
-        <label for="{{ form.parent_name.id_for_label }}">{{ form.parent_name.label }} <span class="req">*</span></label>
-        {{ form.parent_name }}{% for e in form.parent_name.errors %}<span class="err">{{ e }}</span>{% endfor %}
-      </div>
-      <div class="field">
-        <label for="{{ form.relationship.id_for_label }}">{{ form.relationship.label }}</label>
-        {{ form.relationship }}
-      </div>
-      <div class="field">
-        <label for="{{ form.parent_phone.id_for_label }}">{{ form.parent_phone.label }} <span class="req">*</span></label>
-        {{ form.parent_phone }}{% for e in form.parent_phone.errors %}<span class="err">{{ e }}</span>{% endfor %}
-      </div>
-      <div class="field">
-        <label for="{{ form.parent_email.id_for_label }}">{{ form.parent_email.label }}</label>
-        {{ form.parent_email }}{% for e in form.parent_email.errors %}<span class="err">{{ e }}</span>{% endfor %}
-      </div>
-      <div class="field full">
-        <label for="{{ form.address.id_for_label }}">{{ form.address.label }}</label>
-        {{ form.address }}
-      </div>
+      {% include "admissions/_field.html" with f=form.father_name %}
+      {% include "admissions/_field.html" with f=form.father_occupation %}
+      {% include "admissions/_field.html" with f=form.father_phone %}
+      {% include "admissions/_field.html" with f=form.father_email %}
+      {% include "admissions/_field.html" with f=form.father_address full=True %}
     </div>
+    <div class="sub-h"><i class="bi bi-person"></i> Mother</div>
+    <div class="grid">
+      {% include "admissions/_field.html" with f=form.mother_name %}
+      {% include "admissions/_field.html" with f=form.mother_occupation %}
+      {% include "admissions/_field.html" with f=form.mother_phone %}
+      {% include "admissions/_field.html" with f=form.mother_email %}
+      {% include "admissions/_field.html" with f=form.mother_address full=True %}
+    </div>
+    <div class="sub-h"><i class="bi bi-telephone-plus"></i> In case of emergency</div>
+    <div class="grid">{% include "admissions/_field.html" with f=form.emergency_phone %}</div>
   </div>
 
   <div class="card">
     <h2>Documents {% if settings_obj.require_documents %}<span class="req">*</span>{% endif %}</h2>
     <p class="hint">Birth certificate, last school result, transfer certificate — whatever you have. You can select several files.</p>
-    <div class="field">
-      <input type="file" name="documents" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
-      <span class="help">PDF or photos, up to 10 files.</span>
+    <div class="grid">
+      <div class="field full">
+        <label>Documents</label>
+        <input type="file" name="documents" multiple accept=".pdf,.jpg,.jpeg,.png,.doc,.docx">
+        <span class="help">PDF or photos, up to 10 files.</span>
+      </div>
+      <div class="field full">
+        <label>Attestation from the head teacher / principal of the last school <span class="help">(if you have it)</span></label>
+        <input type="file" name="attestation" accept=".pdf,.jpg,.jpeg,.png">
+        <span class="help">After you submit, you can print the completed form for the last school's head teacher or principal to sign and stamp, then bring or upload it.</span>
+      </div>
     </div>
+  </div>
+
+  <div class="card">
+    <span class="sec-tag">Part II</span>
+    <h2>Declaration and the school's rules</h2>
+    <p class="hint">By the parent, guardian or other person making this application, as being responsible for payment of fees and legally responsible for the child. <strong>Please read carefully before accepting.</strong></p>
+    {% if settings_obj.declaration_text %}<div class="declare">{{ settings_obj.declaration_text|linebreaksbr }}</div>{% endif %}
+    {% if settings_obj.rules_text %}
+    <div class="sub-h" style="margin-top:1.2rem"><i class="bi bi-list-check"></i> Rules</div>
+    <ul class="rules">{% for line in settings_obj.rules_text.splitlines %}{% if line.strip %}<li>{{ line }}</li>{% endif %}{% endfor %}</ul>
+    {% endif %}
+    <div class="sub-h"><i class="bi bi-pen"></i> Person making this application</div>
+    <div class="grid">
+      {% include "admissions/_field.html" with f=form.parent_name %}
+      {% include "admissions/_field.html" with f=form.relationship %}
+      {% include "admissions/_field.html" with f=form.parent_phone %}
+      {% include "admissions/_field.html" with f=form.parent_email %}
+    </div>
+    <label class="accept">{{ form.accept }}<span>{{ form.accept.label }} Typing my name above serves as my signature.</span></label>
+    {% for e in form.accept.errors %}<span class="err" style="display:block;margin-top:.4rem">{{ e }}</span>{% endfor %}
+    {% if settings_obj.fee_not_refundable %}<div class="nonref">REGISTRATION FEE IS NOT REFUNDABLE</div>{% endif %}
   </div>
 
   <div class="card">
@@ -101,7 +136,18 @@
 
   <div style="margin-top:1.8rem;display:flex;gap:.8rem;flex-wrap:wrap;align-items:center">
     <button type="submit" class="btn"><i class="bi bi-send-fill"></i> Submit application</button>
-    <span class="help">You'll get a reference number on the next screen.</span>
+    <span class="help">You'll get a reference number on the next screen, and a copy to print.</span>
   </div>
 </form>
+<script>
+(function(){
+  // Show the "details" box only when the answer is Yes
+  [['has_ailment','ailment_details'],['takes_medication','medication_details']].forEach(function(p){
+    var sel=document.querySelector('[name='+p[0]+']'), box=document.querySelector('[name='+p[1]+']');
+    if(!sel||!box) return; var wrap=box.closest('.field');
+    function upd(){ wrap.style.display = sel.value==='yes' ? '' : 'none'; }
+    sel.addEventListener('change',upd); upd();
+  });
+})();
+</script>
 {% endblock %}

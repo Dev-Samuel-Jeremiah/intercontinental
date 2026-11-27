@@ -73,6 +73,9 @@ def apply(request):
             for upload in documents[:10]:
                 ApplicationDocument.objects.create(
                     tenant=tenant, application=application, file=upload)
+            if request.FILES.get('attestation'):
+                ApplicationDocument.objects.create(tenant=tenant, application=application, kind='ATTESTATION',
+                                                   file=request.FILES['attestation'])
 
             record_event(application, note='Application submitted', to_status=Application.NEW)
             request.session['last_application_reference'] = application.reference
@@ -96,6 +99,21 @@ def apply_start(request):
         prefill = {f: request.POST.get(f, '').strip()[:255] for f in APPLY_PREFILL_FIELDS}
         request.session['apply_prefill'] = {k: v for k, v in prefill.items() if v}
     return redirect('apply')
+
+
+def application_form(request, reference):
+    """The completed admission form, laid out like the school's paper form, to print (and for the last school's
+    head teacher to sign the attestation). For the family that just applied, and for school staff."""
+    application = get_object_or_404(Application.objects.select_related('applying_for'), reference=reference)
+    user = request.user
+    staff = user.is_authenticated and (user.is_superuser or user.is_staff_user)
+    if not (staff or request.session.get('last_application_reference') == reference):
+        raise Http404
+    tenant = getattr(request, 'tenant', None)
+    return render(request, 'admissions/form_print.html', {
+        'a': application, 'school': tenant, 'settings_obj': get_settings(tenant),
+        'rules': [line for line in (get_settings(tenant).rules_text or '').splitlines() if line.strip()],
+    })
 
 
 def applied(request, reference):

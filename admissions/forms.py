@@ -6,32 +6,74 @@ from users.models import Class
 from .models import AdmissionSettings, Application
 
 
+YES_NO = [('', '—'), ('yes', 'Yes'), ('no', 'No')]
+RELIGIONS = [('', '—'), ('Islam', 'Islam'), ('Christianity', 'Christianity'), ('Traditional', 'Traditional'),
+             ('Other', 'Other')]
+
+
+def _states():
+    from users.models import NIGERIAN_STATES
+    return [('', '—')] + [(s, s) for s in NIGERIAN_STATES] + [('Outside Nigeria', 'Outside Nigeria')]
+
+
+def _phone_ok(value, label):
+    digits = ''.join(ch for ch in (value or '') if ch.isdigit())
+    if value and len(digits) < 10:
+        raise forms.ValidationError(f'Enter a complete {label}.')
+    return (value or '').strip()
+
+
 class ApplicationForm(TenantScopedFormMixin, forms.ModelForm):
-    """The public form a parent fills in. Deliberately short."""
+    """The public form a parent fills in — the school's admission form, online (sections A, B and Part II)."""
+
+    religion = forms.ChoiceField(choices=RELIGIONS, required=False, label="Child's religion")
+    state_of_origin = forms.ChoiceField(choices=(), required=False, label='State of origin')
+    has_ailment = forms.ChoiceField(choices=YES_NO, label='Does your child suffer any ailment or allergies?')
+    takes_medication = forms.ChoiceField(choices=YES_NO, label='Does your child take any medication?')
+    accept = forms.BooleanField(required=True, label='I have read and accept the declaration and the rules above.',
+                                error_messages={'required': 'Please read and accept the declaration and the rules.'})
 
     class Meta:
         model = Application
         fields = [
-            'full_name', 'gender', 'date_of_birth', 'class_wanted', 'previous_school',
-            'passport', 'parent_name', 'relationship', 'parent_phone', 'parent_email',
-            'address', 'source', 'source_detail',
+            'full_name', 'gender', 'date_of_birth', 'class_wanted', 'religion', 'nationality', 'state_of_origin',
+            'languages', 'last_class', 'previous_school', 'previous_schools', 'passport',
+            'ailment_details', 'medication_details',
+            'father_name', 'father_occupation', 'father_address', 'father_email', 'father_phone',
+            'mother_name', 'mother_occupation', 'mother_address', 'mother_email', 'mother_phone',
+            'emergency_phone',
+            'parent_name', 'relationship', 'parent_phone', 'parent_email', 'address', 'source', 'source_detail',
         ]
         widgets = {
             'date_of_birth': forms.DateInput(attrs={'type': 'date'}),
             'address': forms.Textarea(attrs={'rows': 2}),
+            'previous_schools': forms.Textarea(attrs={'rows': 3, 'placeholder': 'One per line, e.g.\nBright Stars Nursery, 2019 – 2022\nGreen Field Primary, 2022 – 2025'}),
             'source_detail': forms.TextInput(attrs={'placeholder': 'Optional — who or where?'}),
             'class_wanted': forms.TextInput(attrs={'placeholder': 'e.g. JSS 1, Primary 3, Nursery 2', 'maxlength': 80,
                                                    'autocomplete': 'off'}),
+            'languages': forms.TextInput(attrs={'placeholder': 'e.g. English, Hausa, Arabic'}),
+            'last_class': forms.TextInput(attrs={'placeholder': 'e.g. Primary 5'}),
+            'ailment_details': forms.TextInput(attrs={'placeholder': 'Which ailment or allergy?'}),
+            'medication_details': forms.TextInput(attrs={'placeholder': 'Which medication, and how often?'}),
+            'parent_phone': forms.TextInput(attrs={'type': 'tel', 'inputmode': 'tel', 'placeholder': '0803 123 4567'}),
+            'father_phone': forms.TextInput(attrs={'type': 'tel', 'inputmode': 'tel', 'placeholder': '0803 123 4567'}),
+            'mother_phone': forms.TextInput(attrs={'type': 'tel', 'inputmode': 'tel', 'placeholder': '0803 123 4567'}),
+            'emergency_phone': forms.TextInput(attrs={'type': 'tel', 'inputmode': 'tel', 'placeholder': '0803 123 4567'}),
         }
         labels = {
-            'full_name': "Child's full name",
+            'full_name': "Child's full name (as it should appear on certificates)",
+            'gender': 'Sex',
             'class_wanted': 'Class applying for',
-            'previous_school': 'Previous school (if any)',
+            'previous_school': 'Last school attended',
             'passport': 'Passport photograph',
-            'parent_name': 'Parent / guardian name',
-            'relationship': 'Relationship to the child',
-            'parent_phone': 'Phone number',
-            'parent_email': 'Email address',
+            'father_name': "Father's name", 'father_address': "Father's address", 'father_email': "Father's email",
+            'father_phone': "Father's phone",
+            'mother_name': "Mother's name", 'mother_address': "Mother's address", 'mother_email': "Mother's email",
+            'mother_phone': "Mother's phone",
+            'parent_name': 'Name of person making this application',
+            'relationship': 'Legal relationship to the child',
+            'parent_phone': 'Phone number of the person applying',
+            'parent_email': 'Email address of the person applying',
             'address': 'Home address',
             'source': 'How did you hear about us?',
             'source_detail': 'Any detail',
@@ -39,12 +81,14 @@ class ApplicationForm(TenantScopedFormMixin, forms.ModelForm):
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.fields['class_wanted'].required = True          # written by the parent, not picked from a list
-        self.fields['parent_name'].required = True
-        self.fields['parent_phone'].required = True
+        self.fields['state_of_origin'].choices = _states()
+        for name in ('class_wanted', 'parent_name', 'parent_phone', 'emergency_phone', 'relationship',
+                     'date_of_birth', 'gender', 'address'):
+            self.fields[name].required = True
         for name, field in self.fields.items():
-            field.widget.attrs.setdefault('class', 'f-input')
-            if name in ('full_name', 'parent_name', 'parent_phone', 'class_wanted'):
+            if name != 'accept':
+                field.widget.attrs.setdefault('class', 'f-input')
+            if field.required and name != 'accept':
                 field.widget.attrs['required'] = 'required'
 
     def clean_class_wanted(self):
@@ -53,20 +97,53 @@ class ApplicationForm(TenantScopedFormMixin, forms.ModelForm):
             raise forms.ValidationError('Write the class you are applying for.')
         return text[:80]
 
-    def save(self, commit=True):
-        application = super().save(commit=False)
-        from .services import match_class                    # the school's class when the words match one
-        application.applying_for = match_class(application.class_wanted)
-        if commit:
-            application.save()
-        return application
-
     def clean_parent_phone(self):
         phone = (self.cleaned_data.get('parent_phone') or '').strip()
         digits = ''.join(ch for ch in phone if ch.isdigit())
         if len(digits) < 10:
             raise forms.ValidationError('Enter a complete phone number so the school can reach you.')
         return phone
+
+    def clean_father_phone(self):
+        return _phone_ok(self.cleaned_data.get('father_phone'), "phone number for the father")
+
+    def clean_mother_phone(self):
+        return _phone_ok(self.cleaned_data.get('mother_phone'), "phone number for the mother")
+
+    def clean_emergency_phone(self):
+        value = _phone_ok(self.cleaned_data.get('emergency_phone'), 'emergency phone number')
+        if not value:
+            raise forms.ValidationError('Give a phone number the school can call in an emergency.')
+        return value
+
+    def clean(self):
+        data = super().clean()
+        for flag, detail, what in (('has_ailment', 'ailment_details', 'the ailment or allergy'),
+                                   ('takes_medication', 'medication_details', 'the medication')):
+            if data.get(flag) == 'yes' and not (data.get(detail) or '').strip():
+                self.add_error(detail, f'You answered Yes — please say what {what} is.')
+        if not ((data.get('father_name') or '').strip() or (data.get('mother_name') or '').strip()):
+            self.add_error('father_name', "Give the father's or the mother's details (or both).")
+        return data
+
+    def save(self, commit=True):
+        from django.utils import timezone
+        application = super().save(commit=False)
+        from .services import match_class                    # the school's class when the words match one
+        application.applying_for = match_class(application.class_wanted)
+        application.has_ailment = {'yes': True, 'no': False}.get(self.cleaned_data.get('has_ailment'))
+        application.takes_medication = {'yes': True, 'no': False}.get(self.cleaned_data.get('takes_medication'))
+        if not application.has_ailment:
+            application.ailment_details = ''
+        if not application.takes_medication:
+            application.medication_details = ''
+        application.religion = self.cleaned_data.get('religion') or ''
+        application.state_of_origin = self.cleaned_data.get('state_of_origin') or ''
+        application.declared_at = timezone.now()
+        application.declared_by = application.parent_name
+        if commit:
+            application.save()
+        return application
 
 
 class DecisionForm(forms.ModelForm):
@@ -86,8 +163,11 @@ class AdmissionSettingsForm(TenantScopedFormMixin, forms.ModelForm):
     class Meta:
         model = AdmissionSettings
         fields = ['applications_open', 'session', 'application_fee', 'number_format',
-                  'number_prefix', 'next_number', 'require_documents', 'instructions']
-        widgets = {'instructions': forms.Textarea(attrs={'rows': 3})}
+                  'number_prefix', 'next_number', 'require_documents', 'instructions',
+                  'declaration_text', 'rules_text', 'fee_not_refundable']
+        widgets = {'instructions': forms.Textarea(attrs={'rows': 3}),
+                   'declaration_text': forms.Textarea(attrs={'rows': 6}),
+                   'rules_text': forms.Textarea(attrs={'rows': 10})}
         labels = {
             'applications_open': 'Accept applications now',
             'session': 'Applicants are applying for',
@@ -97,4 +177,7 @@ class AdmissionSettingsForm(TenantScopedFormMixin, forms.ModelForm):
             'next_number': 'Next number',
             'require_documents': 'Require at least one document',
             'instructions': 'Notes shown on the form',
+            'declaration_text': 'Declaration the parent accepts',
+            'rules_text': 'Part II — rules the parent accepts (one per line)',
+            'fee_not_refundable': 'Say the registration fee is not refundable',
         }
