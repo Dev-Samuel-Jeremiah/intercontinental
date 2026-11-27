@@ -21,6 +21,16 @@
   <button class="fin-btn fin-btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
 </div></div>
 {% include "curriculum/_nav.html" %}
+{% if scheme.document %}
+<div class="panel" style="margin-bottom:1rem"><div class="panel-b" style="display:flex;gap:.9rem;align-items:center;flex-wrap:wrap">
+  <span style="width:46px;height:46px;border-radius:14px;display:grid;place-items:center;background:rgba(244,210,31,.12);color:var(--champagne-lt,#ffe066);font-size:1.3rem;flex-shrink:0"><i class="bi bi-file-earmark-text"></i></span>
+  <div style="flex:1;min-width:200px"><b>Scheme of work document</b>
+    <div class="hint" style="overflow-wrap:anywhere">{{ scheme.document_name }} · uploaded {{ scheme.uploaded_at|date:"j M Y" }}{% if scheme.uploaded_by %} by {{ scheme.uploaded_by.display_name }}{% endif %}</div></div>
+  <a class="fin-btn fin-btn-gold fin-btn-sm" href="{% url 'curriculum:scheme_document' scheme.pk %}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> View</a>
+  <a class="fin-btn fin-btn-sm" href="{% url 'curriculum:scheme_document' scheme.pk %}?download=1"><i class="bi bi-download"></i> Download</a>
+  {% if can_upload %}<a class="fin-btn fin-btn-sm" href="{% url 'curriculum:scheme_upload' %}?term={{ scheme.term_id }}"><i class="bi bi-arrow-repeat"></i> Replace</a>{% endif %}
+</div></div>
+{% endif %}
 <div class="fin-stats">
   <div class="fin-stat"><small>Topics taught</small><b>{{ cov.taught }} / {{ cov.total }}</b></div>
   <div class="fin-stat"><small>Should be done by now</small><b>{{ cov.due }}</b></div>

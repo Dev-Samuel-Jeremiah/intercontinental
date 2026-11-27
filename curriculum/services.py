@@ -55,9 +55,11 @@ def teaching_pairs(user, tenant):
 
 
 def may_plan(user, subject, school_class):
-    """Administrators, the subject's head of department, or a teacher of that subject in that class."""
+    """Administrators, quality assurance, the subject's head of department, or a teacher of that subject in that
+    class."""
     from users.models import StaffSubjectClass
-    if may_review(user, subject):
+    from quality.services import is_qa
+    if may_review(user, subject) or is_qa(user):
         return True
     staff = getattr(user, 'staff', None)
     return bool(staff) and StaffSubjectClass.objects.filter(tenant_id=staff.tenant_id, staff=staff,

@@ -4,8 +4,8 @@
 <div class="fin-head"><div>
   <div class="fin-eyebrow">Academics</div>
   <h1 class="fin-title">Schemes of <em>work</em></h1>
-  <p class="fin-sub">The week-by-week plan of topics for each subject and class.</p>
-</div><form method="get"><select name="term" onchange="this.form.submit()" class="fin-btn">{% for t in terms %}<option value="{{ t.id }}" {% if t.id == term.id %}selected{% endif %}>{{ t.session.name }} · {{ t.name }}</option>{% endfor %}</select></form></div>
+  <p class="fin-sub">The week-by-week plan of topics for each subject and class{% if not can_upload %}, including the schemes quality assurance has uploaded for your classes{% endif %}.</p>
+</div><div style="display:flex;gap:.5rem;flex-wrap:wrap">{% if can_upload %}<a class="fin-btn fin-btn-gold" href="{% url 'curriculum:scheme_upload' %}{% if term %}?term={{ term.id }}{% endif %}"><i class="bi bi-cloud-arrow-up"></i> Upload schemes</a>{% endif %}<form method="get"><select name="term" onchange="this.form.submit()" class="fin-btn">{% for t in terms %}<option value="{{ t.id }}" {% if t.id == term.id %}selected{% endif %}>{{ t.session.name }} · {{ t.name }}</option>{% endfor %}</select></form></div></div>
 {% include "curriculum/_nav.html" %}
 <div class="fin-grid">
   <div class="panel"><div class="panel-h"><h3><i class="bi bi-plus-circle"></i> Start a scheme</h3></div><div class="panel-b">
@@ -25,7 +25,7 @@
     {% if schemes %}<div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Class</th><th>Subject</th><th>Topics</th><th>Progress</th><th></th></tr></thead><tbody>
     {% for r in schemes %}<tr><td class="name">{{ r.scheme.school_class.name }}</td><td>{{ r.scheme.subject.name }}{% if r.scheme.approved_at %} <i class="bi bi-patch-check-fill" style="color:var(--green)" title="Approved"></i>{% endif %}</td>
       <td>{{ r.taught }} / {{ r.total }}</td><td><div class="bar {{ r.state }}"><i style="width:{{ r.percent }}%"></i><u style="left:{{ r.expected_percent }}%"></u></div></td>
-      <td><a class="fin-btn fin-btn-sm" href="{% url 'curriculum:scheme' r.scheme.id %}">Open</a></td></tr>{% endfor %}
+      <td style="white-space:nowrap">{% if r.scheme.document %}<a class="fin-btn fin-btn-sm" href="{% url 'curriculum:scheme_document' r.scheme.id %}" target="_blank" rel="noopener" title="{{ r.scheme.document_name }}"><i class="bi bi-file-earmark-text"></i> Document</a> {% endif %}<a class="fin-btn fin-btn-sm" href="{% url 'curriculum:scheme' r.scheme.id %}">Open</a></td></tr>{% endfor %}
     </tbody></table></div>{% else %}<div class="empty"><i class="bi bi-journal-plus"></i><p>No schemes for this term yet.</p></div>{% endif %}
   </div>
 </div>

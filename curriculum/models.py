@@ -51,6 +51,12 @@ class SchemeOfWork(TenantModelMixin, models.Model):
     approved_by = models.ForeignKey('users.Staff', on_delete=models.SET_NULL, null=True, blank=True,
                                     related_name='schemes_approved')
     approved_at = models.DateTimeField(null=True, blank=True)
+    # The scheme document uploaded by quality assurance (PDF, Word, Excel…); one upload can serve several classes
+    document = models.FileField(upload_to=_upload, storage=_private, blank=True, null=True)
+    document_name = models.CharField(max_length=200, blank=True)
+    uploaded_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                    related_name='+')
+    uploaded_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     objects = TenantManager()
 

@@ -180,14 +180,16 @@ def schemes(request):
         except (svc.CurriculumError, ValueError) as problem:
             messages.error(request, str(problem))
             return redirect('curriculum:schemes')
+    from quality.services import is_qa
     qs = SchemeOfWork.objects.filter(tenant=request.tenant).select_related('subject', 'school_class', 'term')
     if term:
         qs = qs.filter(term=term)
-    if not can_manage(request.user):
+    if not (can_manage(request.user) or is_qa(request.user)):
         mine = {(s.id, c.id) for s, c in pairs}
         qs = [s for s in qs if (s.subject_id, s.school_class_id) in mine]
     return render(request, 'curriculum/schemes.html', {
         'schemes': [svc.coverage(s) for s in qs], 'terms': terms, 'term': term, 'pairs': pairs,
+        'can_upload': is_qa(request.user),
         'copyable': SchemeOfWork.objects.filter(tenant=request.tenant).select_related(
             'subject', 'school_class', 'term', 'term__session').order_by('subject__name', '-term__start_date'),
     })
@@ -245,10 +247,74 @@ def scheme(request, pk):
         return redirect('curriculum:scheme', s.id)
     topics = list(s.topics.select_related('taught_by'))
     weeks = [{'n': w, 'topics': [t for t in topics if t.week == w]} for w in range(1, s.weeks + 1)]
+    from quality.services import is_qa
     return render(request, 'curriculum/scheme.html', {
-        'scheme': s, 'weeks': weeks, 'cov': svc.coverage(s), 'editable': editable,
+        'scheme': s, 'weeks': weeks, 'cov': svc.coverage(s), 'editable': editable, 'can_upload': is_qa(request.user),
         'can_approve': svc.may_review(request.user, s.subject), 'today': timezone.localdate(),
     })
+
+
+@login_required
+def scheme_upload(request):
+    """Quality assurance uploads the scheme of work for a subject and term, for one or several classes at once."""
+    from quality.services import is_qa
+    from . import scheme_upload as up
+    if not is_qa(request.user):
+        return _deny(request, 'quality assurance and administrators can upload schemes of work')
+    terms = Term.objects.filter(tenant=request.tenant).select_related('session').order_by('-start_date')
+    term = terms.filter(pk=request.POST.get('term') or request.GET.get('term') or 0).first() or get_active_term()
+    if request.method == 'POST':
+        subject = Subject.objects.filter(pk=request.POST.get('subject') or 0).first()
+        classes = list(Class.objects.filter(pk__in=[c for c in request.POST.getlist('classes') if c.isdigit()]))
+        try:
+            if subject is None or term is None:
+                raise up.SchemeUploadError('Choose the subject and the term.')
+            done = up.upload(request.tenant, subject, term, classes, request.FILES.get('document'), request.user,
+                             weeks=request.POST.get('weeks') or 12, replace_topics=bool(request.POST.get('replace')))
+            n = len(done['schemes'])
+            text = f'{subject.name} scheme of work uploaded for {n} class{"es" if n != 1 else ""}'
+            if done['topics']:
+                text += f', with {done["topics"]} topic{"s" if done["topics"] != 1 else ""} filled in week by week'
+            messages.success(request, text + '. Their teachers were told.')
+            if done['kept']:
+                messages.info(request, 'Topics already being taught were kept in: ' +
+                              ', '.join(s.school_class.name for s in done['kept']) +
+                              '. Tick "Replace topics" to replace the untaught ones.')
+            return redirect(f"{request.path}?term={term.pk}")
+        except (up.SchemeUploadError, ValueError) as problem:
+            messages.error(request, str(problem))
+    uploaded = (SchemeOfWork.objects.filter(tenant=request.tenant, term=term).exclude(document='')
+                .exclude(document__isnull=True).select_related('subject', 'school_class', 'uploaded_by')
+                .order_by('subject__name', 'school_class__name')) if term else []
+    groups = {}
+    for s in uploaded:
+        key = (s.subject_id, s.document.name)
+        g = groups.setdefault(key, {'scheme': s, 'classes': []})
+        g['classes'].append(s.school_class)
+    return render(request, 'curriculum/scheme_upload.html', {
+        'terms': terms, 'term': term, 'subjects': Subject.objects.order_by('name'),
+        'classes': Class.objects.order_by('name'), 'groups': list(groups.values()),
+    })
+
+
+@login_required
+def scheme_document(request, pk):
+    """The uploaded scheme document: any member of staff can open it; ?download=1 saves it."""
+    from . import scheme_upload as up
+    s = get_object_or_404(SchemeOfWork, pk=pk)
+    if not can_view(request.user):
+        raise Http404
+    if not s.document:
+        raise Http404
+    try:
+        handle = s.document.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404
+    ext = os.path.splitext(s.document.name)[1].lower()
+    name = s.document_name or f'{s.subject.name} {s.school_class.name} scheme{ext}'
+    inline = ext in ('.pdf', '.jpg', '.jpeg', '.png') and not request.GET.get('download')
+    return FileResponse(handle, content_type=up.CONTENT_TYPES.get(ext, 'application/octet-stream'),
+                        as_attachment=not inline, filename=name)
 
 
 # ─────────────────────────────────────────────────────────────────────────────

@@ -1,0 +1,83 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Upload schemes of work{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .su-classes{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.4rem;max-height:340px;overflow:auto;padding:.2rem}
+  .su-classes label{display:flex!important;align-items:center;gap:.45rem;padding:.45rem .6rem;border:1px solid var(--rim2);border-radius:10px;
+    margin:0!important;font-size:.8rem!important;text-transform:none!important;letter-spacing:0!important;cursor:pointer;color:var(--white)!important}
+  .su-classes label:has(input:checked){border-color:rgba(244,210,31,.6);background:rgba(244,210,31,.09)}
+  .su-classes input{width:auto!important;accent-color:#f4d21f}
+  .su-quick{display:flex;flex-wrap:wrap;gap:.35rem;margin:.1rem 0 .5rem}
+  .su-quick button{padding:.25rem .6rem;border-radius:99px;border:1px solid var(--rim2);background:rgba(255,255,255,.04);color:var(--slate2);font:inherit;font-size:.74rem;cursor:pointer}
+  .su-quick button:hover{border-color:rgba(244,210,31,.5);color:var(--white)}
+  .su-drop{border:1.5px dashed var(--rim2);border-radius:14px;padding:1.1rem;text-align:center;color:var(--slate2);font-size:.85rem}
+  .su-drop i{font-size:1.6rem;display:block;color:var(--gold-ink-lt, var(--champagne-lt));margin-bottom:.3rem}
+  .su-drop input{margin-top:.6rem}
+  .su-eg{width:100%;border-collapse:collapse;font-size:.76rem;margin-top:.5rem}
+  .su-eg th,.su-eg td{border:1px solid var(--rim2);padding:.3rem .45rem;text-align:left}
+  .su-eg th{color:var(--gold-ink-lt, var(--champagne-lt))}
+  .su-file{display:flex;gap:.7rem;align-items:center}
+  .su-file .ic{width:38px;height:38px;border-radius:10px;display:grid;place-items:center;background:rgba(244,210,31,.12);color:var(--champagne-lt,#ffe066);flex-shrink:0}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Quality assurance</div>
+  <h1 class="fin-title">Upload <em>schemes of work</em></h1>
+  <p class="fin-sub">Upload the scheme of work for a subject and term and choose the classes it is for. Their teachers are notified and see it on their Schemes of work page. An Excel or CSV scheme with <b>Week</b> and <b>Topic</b> columns also fills in the topics week by week.</p>
+</div><form method="get"><select name="term" onchange="this.form.submit()" class="fin-btn">{% for t in terms %}<option value="{{ t.id }}" {% if term and t.id == term.id %}selected{% endif %}>{{ t.session.name }} · {{ t.name }}</option>{% endfor %}</select></form></div>
+
+<div class="fin-grid">
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-cloud-arrow-up"></i> Upload a scheme</h3></div><div class="panel-b">
+    {% if not terms %}<p class="hint">Create the academic session and terms first.</p>{% else %}
+    <form method="post" enctype="multipart/form-data" class="fin-form">{% csrf_token %}
+      <div class="row2">
+        <div><label>Subject</label><select name="subject" required><option value="">Choose…</option>{% for s in subjects %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</select></div>
+        <div><label>Term</label><select name="term">{% for t in terms %}<option value="{{ t.id }}" {% if term and t.id == term.id %}selected{% endif %}>{{ t.session.name }} · {{ t.name }}</option>{% endfor %}</select></div>
+      </div>
+      <div>
+        <label>Classes <span class="hint" id="su-n">(0 chosen)</span></label>
+        <div class="su-quick" id="su-quick"><button type="button" data-all="1">All</button><button type="button" data-none="1">None</button></div>
+        <div class="su-classes">{% for c in classes %}<label><input type="checkbox" name="classes" value="{{ c.pk }}" data-name="{{ c.name }}"> {{ c.name }}</label>{% endfor %}</div>
+      </div>
+      <div class="su-drop"><i class="bi bi-file-earmark-arrow-up"></i>PDF, Word, Excel, CSV, PowerPoint or a photo · up to 20 MB
+        <input type="file" name="document" required accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.ppt,.pptx,.jpg,.jpeg,.png"></div>
+      <div class="row2">
+        <div><label>Weeks in the term</label><input type="number" name="weeks" value="12" min="1" max="16"></div>
+        <div style="display:flex;align-items:flex-end"><label style="display:flex;gap:.45rem;align-items:center;text-transform:none;letter-spacing:0;font-size:.8rem;margin:0 0 .6rem"><input type="checkbox" name="replace" value="1" style="width:auto"> Replace untaught topics where teachers have started</label></div>
+      </div>
+      <button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-upload"></i> Upload and notify teachers</button>
+    </form>
+    <details style="margin-top:1rem"><summary class="hint" style="cursor:pointer">How should an Excel scheme look?</summary>
+      <table class="su-eg"><tr><th>Week</th><th>Topic</th><th>Sub-topics</th><th>Objectives</th><th>Resources</th></tr>
+        <tr><td>1</td><td>Whole numbers</td><td>Place value</td><td>Read numbers up to millions</td><td>Abacus</td></tr>
+        <tr><td>2</td><td>Fractions</td><td>Equivalent fractions</td><td>Simplify fractions</td><td>Fraction chart</td></tr></table>
+      <p class="hint">Only <b>Week</b> and <b>Topic</b> are needed. Word and PDF schemes are attached as they are.</p></details>
+    {% endif %}
+  </div></div>
+
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-journal-bookmark"></i> Uploaded {% if term %}— {{ term.session.name }} {{ term.name }}{% endif %}</h3><span class="hint">{{ groups|length }}</span></div><div class="panel-b">
+    {% for g in groups %}<div class="su-file" style="padding:.7rem 0;border-bottom:1px solid var(--rim)">
+      <span class="ic"><i class="bi bi-file-earmark-text"></i></span>
+      <div style="flex:1;min-width:0"><b>{{ g.scheme.subject.name }}</b>
+        <div class="hint" style="overflow-wrap:anywhere">{% for c in g.classes %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</div>
+        <div class="hint">{{ g.scheme.document_name }} · {{ g.scheme.uploaded_at|date:"j M Y" }}{% if g.scheme.uploaded_by %} · {{ g.scheme.uploaded_by.display_name }}{% endif %}</div></div>
+      <a class="fin-btn fin-btn-sm" href="{% url 'curriculum:scheme_document' g.scheme.pk %}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> View</a>
+    </div>{% empty %}<div class="empty"><i class="bi bi-journal-arrow-up"></i><p>No schemes uploaded for this term yet.</p></div>{% endfor %}
+  </div></div>
+</div>
+<script>
+(function(){
+  var boxes=[].slice.call(document.querySelectorAll('.su-classes input')), n=document.getElementById('su-n'), quick=document.getElementById('su-quick');
+  if(!boxes.length) return;
+  // Quick picks by level: the first word(s) of the class names, e.g. "JSS 1", "SS 2", "PRE NURSERY"
+  var levels={};
+  boxes.forEach(function(b){ var m=b.dataset.name.match(/^(PRE NURSERY|LOWER KG|UPPER KG|NURSERY \d|KG \d?|PRIMARY \d|GRADE \d+|JSS ?\d|SS ?\d|SSS ?\d|[A-Z]+ ?\d?)/i); var k=m?m[1].toUpperCase().replace(/\s+/g,' ').trim():null; if(k){(levels[k]=levels[k]||[]).push(b);} });
+  Object.keys(levels).sort().forEach(function(k){ if(levels[k].length<2) return; var bt=document.createElement('button'); bt.type='button'; bt.textContent=k+' ('+levels[k].length+')';
+    bt.onclick=function(){ var on=!levels[k].every(function(b){return b.checked;}); levels[k].forEach(function(b){b.checked=on;}); count(); }; quick.appendChild(bt); });
+  quick.querySelector('[data-all]').onclick=function(){boxes.forEach(function(b){b.checked=true;});count();};
+  quick.querySelector('[data-none]').onclick=function(){boxes.forEach(function(b){b.checked=false;});count();};
+  function count(){ n.textContent='('+boxes.filter(function(b){return b.checked;}).length+' chosen)'; }
+  boxes.forEach(function(b){b.addEventListener('change',count);}); count();
+})();
+</script>
+{% endblock %}
