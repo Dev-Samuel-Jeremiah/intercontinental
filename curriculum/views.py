@@ -390,10 +390,11 @@ def note_edit(request, pk=None):
     week = svc.current_week(term) or 1
     topics = (SchemeTopic.objects.filter(tenant=request.tenant, scheme__term=term)
               .select_related('scheme__subject', 'scheme__school_class') if term else [])
+    default_kind = request.GET.get('kind') if request.GET.get('kind') in dict(LessonNote.KINDS) else LessonNote.NOTE
+    plan = (note.kind if note else default_kind) == LessonNote.PLAN
     return render(request, 'curriculum/note_edit.html', {
         'note': note, 'term': term, 'pairs': pairs, 'week': note.week if note else week, 'topics': topics,
-        'kinds': LessonNote.KINDS, 'default_kind': request.GET.get('kind') if request.GET.get('kind') in
-        dict(LessonNote.KINDS) else LessonNote.NOTE,
+        'kinds': LessonNote.KINDS, 'default_kind': default_kind, 'minutes': 35 if plan else 40,
     })
 
 
@@ -414,6 +415,18 @@ def _ai_note_draft(request, note, term, staff):
                                            scheme__school_class=school_class, scheme__term=term).first()
         week = max(1, min(16, int(request.POST.get('week') or 1)))
         title = (request.POST.get('title') or '').strip() or (topic.topic if topic else '')
+        if request.POST.get('kind') == LessonNote.PLAN:
+            from . import qa_plans
+            draft = qa_plans.write_plan(request.tenant, request.user, _plan_info(
+                request, subject, school_class, term, week, title, topic, staff),
+                minutes=request.POST.get('minutes') or 35)
+            out = note or LessonNote(tenant=request.tenant, teacher=staff, term=term)
+            out.kind = LessonNote.PLAN
+            out.subject, out.school_class, out.week, out.topic = subject, school_class, week, topic
+            out.title, out.objectives, out.content = draft['title'], draft['objectives'], draft['content']
+            messages.success(request, "AI lesson plan below, in the school's template — nothing is saved yet. "
+                                      'Read it, change what you need, then save.')
+            return out
         draft = writers.lesson_note(
             request.tenant, request.user, subject.name, school_class.name, week, title,
             minutes=request.POST.get('minutes') or 40, subtopics=topic.subtopics if topic else '',
@@ -429,6 +442,86 @@ def _ai_note_draft(request, note, term, staff):
     return out
 
 
+def _plan_info(request, subject, school_class, term, week, title, topic, staff):
+    """The lesson information the school's template needs, filled in from the school's records."""
+    from users.models import ENROLLED_STATUSES, Student
+    scheme = ''
+    if topic:
+        same_week = topic.scheme.topics.filter(week=topic.week).order_by('order')
+        scheme = f'Week {topic.week}: ' + '; '.join(
+            t.topic + (f' ({t.subtopics})' if t.subtopics else '') + (f' — objectives: {t.objectives}' if t.objectives
+                                                                          else '') for t in same_week)
+    return {'class': school_class.name, 'subject': subject.name, 'topic': title, 'week': week,
+            'term': f'{term.name} {term.session.name}' if term.session_id else term.name,
+            'date': timezone.localdate().strftime('%-d %B %Y'), 'teacher': staff.full_name,
+            'class_size': Student.objects.filter(class_assigned=school_class, status__in=ENROLLED_STATUSES).count(),
+            'scheme': scheme}
+
+
+def _may_qa(request, n):
+    """The head of department for the subject, quality assurance or an administrator — never the plan's teacher."""
+    from quality.services import is_qa
+    staff = _staff(request)
+    return not (staff and n.teacher_id == staff.id) and (svc.may_review(request.user, n.subject) or is_qa(request.user))
+
+
+def _note_qa(request, n):
+    """Quality-assurance actions on a lesson plan. Returns a context dict to show (AI drafts are not saved), a
+    redirect, or None when the action is not a QA one."""
+    from assistant.providers import AIError
+    from . import qa_plans
+    action = request.POST.get('action')
+    if action not in ('qa_ai_score', 'qa_save_score', 'qa_ai_improve', 'qa_suggest'):
+        return None
+    if not _may_qa(request, n):
+        return _deny(request, "the head of department or quality assurance can review this plan")
+    try:
+        if action == 'qa_ai_score':
+            s = qa_plans.score_plan(request.tenant, request.user, f'{n.title}\n\n{n.objectives}\n\n{n.content}')
+            messages.info(request, 'AI scores filled in below — check them, change any you disagree with, then save.')
+            return {'qa_draft': s}
+        if action == 'qa_ai_improve':
+            text = qa_plans.improve_plan(request.tenant, request.user, n.content)
+            messages.info(request, 'Improved version below — nothing is saved yet. Edit it if needed, then send it '
+                                   'to the teacher.')
+            return {'improved_draft': text}
+        if action == 'qa_save_score':
+            scores = {}
+            for key, label in qa_plans.CRITERIA:
+                raw = request.POST.get(f'score_{key}')
+                if raw not in ('1', '2', '3'):
+                    raise svc.CurriculumError(f'Give {label} a score from 1 to 3.')
+                scores[key] = int(raw)
+            s = qa_plans.summarise(scores)
+            n.qa_scores, n.qa_total, n.qa_verdict = s['scores'], s['total'], s['verdict']
+            n.qa_corrections = (request.POST.get('corrections') or '').strip()[:3000]
+            n.qa_scored_by, n.qa_scored_at = _staff(request), timezone.now()
+            n.save(update_fields=['qa_scores', 'qa_total', 'qa_verdict', 'qa_corrections', 'qa_scored_by',
+                                  'qa_scored_at'])
+            _tell_teacher(n, f'Lesson plan scored {s["total"]}/15 — {s["verdict"]}', request.user)
+            messages.success(request, f'Score saved: {s["total"]}/15 — {s["verdict"]}.')
+        else:                                                   # qa_suggest
+            text = (request.POST.get('suggested') or '').strip()
+            if not text:
+                raise svc.CurriculumError('The improved version is empty.')
+            n.suggested_content, n.suggested_by, n.suggested_at = text[:20000], _staff(request), timezone.now()
+            n.save(update_fields=['suggested_content', 'suggested_by', 'suggested_at'])
+            _tell_teacher(n, 'An improved version of your lesson plan is ready', request.user)
+            messages.success(request, 'Improved version sent to the teacher.')
+    except (AIError, svc.CurriculumError) as problem:
+        messages.error(request, str(problem))
+    return redirect('curriculum:note', n.id)
+
+
+def _tell_teacher(n, title, actor):
+    from django.urls import reverse
+    from notifications import services as notes
+    if n.teacher.user_id:
+        notes.to_user(n.teacher.user, 'lessonnote', title, body=f'{n.subject.name} · {n.school_class.name} · '
+                      f'week {n.week}: {n.title}', url=reverse('curriculum:note', args=[n.pk]), actor=actor,
+                      admin_feed=False)
+
+
 @login_required
 def note(request, pk):
     n = get_object_or_404(LessonNote.objects.select_related('teacher', 'subject', 'school_class', 'term',
@@ -436,11 +529,28 @@ def note(request, pk):
     staff = _staff(request)
     is_owner = staff and n.teacher_id == staff.id
     can_review = svc.may_review(request.user, n.subject) and not is_owner
-    if not (is_owner or svc.may_review(request.user, n.subject)):
-        return _deny(request, 'the teacher, their head of department or an administrator can see this note')
+    may_qa = _may_qa(request, n)
+    if not (is_owner or svc.may_review(request.user, n.subject) or may_qa):
+        return _deny(request, 'the teacher, their head of department, quality assurance or an administrator can see '
+                              'this note')
+    extra = {}
     if request.method == 'POST':
         action = request.POST.get('action')
+        done = _note_qa(request, n)
+        if isinstance(done, dict):
+            extra = done
+        elif done is not None:
+            return done
+    if request.method == 'POST' and not extra:
+        action = request.POST.get('action')
         try:
+            if action == 'use_suggestion' and is_owner and n.suggested_content:
+                if n.status not in (LessonNote.DRAFT, LessonNote.RETURNED):
+                    raise svc.CurriculumError('Withdraw the plan first to change it.')
+                n.content, n.suggested_content = n.suggested_content, ''
+                n.save(update_fields=['content', 'suggested_content'])
+                messages.success(request, 'The improved version is now your lesson plan. Check it, then submit.')
+                return redirect('curriculum:note', n.id)
             if action == 'submit' and is_owner:
                 svc.submit_note(n)
                 messages.success(request, 'Lesson note sent to your head of department.')
@@ -455,14 +565,19 @@ def note(request, pk):
         except svc.CurriculumError as problem:
             messages.error(request, str(problem))
         return redirect('curriculum:note', n.id)
-    return render(request, 'curriculum/note.html', {'note': n, 'is_owner': is_owner, 'can_review': can_review})
+    from . import qa_plans
+    scores = extra.get('qa_draft', {}).get('scores') if extra.get('qa_draft') else (n.qa_scores or {})
+    return render(request, 'curriculum/note.html', {
+        'note': n, 'is_owner': is_owner, 'can_review': can_review, 'may_qa': may_qa, **extra,
+        'criteria': [(k, label, (scores or {}).get(k)) for k, label in qa_plans.CRITERIA],
+        'qa_corrections_draft': extra['qa_draft']['corrections'] if extra.get('qa_draft') else n.qa_corrections})
 
 
 @login_required
 def note_file(request, pk):
     n = get_object_or_404(LessonNote, pk=pk)
     staff = _staff(request)
-    if not ((staff and n.teacher_id == staff.id) or svc.may_review(request.user, n.subject)):
+    if not ((staff and n.teacher_id == staff.id) or svc.may_review(request.user, n.subject) or _may_qa(request, n)):
         raise Http404
     return _serve(n.attachment)
 

@@ -120,6 +120,19 @@ class LessonNote(TenantModelMixin, models.Model):
                                     related_name='lesson_notes_reviewed')
     reviewed_at = models.DateTimeField(null=True, blank=True)
     review_comment = models.TextField(blank=True)
+    # Quality assurance rubric: five criteria scored 1–3 (out of 15); 12+ is APPROVED, below is REVISE
+    qa_scores = models.JSONField(default=dict, blank=True)
+    qa_total = models.PositiveSmallIntegerField(null=True, blank=True)
+    qa_verdict = models.CharField(max_length=8, blank=True)
+    qa_corrections = models.TextField(blank=True)
+    qa_scored_by = models.ForeignKey('users.Staff', on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name='lesson_plans_scored')
+    qa_scored_at = models.DateTimeField(null=True, blank=True)
+    # An improved version suggested by quality assurance (the teacher can take it with one click)
+    suggested_content = models.TextField(blank=True)
+    suggested_by = models.ForeignKey('users.Staff', on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name='lesson_plans_suggested')
+    suggested_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     objects = TenantManager()

@@ -14,6 +14,8 @@ from tenants.managers import TenantManager, TenantModelMixin
 PROVIDERS = [('openai', 'OpenAI'), ('gemini', 'Google Gemini'), ('claude', 'Anthropic Claude'), ('groq', 'Groq')]
 FEATURES = [
     ('lesson_note', 'Lesson note drafts'),
+    ('lesson_plan', 'Lesson plans (QA template)'),
+    ('plan_review', 'Lesson plan QA review and scoring'),
     ('questions', 'Question generator'),
     ('parent_message', 'Parent message drafts'),
     ('translation', 'Translating notices'),
