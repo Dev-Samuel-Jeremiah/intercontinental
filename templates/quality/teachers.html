@@ -6,7 +6,7 @@
 <div class="fin-head"><div>
   <div class="fin-eyebrow">Quality assurance · Report</div>
   <h1 class="fin-title">Teacher <em>quality</em> report</h1>
-  <p class="fin-sub">Each teacher's QA score (0–100){% if term %} for {{ term.name }}{% endif %}, from their lesson plans &amp; notes (35%), lesson observations (30%), book inspections (20%) and appraisal (15%) — only the evidence there is counts. Doing well from {{ cfg.green_at }}; needs support below {{ cfg.amber_at }}.</p>
+  <p class="fin-sub">Each teacher's QA score (0–100){% if term %} for {{ term.name }}{% endif %}, from their lesson plans &amp; notes (35), lesson observations (30), book inspections (20), appraisal (15) and video use in lessons (10) — only the evidence there is counts. Doing well from {{ cfg.green_at }}; needs support below {{ cfg.amber_at }}.</p>
 </div></div>
 {% include "quality/_nav.html" %}
 <form method="get" style="display:flex;gap:.4rem;flex-wrap:wrap;margin-bottom:1rem;align-items:center">
@@ -18,7 +18,7 @@
   <input type="hidden" name="band" value="{{ band }}"><input type="search" name="q" value="{{ q }}" placeholder="Find a teacher" style="margin-left:auto;padding:.5rem .8rem;border-radius:10px;background:var(--surface2);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.85rem">
 </form>
 <div class="panel"><div style="overflow-x:auto"><table class="tbl">
-  <thead><tr><th>#</th><th>Teacher</th><th>Rating</th><th class="num">QA score</th><th class="num">Plans &amp; notes</th><th class="num">Lessons</th><th class="num">Books</th><th class="num">Appraisal</th><th></th></tr></thead>
+  <thead><tr><th>#</th><th>Teacher</th><th>Rating</th><th class="num">QA score</th><th class="num">Plans &amp; notes</th><th class="num">Lessons</th><th class="num">Books</th><th class="num">Appraisal</th><th class="num" title="Lessons where the learners were shown a video">Video</th><th></th></tr></thead>
   <tbody>{% paginate rows 40 %}{% for r in rows %}<tr>
     <td>{{ forloop.counter|add:rows_offset }}</td>
     <td class="name"><a href="{% url 'quality:teacher' r.staff.pk %}" style="color:inherit">{{ r.staff.full_name }}</a><br><small class="hint">{{ r.staff.get_role_display }}{% if r.support %} · on a development plan{% endif %}</small></td>
@@ -28,7 +28,8 @@
     <td class="num">{% if r.observation is not None %}{{ r.observation }}%<br><small class="hint">{{ r.observations }} seen</small>{% else %}—{% endif %}</td>
     <td class="num">{% if r.books is not None %}{{ r.books }}%<br><small class="hint">{{ r.book_checks }} check{{ r.book_checks|pluralize }}</small>{% else %}—{% endif %}</td>
     <td class="num">{% if r.appraisal is not None %}{{ r.appraisal }}%{% else %}—{% endif %}</td>
+    <td class="num">{% if r.video is not None %}<span style="color:{% if r.video >= 80 %}var(--green){% elif r.video >= 50 %}var(--amber){% else %}var(--red){% endif %}">{{ r.video }}%</span><br><small class="hint">{{ r.video_lessons }} lesson{{ r.video_lessons|pluralize }}</small>{% else %}—{% endif %}</td>
     <td style="white-space:nowrap">{% if r.rag == 'red' and not r.support %}<a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'quality:plan_new' %}?staff={{ r.staff.pk }}">Support</a>{% else %}<a class="fin-btn fin-btn-sm" href="{% url 'quality:teacher' r.staff.pk %}">Profile</a>{% endif %}</td>
-  </tr>{% empty %}<tr><td colspan="9" class="empty">No teachers match.</td></tr>{% endfor %}</tbody>
+  </tr>{% empty %}<tr><td colspan="10" class="empty">No teachers match.</td></tr>{% endfor %}</tbody>
 </table></div>{% pager %}</div>
 {% endblock %}

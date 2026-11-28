@@ -6,7 +6,7 @@
 <p><a class="fin-btn fin-btn-sm" href="{% url 'quality:books' %}"><i class="bi bi-arrow-left"></i> Book inspection</a></p>
 <div class="fin-head"><div><div class="fin-eyebrow">Book inspection</div><h1 class="fin-title">{{ t.full_name }}</h1>
   <p class="fin-sub">Pick a sample of books (e.g. 5: high, middle and low attainers) and score each area from 1 to 4.</p></div></div>
-<form method="post" class="fin-grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">{% csrf_token %}<input type="hidden" name="teacher" value="{{ t.pk }}">
+<form method="post" enctype="multipart/form-data" class="fin-grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">{% csrf_token %}<input type="hidden" name="teacher" value="{{ t.pk }}">
   {% include "quality/_score_form.html" %}
   <div class="panel"><div class="panel-b fin-form" style="display:grid;gap:.7rem">
     <div><label>Class and subject</label><select name="pair" id="pair" onchange="var v=this.value.split(':');document.getElementById('sub').value=v[0]||'';document.getElementById('cls').value=v[1]||''"><option value="">—</option>{% for p in pairs %}<option value="{{ p.subject_id }}:{{ p.school_class_id }}">{{ p.school_class.name }} · {{ p.subject.name }}</option>{% endfor %}</select>
@@ -15,6 +15,12 @@
     <div><label>Strengths</label><textarea name="strengths" rows="3" placeholder="What is good in these books"></textarea></div>
     <div><label>To improve</label><textarea name="improvements" rows="3" placeholder="What the teacher should do next"></textarea></div>
     <div><label>Follow-up check on <span class="hint">(optional)</span></label><input type="date" name="follow_up_on"></div>
+    <div style="padding:.8rem .9rem;border-radius:12px;border:1px solid var(--champagne-border);background:var(--champagne-dim)">
+      <label><i class="bi bi-camera"></i> Evidence — photos of the books <span class="hint">(optional · photos, PDF or Word · up to 12)</span></label>
+      <input type="file" name="evidence" multiple accept="image/*,.pdf,.doc,.docx" capture="environment">
+      <div class="row2" style="margin-top:.5rem"><div><input name="evidence_caption" maxlength="255" placeholder="What they show, e.g. JSS 1A maths — corrections done"></div>
+      <div><select name="evidence_verdict"><option value="">— Shows… —</option><option value="GOOD">Good practice</option><option value="CONCERN">Needs attention</option></select></div></div>
+    </div>
     <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="shared" value="1" checked style="width:auto"> Share the feedback with {{ t.full_name }}</label>
     <button class="fin-btn fin-btn-gold" type="submit" style="justify-content:center"><i class="bi bi-check2"></i> Save inspection</button>
   </div></div>

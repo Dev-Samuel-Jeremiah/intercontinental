@@ -248,9 +248,14 @@ def onboarding_tasks(request):
 # ─────────────────────────────────────────────────────────────────────────────
 
 @login_required
+def _qa(request):
+    me = _me(request)
+    return bool(me and me.role == 'QA')
+
+
 def appraisals(request):
     me = _me(request)
-    admin = can_manage(request.user)
+    admin = can_manage(request.user) or _qa(request)          # quality assurance runs appraisals too
     if not (admin or me):
         return _deny(request, 'Appraisals are for staff.')
     if request.method == 'POST' and admin:
@@ -265,16 +270,19 @@ def appraisals(request):
         return redirect('hr:appraisals')
     to_review = Appraisal.objects.filter(tenant=request.tenant, reviewer=me, status=Appraisal.REVIEW) \
         .select_related('staff', 'cycle') if me else []
+    from quality import kpi
+    kpis = kpi.published(request.tenant) or (kpi.current(request.tenant) if admin else None)
     return render(request, 'hr/appraisals.html', {
         'cycles': AppraisalCycle.objects.filter(tenant=request.tenant) if admin else [],
         'mine': Appraisal.objects.filter(staff=me).select_related('cycle') if me else [],
-        'to_review': to_review, 'admin': admin,
-        'default_criteria': '\n'.join(f'{n}: {w}' for n, w in svc.DEFAULT_CRITERIA)})
+        'to_review': to_review, 'admin': admin, 'kpis': kpis,
+        'default_criteria': kpi.as_criteria_text(kpis) if kpis else
+        '\n'.join(f'{n}: {w}' for n, w in svc.DEFAULT_CRITERIA)})
 
 
 @login_required
 def cycle(request, pk):
-    if not can_manage(request.user):
+    if not (can_manage(request.user) or _qa(request)):
         return _deny(request)
     c = get_object_or_404(AppraisalCycle, pk=pk, tenant=request.tenant)
     if request.method == 'POST':
@@ -305,7 +313,10 @@ def appraisal(request, pk):
         except svc.HRError as problem:
             messages.error(request, str(problem))
         return redirect('hr:appraisal', pk=a.pk)
+    from quality import kpi
+    meaning = kpi.descriptions(request.tenant)            # what each KPI looks for, from quality assurance
     rows = [{'i': i, 'name': c['name'], 'weight': c['weight'], 'self': a.self_scores.get(c['name']),
+             'about': c.get('description') or meaning.get(c['name'], ''),
              'score': a.scores.get(c['name'])} for i, c in enumerate(a.cycle.criteria)]
     return render(request, 'hr/appraisal.html', {
         'a': a, 'rows': rows, 'own': own, 'reviewer': reviewer, 'facts': svc.indicators(a.staff, a.cycle),

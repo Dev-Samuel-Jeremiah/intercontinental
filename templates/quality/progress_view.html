@@ -1,0 +1,17 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Progress — {{ r.school_class.name }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<p><a class="fin-btn fin-btn-sm" href="javascript:history.back()"><i class="bi bi-arrow-left"></i> Back</a></p>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">{{ r.term }} · fortnight {{ r.fortnight }} · {{ r.starts|date:"j M" }} – {{ r.ends|date:"j M Y" }}</div>
+  <h1 class="fin-title">{{ r.school_class.name }} <em>{{ r.subject.name|default:"form class" }}</em></h1>
+  <p class="fin-sub">{{ r.teacher.full_name }} · {% if r.status == 'SUBMITTED' %}submitted {{ r.submitted_at|date:"j M Y, g:i A" }}{% else %}not submitted yet{% endif %}</p>
+</div><button class="fin-btn fin-btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> Print</button></div>
+{% if r.note %}<div class="panel"><div class="panel-b">{{ r.note|linebreaksbr }}</div></div>{% endif %}
+<div class="panel"><div class="panel-b" style="padding:0"><table class="tbl"><thead><tr><th>Learner</th><th>Rating</th><th>Progress</th><th>Attitude</th><th>Next step</th></tr></thead><tbody>
+  {% for e in entries %}<tr><td class="name">{{ e.student.full_name }}</td><td>{% if e.rating %}<span class="chip {% if e.rating == 'EXCELLENT' or e.rating == 'GOOD' %}green{% elif e.rating == 'FAIR' %}amber{% else %}red{% endif %}">{{ e.get_rating_display }}</span>{% else %}—{% endif %}</td><td>{{ e.progress }}</td><td>{{ e.conduct }}</td><td>{{ e.target }}</td></tr>
+  {% empty %}<tr><td colspan="5" class="empty">Nothing written yet.</td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endblock %}

@@ -188,6 +188,9 @@ def submit_note(note):
         raise CurriculumError('This note has already been submitted.')
     if len((note.content or '').strip()) < 20:
         raise CurriculumError('Write the lesson note before submitting it.')
+    if note.kind == LessonNote.PLAN and not (note.video_title or note.video_link):
+        raise CurriculumError('Every lesson shows the learners a video: give the video for this lesson (its title '
+                              'and link) before sending the plan. The draft is saved.')
     note.status, note.submitted_at = LessonNote.SUBMITTED, timezone.now()
     note.first_submitted_at = note.first_submitted_at or note.submitted_at
     note.save(update_fields=['status', 'submitted_at', 'first_submitted_at'])

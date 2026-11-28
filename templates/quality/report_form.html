@@ -1,0 +1,37 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{% if r.pk %}Edit report{% else %}New report{% endif %}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<p><a class="fin-btn fin-btn-sm" href="{% url 'quality:reports' %}"><i class="bi bi-arrow-left"></i> Reports</a></p>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">{% if r.kind == 'HOD' %}Head of department → quality assurance{% else %}Quality assurance → principal / head of school{% endif %}</div>
+  <h1 class="fin-title">{% if r.pk %}Edit <em>report</em>{% else %}Write a <em>report</em>{% endif %}</h1>
+  <p class="fin-sub">{% if r.kind == 'HOD' %}Your department's work for the period: what was done, strengths and concerns, and what needs to happen next. It goes to quality assurance{% if qa_people %} ({{ qa_people|join:", " }}){% endif %}.{% else %}Your findings for the period. Choose who it goes to below.{% endif %}</p>
+</div></div>
+<form method="post" enctype="multipart/form-data" class="fin-grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">{% csrf_token %}
+  <div class="panel"><div class="panel-b fin-form">
+    <div><label for="rt">Title <span class="hint">(optional — made for you)</span></label><input id="rt" name="title" maxlength="160" value="{% if posted %}{{ posted.title }}{% else %}{{ r.title }}{% endif %}"></div>
+    <div class="row2"><div><label for="rs">From</label><input id="rs" type="date" name="period_start" required value="{% if posted %}{{ posted.period_start }}{% else %}{{ start|date:'Y-m-d' }}{% endif %}"></div>
+      <div><label for="re">To</label><input id="re" type="date" name="period_end" required value="{% if posted %}{{ posted.period_end }}{% else %}{{ end|date:'Y-m-d' }}{% endif %}"></div></div>
+    <div><label for="rsum">What was done</label><textarea id="rsum" name="summary" rows="9" required placeholder="{% if r.kind == 'HOD' %}e.g. Reviewed 24 lesson plans (20 approved); observed 3 lessons; checked JSS 2 books; department meeting on 12 Nov…{% else %}e.g. Observed 18 lessons; 14 showed a video; inspected 9 sets of books…{% endif %}">{% if posted %}{{ posted.summary }}{% else %}{{ r.summary }}{% endif %}</textarea></div>
+    <div><label for="rf">Strengths and concerns</label><textarea id="rf" name="findings" rows="6">{% if posted %}{{ posted.findings }}{% else %}{{ r.findings }}{% endif %}</textarea></div>
+    <div><label for="ra">Recommendations and next steps</label><textarea id="ra" name="actions" rows="5">{% if posted %}{{ posted.actions }}{% else %}{{ r.actions }}{% endif %}</textarea></div>
+  </div></div>
+  <div style="display:grid;gap:1.2rem;align-content:start">
+    {% if r.kind == 'QA' %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-people"></i> Send to</h3></div><div class="panel-b">
+      {% for s in leaders %}<label style="display:flex;gap:.5rem;align-items:center;margin:.3rem 0"><input type="checkbox" name="recipients" value="{{ s.pk }}" style="width:auto" {% if s.pk in chosen %}checked{% endif %}> {{ s.full_name }} <span class="hint">· {{ s.get_role_display }}</span></label>
+      {% empty %}<p class="hint" style="margin:0">No principal or head of school has an account yet. Ask the administrator to give them the role.</p>{% endfor %}
+    </div></div>{% endif %}
+    {% if r.figures %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-bar-chart"></i> Figures for the period</h3></div><div class="panel-b">
+      {% for k, v in r.figures.items %}<div style="display:flex;justify-content:space-between;gap:.6rem;padding:.3rem 0;border-bottom:1px solid var(--rim);font-size:.85rem"><span>{{ k }}</span><b>{{ v }}</b></div>{% endfor %}
+      <p class="hint" style="margin:.5rem 0 0">Worked out from the school's records; they go with the report.</p>
+    </div></div>{% endif %}
+    <div class="panel"><div class="panel-b fin-form">
+      <div><label for="rfile">Attachment <span class="hint">(optional — PDF, Word, Excel, photo; up to 15 MB)</span></label><input id="rfile" type="file" name="attachment">{% if r.attachment_name %}<p class="hint" style="margin:.3rem 0 0">Attached: {{ r.attachment_name }}</p>{% endif %}</div>
+      <button class="fin-btn" type="submit" name="save" value="1"><i class="bi bi-save"></i> Save draft</button>
+      <button class="fin-btn fin-btn-gold" type="submit" name="send" value="1" onclick="return confirm('Send this report now? It cannot be changed after it is sent.')"><i class="bi bi-send"></i> Send report</button>
+    </div></div>
+  </div>
+</form>
+{% endblock %}

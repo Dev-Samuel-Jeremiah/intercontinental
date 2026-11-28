@@ -1,0 +1,46 @@
+{% extends "dashboard/base.html" %}
+{% block title %}QA reports{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Quality assurance</div>
+  <h1 class="fin-title">Reports <em>up the line</em></h1>
+  <p class="fin-sub">Heads of department report to quality assurance; quality assurance compiles their reports with its own findings and figures and sends them to the principal and the head of school.</p>
+</div><div style="display:flex;gap:.5rem;flex-wrap:wrap">
+  {% if role == 'HOD' %}<a class="fin-btn fin-btn-gold" href="{% url 'quality:report_new' %}"><i class="bi bi-pencil-square"></i> Write my report to QA</a>{% endif %}
+  {% if role == 'QA' %}<a class="fin-btn fin-btn-gold" href="{% url 'quality:report_new' %}"><i class="bi bi-pencil-square"></i> Write a QA report</a>{% endif %}
+</div></div>
+{% if request.user.staff.role == 'QA' or request.user.is_superuser or request.user.staff.role == 'ADMIN' %}{% include "quality/_nav.html" %}{% endif %}
+
+{% if received %}
+<div class="panel"><div class="panel-h"><h3><i class="bi bi-inbox"></i> Reports sent to you</h3><span class="hint">{{ received|length }}</span></div><div class="panel-b" style="padding:0">
+  <table class="tbl"><tbody>{% for r in received %}<tr>
+    <td><a href="{% url 'quality:report' r.pk %}" class="name" style="color:var(--white)">{{ r.title }}</a>{% if r.pk not in read_ids %} <span class="chip gold">New</span>{% endif %}<div class="hint">{{ r.author.full_name }} · {{ r.get_kind_display }} · sent {{ r.sent_at|date:"j M Y, g:i A" }}</div></td>
+    <td style="text-align:right"><a class="fin-btn fin-btn-sm" href="{% url 'quality:report' r.pk %}">Open</a></td>
+  </tr>{% endfor %}</tbody></table>
+</div></div>
+{% endif %}
+
+{% if role == 'QA' %}
+<form method="post" action="{% url 'quality:report_compile' %}" class="panel">{% csrf_token %}
+  <div class="panel-h"><h3><i class="bi bi-collection"></i> Reports from heads of department</h3><button class="fin-btn fin-btn-sm fin-btn-gold" type="submit"><i class="bi bi-layers"></i> Compile the ticked into a QA report</button></div>
+  <div class="panel-b" style="padding:0">
+  {% if hod_reports %}<table class="tbl"><tbody>{% for r in hod_reports %}<tr>
+    <td style="width:30px"><input type="checkbox" name="hod_reports" value="{{ r.pk }}" {% if not r.compiled_into.all %}checked{% endif %} aria-label="Include {{ r.title }}"></td>
+    <td><a href="{% url 'quality:report' r.pk %}" class="name" style="color:var(--white)">{{ r.title }}</a><div class="hint">{{ r.author.full_name }} · {{ r.period_start|date:"j M" }} – {{ r.period_end|date:"j M Y" }} · sent {{ r.sent_at|date:"j M" }}{% if r.compiled_into.all %} · <span style="color:var(--green)">already in a QA report</span>{% endif %}</div></td>
+  </tr>{% endfor %}</tbody></table>
+  {% else %}<p class="empty">No reports from heads of department yet.</p>{% endif %}
+  </div>
+</form>
+{% endif %}
+
+<div class="panel"><div class="panel-h"><h3><i class="bi bi-send"></i> My reports</h3></div><div class="panel-b" style="padding:0">
+  {% if mine %}<table class="tbl"><tbody>{% for r in mine %}<tr>
+    <td><a href="{% url 'quality:report' r.pk %}" class="name" style="color:var(--white)">{{ r.title }}</a>
+      <div class="hint">{{ r.period_start|date:"j M" }} – {{ r.period_end|date:"j M Y" }} · {% if r.status == 'SENT' %}sent {{ r.sent_at|date:"j M" }} to {{ r.recipients.all|join:", " }}{% with n=r.reads.all|length %} · read by {{ n }}{% endwith %}{% else %}<span style="color:var(--amber)">draft — not sent</span>{% endif %}</div></td>
+    <td style="text-align:right">{% if r.status == 'DRAFT' %}<a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'quality:report_edit' r.pk %}">Continue</a>{% else %}<a class="fin-btn fin-btn-sm" href="{% url 'quality:report' r.pk %}">Open</a>{% endif %}</td>
+  </tr>{% endfor %}</tbody></table>
+  {% else %}<p class="empty">{% if role %}You have not written a report yet.{% else %}Reports sent to you appear above.{% endif %}</p>{% endif %}
+</div></div>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Open day reports{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Quality assurance{% if term %} · {{ term }}{% endif %}</div>
+  <h1 class="fin-title">Open day <em>reports</em></h1>
+  <p class="fin-sub">Each learner's report for parents, made from the teachers' 2-weekly progress reports, with your summary. Print them for open day, or share them with the parents on the portal.</p>
+</div>
+<form method="get" style="display:flex;gap:.5rem;flex-wrap:wrap">
+  <select name="term" onchange="this.form.submit()" class="fin-btn" aria-label="Term">{% for t in terms %}<option value="{{ t.pk }}" {% if term and t.pk == term.pk %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <select name="class" onchange="this.form.submit()" class="fin-btn" aria-label="Class"><option value="">Choose a class…</option>{% for c in classes %}<option value="{{ c.pk }}" {% if cls and c.pk == cls.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+</form></div>
+{% include "quality/_nav.html" %}
+{% if not cls %}<div class="panel"><div class="panel-b"><p class="empty"><i class="bi bi-people"></i>Choose a class.</p></div></div>
+{% else %}
+<div class="panel"><div class="panel-h"><h3><i class="bi bi-people"></i> {{ cls.name }}</h3>
+  <div style="display:flex;gap:.45rem;flex-wrap:wrap">
+    <a class="fin-btn fin-btn-sm" href="{% url 'quality:open_day_print' %}?class={{ cls.pk }}&amp;term={{ term.pk }}" target="_blank"><i class="bi bi-printer"></i> Print all</a>
+    <form method="post">{% csrf_token %}<input type="hidden" name="class" value="{{ cls.pk }}"><input type="hidden" name="term" value="{{ term.pk }}"><button class="fin-btn fin-btn-sm fin-btn-gold" name="action" value="share" onclick="return confirm('Share the written reports with the parents? They are told on their notification bell.')"><i class="bi bi-send"></i> Share written reports with parents</button></form>
+  </div></div><div class="panel-b" style="padding:0">
+  <table class="tbl"><thead><tr><th>Learner</th><th>Progress this term</th><th>Your report</th><th></th></tr></thead><tbody>
+  {% for r in rows %}<tr>
+    <td class="name">{{ r.student.full_name }}<div class="hint">{{ r.student.admission_number }}</div></td>
+    <td>{% if r.label %}<span class="chip {% if r.label == 'Excellent' or r.label == 'Good' %}green{% elif r.label == 'Fair' %}amber{% else %}red{% endif %}">{{ r.label }}</span> <span class="hint">{{ r.entries }} rating{{ r.entries|pluralize }}</span>{% else %}<span class="hint">No progress reports yet</span>{% endif %}</td>
+    <td>{% if r.report.shared_at %}<span class="chip green">Shared {{ r.report.shared_at|date:"j M" }}</span>{% elif r.report.summary %}<span class="chip gold">Written</span>{% else %}<span class="hint">Not written</span>{% endif %}</td>
+    <td style="text-align:right"><a class="fin-btn fin-btn-sm{% if not r.report.summary %} fin-btn-gold{% endif %}" href="{% url 'quality:open_day_student' r.student.pk %}?term={{ term.pk }}">{% if r.report.summary %}Open{% else %}Write{% endif %}</a></td>
+  </tr>{% empty %}<tr><td colspan="4" class="empty">No learners in {{ cls.name }}.</td></tr>{% endfor %}
+  </tbody></table>
+</div></div>
+{% endif %}
+{% endblock %}

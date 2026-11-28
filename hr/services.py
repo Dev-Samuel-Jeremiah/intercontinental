@@ -238,7 +238,8 @@ def may_review(user, appraisal):
     staff = getattr(user, 'staff', None)
     if staff and staff.pk == appraisal.staff_id:
         return False
-    return can_manage(user) or bool(staff and appraisal.reviewer_id == staff.pk)
+    # Administrators, the reviewer (usually the head of department) and quality assurance
+    return can_manage(user) or bool(staff and (appraisal.reviewer_id == staff.pk or staff.role == 'QA'))
 
 
 def review(appraisal, user, data):

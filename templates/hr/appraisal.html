@@ -22,7 +22,7 @@
 {% if own and a.status == 'SELF' and a.cycle.open %}
 <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="self">
   <h3 style="margin:0 0 .6rem">Your self-review</h3>
-  <table class="tbl" data-no-export><tbody>{% for r in rows %}<tr><td class="name">{{ r.name }} <small class="hint">weight {{ r.weight }}</small></td>
+  <table class="tbl" data-no-export><tbody>{% for r in rows %}<tr><td class="name">{{ r.name }} <small class="hint">weight {{ r.weight }}</small>{% if r.about %}<div class="hint" style="font-weight:400;margin-top:.15rem">{{ r.about }}</div>{% endif %}</td>
     <td><div class="scale">{% for n in scale %}<label><input type="radio" name="s{{ r.i }}" value="{{ n }}" required>{{ n }}</label>{% endfor %}</div></td></tr>{% endfor %}</tbody></table>
   <div><label>Comments — what went well, what you need support with</label><textarea name="self_comment" rows="5"></textarea></div>
   <button class="fin-btn fin-btn-gold" type="submit">Send to my reviewer</button>
@@ -30,7 +30,7 @@
 {% else %}
 <div class="panel"><div class="panel-b">
   <table class="tbl" data-no-export><thead><tr><th>Area</th><th>Weight</th><th>Self</th><th>Reviewer</th></tr></thead><tbody>
-  {% for r in rows %}<tr><td class="name">{{ r.name }}</td><td>{{ r.weight }}</td><td>{{ r.self|default:"—" }}</td><td>{{ r.score|default:"—" }}</td></tr>{% endfor %}
+  {% for r in rows %}<tr><td class="name">{{ r.name }}{% if r.about %}<div class="hint" style="font-weight:400">{{ r.about }}</div>{% endif %}</td><td>{{ r.weight }}</td><td>{{ r.self|default:"—" }}</td><td>{{ r.score|default:"—" }}</td></tr>{% endfor %}
   </tbody></table>
   {% if a.self_comment %}<p><b>Self-review:</b> {{ a.self_comment|linebreaksbr }}</p>{% endif %}
   {% if a.reviewer_comment %}<p><b>Reviewer:</b> {{ a.reviewer_comment|linebreaksbr }}</p>{% endif %}
@@ -42,7 +42,7 @@
 <form method="post" class="panel fin-form" style="padding:1.2rem;margin-top:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="review">
   <h3 style="margin:0 0 .6rem">Reviewer's scores</h3>
   {% if a.status == 'SELF' %}<p class="hint">{{ a.staff.full_name }} has not sent a self-review yet. You can still complete the appraisal.</p>{% endif %}
-  <table class="tbl" data-no-export><tbody>{% for r in rows %}<tr><td class="name">{{ r.name }}{% if r.self %} <small class="hint">self: {{ r.self }}</small>{% endif %}</td>
+  <table class="tbl" data-no-export><tbody>{% for r in rows %}<tr><td class="name">{{ r.name }}{% if r.self %} <small class="hint">self: {{ r.self }}</small>{% endif %}{% if r.about %}<div class="hint" style="font-weight:400;margin-top:.15rem">{{ r.about }}</div>{% endif %}</td>
     <td><div class="scale">{% for n in scale %}<label><input type="radio" name="r{{ r.i }}" value="{{ n }}" required>{{ n }}</label>{% endfor %}</div></td></tr>{% endfor %}</tbody></table>
   <div><label>Comments and targets for next term</label><textarea name="reviewer_comment" rows="5"></textarea></div>
   <button class="fin-btn fin-btn-gold" type="submit">Complete appraisal</button>

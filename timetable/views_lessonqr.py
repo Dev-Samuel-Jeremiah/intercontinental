@@ -75,7 +75,8 @@ def scan(request, token):
         action = request.POST.get('action')
         try:
             if action == 'end' and mine:
-                lt.end(mine, request.POST.get('covered'), user=request.user)
+                lt.end(mine, request.POST.get('covered'), user=request.user,
+                       video={'yes': True, 'no': False}.get(request.POST.get('video')))
                 messages.success(request, f'{mine.subject.name} in {mine.school_class.name} ended at '
                                           f'{timezone.localtime(mine.ended_at):%-I:%M %p} ({mine.minutes} min). '
                                           'Quality assurance has been told.')
@@ -120,11 +121,13 @@ def board(request):
     fmt = request.GET.get('format')
     if fmt in ('csv', 'xlsx'):
         from analytics.export import respond
-        head = ['Date', 'Class', 'Subject', 'Teacher', 'Started', 'Ended', 'Minutes', 'Topic', 'Covered', 'How it ended']
+        head = ['Date', 'Class', 'Subject', 'Teacher', 'Started', 'Ended', 'Minutes', 'Topic', 'Covered', 'Video shown',
+                'How it ended']
         data = [[timezone.localtime(r.started_at).date().isoformat(), r.school_class.name, r.subject.name,
                  r.teacher.full_name, f'{timezone.localtime(r.started_at):%H:%M}',
                  f'{timezone.localtime(r.ended_at):%H:%M}' if r.ended_at else 'in progress', r.minutes or '',
-                 r.topic, r.covered, r.get_ended_how_display() if r.ended_how else ''] for r in rows]
+                 r.topic, r.covered, {True: 'Yes', False: 'No'}.get(r.video_shown, ''),
+                 r.get_ended_how_display() if r.ended_how else ''] for r in rows]
         return respond(fmt, f'Lessons {day}', head, data, request.tenant.name)
     now = (LessonCheckIn.objects.filter(tenant=request.tenant, ended_at__isnull=True)
            .select_related('school_class', 'subject', 'teacher').order_by('school_class__name'))

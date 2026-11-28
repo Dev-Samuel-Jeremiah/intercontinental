@@ -111,12 +111,14 @@ def start(staff, school_class, subject, topic='', device='', user=None):
     return lesson
 
 
-def end(lesson, covered='', user=None):
+def end(lesson, covered='', user=None, video=None):
+    """End a lesson: what was covered, and whether a video was shown to the learners (True / False / None)."""
     if lesson.ended_at:
         raise LessonError('That lesson has already ended.')
     lesson.ended_at, lesson.ended_how = timezone.now(), 'SCAN'
     lesson.covered = (covered or '').strip()[:255]
-    lesson.save(update_fields=['ended_at', 'ended_how', 'covered'])
+    lesson.video_shown = video
+    lesson.save(update_fields=['ended_at', 'ended_how', 'covered', 'video_shown'])
     _tell_qa(lesson, 'end', user)
     return lesson
 
@@ -131,7 +133,8 @@ def _tell_qa(lesson, event, actor):
         body = f'At {when:%-I:%M %p}' + (f' · {lesson.topic}' if lesson.topic else '')
     else:
         title = f'{lesson.teacher.full_name} ended {lesson.subject.name} in {lesson.school_class.name}'
-        body = f'At {when:%-I:%M %p} · {lesson.minutes} min' + (f' · covered: {lesson.covered}' if lesson.covered else '')
+        body = f'At {when:%-I:%M %p} · {lesson.minutes} min' + (f' · covered: {lesson.covered}' if lesson.covered else '') \
+            + {True: ' · a video was shown', False: ' · no video shown'}.get(lesson.video_shown, '')
     url = reverse('timetable:lesson_board')
     for qa in Staff.objects.filter(tenant_id=lesson.tenant_id, role='QA').select_related('user'):
         if qa.user_id and qa.user_id != getattr(actor, 'pk', None):

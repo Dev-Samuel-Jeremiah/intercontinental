@@ -254,6 +254,7 @@ def teacher_profiles(tenant, term, cfg, plan=None, teacher_ids=None):
         appraisal[a.staff_id] = float(a.overall) / 5 * 100
     open_plans = set(DevelopmentPlan.objects.filter(tenant=tenant, status__in=(DevelopmentPlan.ACTIVE, DevelopmentPlan.EXTENDED))
                      .values_list('staff_id', flat=True))
+    videos = video_use(tenant, start, end)
     rows = []
     for s in staff:
         p = plan['people'].get(s.pk, {})
@@ -264,12 +265,35 @@ def teacher_profiles(tenant, term, cfg, plan=None, teacher_ids=None):
         ob = round(sum(obs[s.pk]) / len(obs[s.pk])) if obs[s.pk] else None
         bk = round(sum(books[s.pk]) / len(books[s.pk])) if books[s.pk] else None
         ap = round(appraisal[s.pk]) if s.pk in appraisal else None
-        score = _weighted([(planning_score, 35), (ob, 30), (bk, 20), (ap, 15)])
+        vid = videos.get(s.pk, {}).get('rate')
+        # Teachers who show their learners a video are rated higher
+        score = _weighted([(planning_score, 35), (ob, 30), (bk, 20), (ap, 15), (vid, 10)])
         rows.append({'staff': s, 'planning': planning_score, 'compliance': p.get('compliance'),
                      'missing': p.get('missing', 0), 'late': p.get('late', 0), 'returned': p.get('returned', 0),
                      'observation': ob, 'observations': len(obs[s.pk]), 'books': bk, 'book_checks': len(books[s.pk]),
-                     'appraisal': ap, 'score': score, 'rag': rag(score, cfg), 'support': s.pk in open_plans})
+                     'appraisal': ap, 'video': vid, 'video_lessons': videos.get(s.pk, {}).get('n', 0),
+                     'score': score, 'rag': rag(score, cfg), 'support': s.pk in open_plans})
     return rows
+
+
+def video_use(tenant, start, end):
+    """{teacher id: {'n': lessons with an answer, 'yes': with a video, 'rate': %}} — from the lessons teachers
+    ended with the class QR code and from lesson observations."""
+    from curriculum.models import LessonObservation
+    from timetable.models import LessonCheckIn
+    from lms_project import dates as _d
+    seen = defaultdict(lambda: [0, 0])
+    for teacher_id, shown in (LessonCheckIn.objects.filter(tenant=tenant, video_shown__isnull=False,
+                                                           **_d.on_days('started_at', start, end))
+                              .values_list('teacher_id', 'video_shown')):
+        seen[teacher_id][0] += 1
+        seen[teacher_id][1] += bool(shown)
+    for teacher_id, shown in (LessonObservation.objects.filter(tenant=tenant, video_shown__isnull=False,
+                                                               date__gte=start, date__lte=end)
+                              .values_list('teacher_id', 'video_shown')):
+        seen[teacher_id][0] += 1
+        seen[teacher_id][1] += bool(shown)
+    return {t: {'n': n, 'yes': y, 'rate': round(100 * y / n)} for t, (n, y) in seen.items() if n}
 
 
 # ── School-wide pictures ────────────────────────────────────────────────────
@@ -319,6 +343,7 @@ def dashboard(tenant, user):
     today = timezone.localdate()
     plans = DevelopmentPlan.objects.filter(tenant=tenant).select_related('staff', 'coach')
     open_plans = plans.filter(status__in=(DevelopmentPlan.ACTIVE, DevelopmentPlan.EXTENDED))
+    vids = video_use(tenant, start, end)
     return {
         'cfg': cfg, 'term': term, 'plan': plan, 'teachers': teachers, 'hods': hods, 'today': today,
         'kpi': {
@@ -330,6 +355,7 @@ def dashboard(tenant, user):
             'open_plans': open_plans.count(),
             'reviews_due': open_plans.filter(review_on__lte=today).count(),
             'observations': LessonObservation.objects.filter(tenant=tenant, date__gte=start, date__lte=end).count(),
+            'video_rate': _pct(sum(v['yes'] for v in vids.values()), sum(v['n'] for v in vids.values())),
             'book_checks': BookCheck.objects.filter(tenant=tenant, date__gte=start, date__lte=end).count(),
             'hod_overdue': sum(h['overdue'] for h in hods),
             'trainings': Training.objects.filter(tenant=tenant, date__gte=today).count(),

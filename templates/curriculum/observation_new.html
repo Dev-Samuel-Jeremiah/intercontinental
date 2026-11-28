@@ -23,7 +23,17 @@
   <div><label>Class</label><select name="school_class"><option value="">—</option>{% for c in classes %}<option value="{{ c.id }}" {% if posted.school_class == c.id|stringformat:'s' %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div></div>
   <div class="row2"><div><label>Date</label><input type="date" name="date" value="{% if posted.date %}{{ posted.date }}{% else %}{{ today|date:'Y-m-d' }}{% endif %}" max="{{ today|date:'Y-m-d' }}"></div>
   <div><label>Topic</label><input name="topic" maxlength="200" value="{{ posted.topic|default:'' }}"></div></div>
-  <div>{% for c in criteria %}<div class="crit"><span>{{ c.name }}</span>
+  <div class="am-video" style="padding:.85rem 1rem;border-radius:12px;border:1px solid var(--champagne-border);background:var(--champagne-dim)">
+    <label style="margin-bottom:.45rem">Was a video shown to the learners in this lesson? <span style="color:var(--red)">*</span></label>
+    <div style="display:flex;gap:1.2rem;flex-wrap:wrap;margin-bottom:.55rem">
+      <label style="display:flex;gap:.4rem;align-items:center;font-weight:600"><input type="radio" name="video_shown" value="yes" required style="width:auto" {% if posted.video_shown == 'yes' %}checked{% endif %}> Yes, a video was shown</label>
+      <label style="display:flex;gap:.4rem;align-items:center;font-weight:600"><input type="radio" name="video_shown" value="no" style="width:auto" {% if posted.video_shown == 'no' %}checked{% endif %}> No video</label>
+    </div>
+    <input name="video_note" maxlength="255" value="{{ posted.video_note|default:'' }}" placeholder="Which video, and how it helped the lesson (optional)">
+    <p class="hint" style="margin:.45rem 0 0">Every lesson is expected to show the learners a video. With no video, “{{ video_criterion }}” is scored 1.</p>
+  </div>
+  <div><label>Differentiation — how were all learners carried along?</label><textarea name="differentiation_note" rows="2" placeholder="e.g. simpler worksheet and peer support for learners who struggle; extension questions for the fast ones">{{ posted.differentiation_note|default:'' }}</textarea></div>
+  <div>{% for c in criteria %}<div class="crit"{% if c.video %} data-video="1"{% endif %}><span>{{ c.name }}</span>
     <div class="sc" role="radiogroup" aria-label="{{ c.name }}">{% for v, l in scale %}<label title="{{ l }}"><input type="radio" name="score_{{ c.i }}" value="{{ v }}" required {% if c.score == v|stringformat:'s' %}checked{% endif %}><span>{{ v }}</span></label>{% endfor %}</div>
     <input type="text" name="comment_{{ c.i }}" maxlength="255" value="{{ c.comment }}" placeholder="Comment (optional)"></div>{% endfor %}</div>
   <div class="row2"><div><label>Strengths</label><textarea name="strengths" rows="4">{{ posted.strengths|default:'' }}</textarea></div>
@@ -31,4 +41,17 @@
   <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="share" value="1" style="width:auto"> Share with {{ teacher.full_name }} now</label>
   <button class="fin-btn fin-btn-gold" type="submit">Save observation</button>
 </div></form>
+<script>
+(function () {   // no video: the video line is scored 1 by itself
+  const crit = document.querySelector('.crit[data-video]');
+  if (!crit) return;
+  function sync() {
+    const no = document.querySelector('input[name=video_shown][value=no]').checked;
+    crit.style.opacity = no ? .45 : 1;
+    crit.querySelectorAll('input[type=radio]').forEach(r => { r.required = !no; r.disabled = no; if (no) r.checked = r.value === '1'; });
+  }
+  document.querySelectorAll('input[name=video_shown]').forEach(r => r.addEventListener('change', sync));
+  sync();
+})();
+</script>
 {% endblock %}

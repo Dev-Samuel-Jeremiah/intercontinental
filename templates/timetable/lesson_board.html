@@ -40,12 +40,12 @@
     <div class="fin-stat"><small>Time taught (ended lessons)</small><b>{{ taught }}</b></div>
     {% if no_lessons %}<div class="fin-stat"><small>Classes with no lesson</small><b style="color:#f87171">{{ no_lessons|length }}</b></div>{% endif %}
   </div>
-  <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Time</th><th>Class</th><th>Subject</th><th>Teacher</th><th class="num">Min</th><th>Topic / covered</th><th></th></tr></thead><tbody>
+  <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Time</th><th>Class</th><th>Subject</th><th>Teacher</th><th class="num">Min</th><th>Topic / covered</th><th>Video</th><th></th></tr></thead><tbody>
   {% for r in rows %}<tr><td style="white-space:nowrap">{{ r.started_at|date:"g:i" }}–{% if r.ended_at %}{{ r.ended_at|date:"g:i A" }}{% else %}<span class="chip green">now</span>{% endif %}</td>
     <td class="name">{{ r.school_class.name }}</td><td>{{ r.subject.name }}</td><td>{{ r.teacher.full_name }}</td>
-    <td class="num">{{ r.minutes|default:"" }}</td><td>{{ r.topic }}{% if r.covered %}<div class="hint">{{ r.covered }}</div>{% endif %}</td>
+    <td class="num">{{ r.minutes|default:"" }}</td><td>{{ r.topic }}{% if r.covered %}<div class="hint">{{ r.covered }}</div>{% endif %}</td><td>{% if r.video_shown %}<span class="chip green" title="A video was shown"><i class="bi bi-camera-reels"></i> Yes</span>{% elif r.video_shown is False %}<span class="chip red">No</span>{% else %}<span class="hint">—</span>{% endif %}</td>
     <td>{% if r.ended_how == 'AUTO' %}<span class="chip amber" title="Not scanned out; closed automatically">not ended</span>{% elif r.ended_how == 'TAKEN' %}<span class="chip">next teacher came</span>{% endif %}</td></tr>
-  {% empty %}<tr><td colspan="7" class="empty">No lessons scanned{% if is_today %} yet today{% endif %}.</td></tr>{% endfor %}
+  {% empty %}<tr><td colspan="8" class="empty">No lessons scanned{% if is_today %} yet today{% endif %}.</td></tr>{% endfor %}
   </tbody></table></div>
   {% if no_lessons %}<p class="hint" style="margin:.8rem 0 0"><b>No lesson scanned in:</b> {% for c in no_lessons %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
 </div></div>

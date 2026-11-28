@@ -111,6 +111,9 @@ class LessonNote(TenantModelMixin, models.Model):
     title = models.CharField(max_length=200)
     objectives = models.TextField(blank=True)
     content = models.TextField(help_text='Introduction, presentation steps, evaluation, assignment.')
+    # Every lesson shows the learners a video: what it is and where to find it
+    video_title = models.CharField(max_length=200, blank=True)
+    video_link = models.URLField(max_length=500, blank=True)
     attachment = models.FileField(upload_to=_upload, storage=_private, blank=True, null=True)
     status = models.CharField(max_length=9, choices=STATUSES, default=DRAFT)
     submitted_at = models.DateTimeField(null=True, blank=True)
@@ -384,6 +387,10 @@ class CoverAssignment(TenantModelMixin, models.Model):
 # Lesson observations
 # ─────────────────────────────────────────────────────────────────────────────
 
+# Every lesson shows the learners a video; teachers who do are rated higher (a lesson with no video scores 1 here)
+VIDEO_CRITERION = 'Use of video and visuals (a video shown to the learners)'
+DIFFERENTIATION_CRITERION = 'Differentiation: every learner carried along (support, core and extension tasks)'
+
 DEFAULT_CRITERIA = [
     'Lesson plan and preparation',
     'Clear objectives shared with students',
@@ -393,7 +400,8 @@ DEFAULT_CRITERIA = [
     'Classroom management and discipline',
     'Checking understanding (questions, evaluation)',
     'Time management',
-    'Use of the chalkboard / whiteboard',
+    VIDEO_CRITERION,
+    DIFFERENTIATION_CRITERION,
     'Assignment and follow-up',
 ]
 SCALE = [(1, 'Needs improvement'), (2, 'Fair'), (3, 'Good'), (4, 'Excellent')]
@@ -420,6 +428,9 @@ class LessonObservation(TenantModelMixin, models.Model):
     school_class = models.ForeignKey('users.Class', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
     topic = models.CharField(max_length=200, blank=True)
     scores = models.JSONField(default=list, help_text='[{"criterion": ..., "score": 1-4, "comment": ...}]')
+    video_shown = models.BooleanField(null=True, blank=True, help_text='Was a video shown to the learners?')
+    video_note = models.CharField(max_length=255, blank=True, help_text='The video, and how it was used')
+    differentiation_note = models.TextField(blank=True, help_text='How the lesson carried every learner along')
     strengths = models.TextField(blank=True)
     improvements = models.TextField(blank=True)
     shared = models.BooleanField(default=False)

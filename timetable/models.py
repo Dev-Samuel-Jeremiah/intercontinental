@@ -548,6 +548,7 @@ class LessonCheckIn(TenantModelMixin, models.Model):
     ended_at = models.DateTimeField(null=True, blank=True)
     topic = models.CharField(max_length=200, blank=True, help_text='What the lesson is about')
     covered = models.CharField(max_length=255, blank=True, help_text='What was covered (given when ending)')
+    video_shown = models.BooleanField(null=True, blank=True, help_text='The teacher showed a video in this lesson')
     ended_how = models.CharField(max_length=10, blank=True, choices=[
         ('SCAN', 'Scanned out'), ('NEXT', 'Next lesson started'), ('TAKEN', 'Another teacher started'),
         ('AUTO', 'Closed automatically')])

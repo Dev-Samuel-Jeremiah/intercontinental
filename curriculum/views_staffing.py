@@ -135,8 +135,9 @@ def observation_new(request):
     pairs = StaffSubjectClass.objects.filter(tenant=request.tenant, staff=teacher).select_related('subject', 'school_class')
     return render(request, 'curriculum/observation_new.html', {
         'teacher': teacher, 'scale': SCALE, 'today': timezone.localdate(),
-        'criteria': [{'i': i, 'name': c, 'score': request.POST.get(f'score_{i}', ''),
+        'criteria': [{'i': i, 'name': c, 'score': request.POST.get(f'score_{i}', ''), 'video': sf.is_video_criterion(c),
                       'comment': request.POST.get(f'comment_{i}', '')} for i, c in enumerate(criteria)],
+        'video_criterion': next((c for c in criteria if sf.is_video_criterion(c)), 'Use of video'),
         'subjects': sorted({p.subject for p in pairs}, key=lambda s: s.name) or Subject.objects.filter(tenant=request.tenant).order_by('name'),
         'classes': sorted({p.school_class for p in pairs}, key=lambda c: c.name) or Class.objects.filter(tenant=request.tenant).order_by('name'),
         'posted': request.POST,

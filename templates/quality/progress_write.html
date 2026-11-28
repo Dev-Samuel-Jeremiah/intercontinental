@@ -1,0 +1,41 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Progress — {{ cls.name }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<style>
+  .pw{display:grid;gap:.6rem}
+  .pw-row{display:grid;grid-template-columns:minmax(150px,1fr) 150px minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:.5rem;align-items:start;padding:.6rem .7rem;border-radius:12px;border:1px solid var(--rim);background:rgba(255,255,255,.02)}
+  .pw-row b{color:var(--white);font-size:.88rem}
+  .pw-row small{display:block;color:var(--slate);font-size:.72rem}
+  .pw-row select,.pw-row input{width:100%;padding:.5rem .6rem;border-radius:9px;background:rgba(0,0,0,.28);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.84rem}
+  .pw-head{display:grid;grid-template-columns:minmax(150px,1fr) 150px minmax(0,1.6fr) minmax(0,1fr) minmax(0,1fr);gap:.5rem;padding:0 .7rem;font-size:.66rem;letter-spacing:1px;text-transform:uppercase;color:var(--slate)}
+  .pw-bar{position:sticky;bottom:12px;z-index:5;display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;padding:.7rem .9rem;margin-top:1rem;border-radius:14px;background:var(--surface2);border:1px solid var(--champagne-border);box-shadow:var(--shadow)}
+  @media (max-width:900px){.pw-head{display:none}.pw-row{grid-template-columns:1fr 1fr}.pw-row > div:first-child{grid-column:1/-1}.pw-row .wide{grid-column:1/-1}}
+</style>
+<p><a class="fin-btn fin-btn-sm" href="{% url 'quality:progress' %}?term={{ term.pk }}&amp;f={{ n }}"><i class="bi bi-arrow-left"></i> Learner progress</a></p>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Fortnight {{ n }} · {{ starts|date:"j M" }} – {{ ends|date:"j M Y" }}</div>
+  <h1 class="fin-title">{{ cls.name }} <em>{{ subject.name|default:"form class" }}</em></h1>
+  <p class="fin-sub">For each learner: a rating, a line on their progress, their attitude, and the next step. {% if report.status == 'SUBMITTED' %}<span class="chip green">Submitted {{ report.submitted_at|date:"j M, g:i A" }}</span>{% endif %}</p>
+</div>{% if has_prev and not report %}<a class="fin-btn" href="?class={{ cls.pk }}{% if subject %}&amp;subject={{ subject.pk }}{% endif %}&amp;term={{ term.pk }}&amp;f={{ n }}&amp;copy=1"><i class="bi bi-files"></i> Start from last fortnight</a>{% endif %}</div>
+<form method="post">{% csrf_token %}
+  <input type="hidden" name="class" value="{{ cls.pk }}">{% if subject %}<input type="hidden" name="subject" value="{{ subject.pk }}">{% endif %}<input type="hidden" name="term" value="{{ term.pk }}"><input type="hidden" name="f" value="{{ n }}">
+  {% if rows %}
+  <div class="pw-head"><span>Learner</span><span>Rating</span><span>Progress</span><span>Attitude</span><span>Next step</span></div>
+  <div class="pw">{% for r in rows %}<div class="pw-row">
+    <div><b>{{ r.s.full_name }}</b><small>{{ r.s.admission_number }}{% if r.last and r.last.rating and not start_from %} · last time: {{ r.last.get_rating_display }}{% endif %}</small></div>
+    <div><select name="rating_{{ r.s.pk }}" aria-label="Rating for {{ r.s.full_name }}"><option value="">— rate —</option>{% for v, l in ratings %}<option value="{{ v }}" {% if r.e.rating == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+    <div class="wide"><input name="progress_{{ r.s.pk }}" maxlength="300" value="{{ r.e.progress|default:'' }}" placeholder="e.g. Can add fractions; still slow with word problems" aria-label="Progress"></div>
+    <div><input name="conduct_{{ r.s.pk }}" maxlength="200" value="{{ r.e.conduct|default:'' }}" placeholder="e.g. Attentive, helps others" aria-label="Attitude"></div>
+    <div><input name="target_{{ r.s.pk }}" maxlength="200" value="{{ r.e.target|default:'' }}" placeholder="e.g. Practise times tables daily" aria-label="Next step"></div>
+  </div>{% endfor %}</div>
+  <div class="panel" style="margin-top:1rem"><div class="panel-b fin-form"><div><label for="pnote">About the class as a whole <span class="hint">(optional)</span></label><textarea id="pnote" name="note" rows="2">{{ report.note|default:'' }}</textarea></div></div></div>
+  <div class="pw-bar">
+    <button class="fin-btn" type="submit" name="save" value="1"><i class="bi bi-save"></i> Save</button>
+    <button class="fin-btn fin-btn-gold" type="submit" name="submit" value="1"><i class="bi bi-send"></i> Submit to quality assurance</button>
+    <span class="hint">Every learner needs a rating to submit.</span>
+  </div>
+  {% else %}<p class="empty">No learners in {{ cls.name }}.</p>{% endif %}
+</form>
+{% endblock %}

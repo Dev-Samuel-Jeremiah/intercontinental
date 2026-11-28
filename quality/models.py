@@ -89,6 +89,40 @@ class BookCheck(TenantModelMixin, models.Model):
         ordering = ['-date', '-created_at']
 
 
+def _private():
+    from users.models import PrivateStorage
+    return PrivateStorage()
+
+
+def _upload(instance, filename):
+    import os
+    import uuid
+    ext = os.path.splitext(filename)[1].lower()[:8]
+    return f"quality/{instance.tenant_id}/{instance.__class__.__name__.lower()}/{uuid.uuid4().hex}{ext}"
+
+
+class BookEvidence(TenantModelMixin, models.Model):
+    """A photo (or file) from a book inspection: the page that shows the teacher doing the right thing — or not."""
+    GOOD, CONCERN = 'GOOD', 'CONCERN'
+    VERDICTS = [(GOOD, 'Good practice'), (CONCERN, 'Needs attention')]
+    inspection = models.ForeignKey(BookCheck, on_delete=models.CASCADE, related_name='evidence')
+    file = models.FileField(upload_to=_upload, storage=_private)
+    name = models.CharField(max_length=160, blank=True, help_text='The file name as uploaded')
+    caption = models.CharField(max_length=255, blank=True)
+    verdict = models.CharField(max_length=7, choices=VERDICTS, blank=True)
+    uploaded_by = models.ForeignKey(USER, on_delete=models.SET_NULL, null=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['created_at']
+
+    @property
+    def is_image(self):
+        return (self.name or self.file.name or '').lower().rsplit('.', 1)[-1] in ('jpg', 'jpeg', 'png', 'webp', 'gif')
+
+
 class HodReview(TenantModelMixin, models.Model):
     """Quality assurance's review of a head of department's work."""
     hod = models.ForeignKey('users.Staff', on_delete=models.CASCADE, related_name='hod_reviews')
@@ -200,3 +234,161 @@ class TrainingSeat(TenantModelMixin, models.Model):
     class Meta:
         ordering = ['staff__full_name']
         constraints = [models.UniqueConstraint(fields=['training', 'staff'], name='one_seat_per_staff_per_training')]
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Reports up the line: HODs report to quality assurance; quality assurance compiles them, with its own findings,
+# into a report for the principal / head of school.
+# ─────────────────────────────────────────────────────────────────────────────
+
+class QualityReport(TenantModelMixin, models.Model):
+    HOD, QA = 'HOD', 'QA'
+    KINDS = [(HOD, "Head of department's report to quality assurance"),
+             (QA, "Quality assurance report to the school's leadership")]
+    DRAFT, SENT = 'DRAFT', 'SENT'
+    STATUSES = [(DRAFT, 'Draft'), (SENT, 'Sent')]
+
+    kind = models.CharField(max_length=3, choices=KINDS)
+    author = models.ForeignKey('users.Staff', on_delete=models.CASCADE, related_name='quality_reports')
+    title = models.CharField(max_length=160)
+    period_start = models.DateField()
+    period_end = models.DateField()
+    summary = models.TextField('What was done')
+    findings = models.TextField('Strengths and concerns', blank=True)
+    actions = models.TextField('Recommendations and next steps', blank=True)
+    figures = models.JSONField(default=dict, blank=True, help_text='Quality figures for the period (QA reports)')
+    attachment = models.FileField(upload_to=_upload, storage=_private, blank=True, null=True)
+    attachment_name = models.CharField(max_length=160, blank=True)
+    recipients = models.ManyToManyField('users.Staff', blank=True, related_name='quality_reports_received')
+    sources = models.ManyToManyField('self', symmetrical=False, blank=True, related_name='compiled_into',
+                                     help_text="The HOD reports a QA report was compiled from")
+    status = models.CharField(max_length=5, choices=STATUSES, default=DRAFT)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['-period_end', '-created_at']
+
+    def __str__(self):
+        return self.title
+
+
+class QualityReportRead(TenantModelMixin, models.Model):
+    """A recipient opened the report (and may reply)."""
+    report = models.ForeignKey(QualityReport, on_delete=models.CASCADE, related_name='reads')
+    staff = models.ForeignKey('users.Staff', on_delete=models.CASCADE, related_name='+')
+    read_at = models.DateTimeField(auto_now_add=True)
+    response = models.TextField(blank=True)
+    responded_at = models.DateTimeField(null=True, blank=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        unique_together = ('report', 'staff')
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# Key performance indicators: what teachers are appraised on, published by quality assurance
+# ─────────────────────────────────────────────────────────────────────────────
+
+DEFAULT_KPIS = [
+    ('Punctuality and attendance', 'In school and in class on time; clocks in daily; no unexplained absence.', 15),
+    ('Dressing and appearance', "Neat, professional dress in line with the school's dress code.", 10),
+    ('Classroom management', 'An orderly, safe class; clear routines; learners engaged and on task.', 15),
+    ('Lesson planning', 'Lesson plans and notes in the school template, on time and approved.', 15),
+    ('Use of video and visuals', 'A video shown to the learners in every lesson, used well.', 10),
+    ('Differentiation', 'Every learner carried along: support, core and extension tasks.', 10),
+    ('Marking and feedback', 'Books marked on time with helpful comments; corrections done.', 10),
+    ("Learners' progress", "Learners' results and 2-weekly progress reports kept up to date.", 10),
+    ('Professional conduct and teamwork', 'Respectful, cooperative, meets deadlines, works with parents.', 5),
+]
+
+
+class KPIFramework(TenantModelMixin, models.Model):
+    """The KPIs quality assurance rates teachers on, so every teacher knows what they are appraised for."""
+    title = models.CharField(max_length=160, default='Teacher key performance indicators')
+    term = models.ForeignKey('academics.Term', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    items = models.JSONField(default=list, help_text='[{"name", "description", "weight"}]')
+    notes = models.TextField(blank=True, help_text='How the KPIs are used (shown to teachers)')
+    document = models.FileField(upload_to=_upload, storage=_private, blank=True, null=True)
+    document_name = models.CharField(max_length=160, blank=True)
+    published = models.BooleanField(default=False)
+    updated_by = models.ForeignKey(USER, on_delete=models.SET_NULL, null=True, related_name='+')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = TenantManager()
+
+    @property
+    def total_weight(self):
+        return sum(int(i.get('weight') or 0) for i in self.items or [])
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# 2-weekly learner progress: each teacher records every learner's progress every two weeks; quality assurance
+# uses them to prepare each learner's report for parents on open day.
+# ─────────────────────────────────────────────────────────────────────────────
+
+RATINGS = [('EXCELLENT', 'Excellent'), ('GOOD', 'Good'), ('FAIR', 'Fair'), ('SUPPORT', 'Needs support')]
+
+
+class ProgressReport(TenantModelMixin, models.Model):
+    DRAFT, SUBMITTED = 'DRAFT', 'SUBMITTED'
+    STATUSES = [(DRAFT, 'Draft'), (SUBMITTED, 'Submitted')]
+    teacher = models.ForeignKey('users.Staff', on_delete=models.CASCADE, related_name='progress_reports')
+    school_class = models.ForeignKey('users.Class', on_delete=models.CASCADE, related_name='+')
+    subject = models.ForeignKey('users.Subject', on_delete=models.CASCADE, null=True, blank=True, related_name='+',
+                                help_text="Blank: the form teacher's report on the whole class")
+    term = models.ForeignKey('academics.Term', on_delete=models.CASCADE, related_name='+')
+    fortnight = models.PositiveSmallIntegerField()
+    starts = models.DateField()
+    ends = models.DateField()
+    note = models.TextField(blank=True, help_text='About the class as a whole')
+    status = models.CharField(max_length=9, choices=STATUSES, default=DRAFT)
+    submitted_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['-term__start_date', '-fortnight', 'school_class__name']
+        constraints = [models.UniqueConstraint(fields=['teacher', 'school_class', 'subject', 'term', 'fortnight'],
+                                               name='one_progress_report_per_fortnight')]
+
+    @property
+    def label(self):
+        return f'{self.subject.name if self.subject_id else "Form class"} · {self.school_class.name}'
+
+
+class ProgressEntry(TenantModelMixin, models.Model):
+    report = models.ForeignKey(ProgressReport, on_delete=models.CASCADE, related_name='entries')
+    student = models.ForeignKey('users.Student', on_delete=models.CASCADE, related_name='progress_entries')
+    rating = models.CharField(max_length=9, choices=RATINGS, blank=True)
+    progress = models.CharField(max_length=300, blank=True, help_text='How the learner is doing')
+    conduct = models.CharField(max_length=200, blank=True, help_text='Attitude and behaviour')
+    target = models.CharField(max_length=200, blank=True, help_text='Next step for the learner')
+
+    objects = TenantManager()
+
+    class Meta:
+        unique_together = ('report', 'student')
+
+
+class OpenDayReport(TenantModelMixin, models.Model):
+    """Quality assurance's report to a learner's parents for open day, from the 2-weekly progress reports."""
+    student = models.ForeignKey('users.Student', on_delete=models.CASCADE, related_name='open_day_reports')
+    term = models.ForeignKey('academics.Term', on_delete=models.CASCADE, related_name='+')
+    summary = models.TextField(blank=True, help_text='Overall comment for the parents')
+    strengths = models.TextField(blank=True)
+    to_improve = models.TextField(blank=True)
+    prepared_by = models.ForeignKey(USER, on_delete=models.SET_NULL, null=True, related_name='+')
+    updated_at = models.DateTimeField(auto_now=True)
+    shared_at = models.DateTimeField(null=True, blank=True, help_text='Shared with the parents on the portal')
+
+    objects = TenantManager()
+
+    class Meta:
+        unique_together = ('student', 'term')

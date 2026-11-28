@@ -1,0 +1,56 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Teacher KPIs{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<style>
+  .kpi-list{display:grid;gap:.7rem}
+  .kpi{display:grid;grid-template-columns:56px 1fr;gap:.9rem;align-items:start;padding:.9rem 1rem;border-radius:14px;border:1px solid var(--rim);background:rgba(255,255,255,.025)}
+  .kpi .w{font-family:var(--serif);font-size:1.5rem;font-weight:700;color:var(--gold-ink-lt,var(--champagne-lt));text-align:center;line-height:1}
+  .kpi .w small{display:block;font-family:inherit;font-size:.6rem;letter-spacing:.8px;color:var(--slate);text-transform:uppercase;margin-top:.25rem}
+  .kpi b{color:var(--white);font-size:.98rem}
+  .kpi p{margin:.2rem 0 0;color:var(--slate2);font-size:.86rem}
+  .kpi-row{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,2fr) 90px 36px;gap:.5rem;align-items:start;margin-bottom:.5rem}
+  @media (max-width:720px){.kpi-row{grid-template-columns:1fr 70px 36px}.kpi-row textarea{grid-column:1/-1;grid-row:2}}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Quality assurance · appraisal</div>
+  <h1 class="fin-title">Teacher <em>KPIs</em></h1>
+  <p class="fin-sub">The key performance indicators quality assurance rates every teacher on{% if k.term %} for {{ k.term }}{% endif %} — so each teacher knows exactly what they are appraised for.</p>
+</div></div>
+{% if request.user.staff.role == 'QA' or request.user.is_superuser or request.user.staff.role == 'ADMIN' %}{% include "quality/_nav.html" %}{% endif %}
+
+{% if not k %}
+  <div class="panel"><div class="panel-b"><p class="empty"><i class="bi bi-bullseye"></i>Quality assurance has not published the KPIs yet.</p></div></div>
+{% else %}
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.3fr) minmax(0,1fr)">
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-bullseye"></i> {{ k.title }}</h3>{% if editable %}{% if k.published %}<span class="chip green">Published to staff</span>{% else %}<span class="chip amber">Not published</span>{% endif %}{% endif %}</div><div class="panel-b">
+    {% if k.notes %}<p style="margin-top:0;white-space:pre-line">{{ k.notes }}</p>{% endif %}
+    <div class="kpi-list">{% for i in k.items %}<div class="kpi"><div class="w">{{ i.weight }}<small>weight</small></div><div><b>{{ i.name }}</b>{% if i.description %}<p>{{ i.description }}</p>{% endif %}</div></div>{% endfor %}</div>
+    <p class="hint" style="margin:.8rem 0 0">Total weight {{ k.total_weight }}. Each KPI is scored 1–5 at appraisal; the weights decide how much each counts.</p>
+    {% if k.document %}<p style="margin:.8rem 0 0"><a class="fin-btn fin-btn-sm" href="{% url 'quality:kpi_document' %}"><i class="bi bi-file-earmark-text"></i> {{ k.document_name|default:"KPI document" }}</a></p>{% endif %}
+    {% if editable %}<p style="margin:.8rem 0 0"><a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'hr:appraisals' %}?from=kpis"><i class="bi bi-clipboard2-check"></i> Start an appraisal cycle with these KPIs</a></p>{% endif %}
+  </div></div>
+
+  {% if editable %}
+  <form method="post" enctype="multipart/form-data" class="panel">{% csrf_token %}
+    <div class="panel-h"><h3><i class="bi bi-pencil-square"></i> {% if saved %}Change the KPIs{% else %}Set the KPIs{% endif %}</h3></div>
+    <div class="panel-b fin-form">
+      <div><label for="kt">Title</label><input id="kt" name="title" maxlength="160" value="{{ k.title }}"></div>
+      <div><label for="kterm">For the term</label><select id="kterm" name="term"><option value="">Every term</option>{% for t in terms %}<option value="{{ t.pk }}" {% if k.term_id == t.pk %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+      <div><label>KPIs <span class="hint">— name, what you look for, weight</span></label>
+        <div id="kpiRows">{% for i in k.items %}<div class="kpi-row"><input name="name" maxlength="100" value="{{ i.name }}" aria-label="KPI name"><textarea name="description" rows="2" maxlength="300" aria-label="What you look for">{{ i.description }}</textarea><input name="weight" type="number" min="0" max="100" value="{{ i.weight }}" aria-label="Weight"><button type="button" class="fin-btn fin-btn-sm" onclick="this.parentNode.remove()" aria-label="Remove"><i class="bi bi-x"></i></button></div>{% endfor %}</div>
+        <button type="button" class="fin-btn fin-btn-sm" id="kpiAdd"><i class="bi bi-plus-lg"></i> Add a KPI</button></div>
+      <div><label for="kn">How the KPIs are used <span class="hint">(shown to teachers)</span></label><textarea id="kn" name="notes" rows="3" placeholder="e.g. Quality assurance observes each teacher at least twice a term and scores these KPIs at the end-of-term appraisal.">{{ k.notes }}</textarea></div>
+      <div><label for="kd">KPI document <span class="hint">(optional — PDF, Word, Excel)</span></label><input id="kd" type="file" name="document">{% if k.document %}<label style="display:flex;gap:.4rem;align-items:center;margin-top:.3rem;font-weight:400"><input type="checkbox" name="drop_document" value="1" style="width:auto"> Remove {{ k.document_name }}</label>{% endif %}</div>
+      <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="published" value="1" style="width:auto" {% if k.published %}checked{% endif %}> Publish to all staff</label>
+      <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="tell" value="1" style="width:auto"> Tell all staff on their notification bell</label>
+      <button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2"></i> Save KPIs</button>
+    </div>
+  </form>
+  <template id="kpiRow"><div class="kpi-row"><input name="name" maxlength="100" aria-label="KPI name"><textarea name="description" rows="2" maxlength="300" aria-label="What you look for"></textarea><input name="weight" type="number" min="0" max="100" value="10" aria-label="Weight"><button type="button" class="fin-btn fin-btn-sm" onclick="this.parentNode.remove()" aria-label="Remove"><i class="bi bi-x"></i></button></div></template>
+  <script>document.getElementById('kpiAdd').addEventListener('click', function () { document.getElementById('kpiRows').appendChild(document.getElementById('kpiRow').content.cloneNode(true)); });</script>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

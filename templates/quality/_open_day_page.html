@@ -1,0 +1,19 @@
+{% comment %}One learner's open-day report (print and parents' view): school, learner, overall picture, each subject, QA's summary.{% endcomment %}
+<div class="od-page">
+  <div class="od-top">
+    {% if school.logo %}<img src="{{ school.logo.url }}" alt="" class="od-logo">{% endif %}
+    <div><div class="od-school">{{ school.name }}</div><div class="od-sub">Learner progress report · {{ term }}</div></div>
+  </div>
+  <div class="od-learner"><b>{{ student.full_name }}</b><span>{{ student.admission_number }} · {{ student.class_assigned.name|default:"" }}</span>
+    {% if rec.overall_label %}<span class="od-band">Overall: {{ rec.overall_label }}{% if rec.trend == 'up' %} · improving{% elif rec.trend == 'down' %} · needs attention{% endif %}</span>{% endif %}</div>
+  <table class="od-tbl"><thead><tr><th>Subject</th><th>Teacher</th><th>Rating</th><th>Progress</th><th>Next step</th></tr></thead><tbody>
+    {% for s in rec.subjects %}<tr><td><b>{{ s.name }}</b></td><td>{{ s.teacher }}</td><td>{{ s.latest.get_rating_display|default:"—" }}{% if s.trend == 'up' %} ↑{% elif s.trend == 'down' %} ↓{% endif %}</td><td>{{ s.latest.progress }}{% if s.latest.conduct %}<div class="od-muted">Attitude: {{ s.latest.conduct }}</div>{% endif %}</td><td>{{ s.latest.target }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="od-muted">No progress reports yet this term.</td></tr>{% endfor %}
+  </tbody></table>
+  {% if report.summary or report.strengths or report.to_improve %}<div class="od-qa">
+    {% if report.summary %}<p><b>Summary:</b> {{ report.summary|linebreaksbr }}</p>{% endif %}
+    {% if report.strengths %}<p><b>Strengths:</b> {{ report.strengths|linebreaksbr }}</p>{% endif %}
+    {% if report.to_improve %}<p><b>To work on:</b> {{ report.to_improve|linebreaksbr }}</p>{% endif %}
+    <p class="od-muted">Quality assurance{% if report.prepared_by %} · {{ report.prepared_by.staff.full_name|default:report.prepared_by.get_full_name }}{% endif %}</p>
+  </div>{% endif %}
+</div>

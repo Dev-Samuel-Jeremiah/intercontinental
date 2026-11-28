@@ -16,4 +16,29 @@
     {% if not own %}<a class="fin-btn" href="{% url 'quality:plan_new' %}?staff={{ b.teacher.pk }}&area=ASSESSMENT&reason=Book+inspection+{{ b.date|date:'j+M+Y' }}%3A+{{ b.overall }}%25"><i class="bi bi-graph-up-arrow"></i> Start a development plan</a>{% endif %}
   </div>
 </div>
+<div class="panel" id="evidence" style="margin-top:1.2rem"><div class="panel-h"><h3><i class="bi bi-images"></i> Evidence</h3><span class="hint">{{ evidence|length }} file{{ evidence|length|pluralize }}</span></div><div class="panel-b">
+  <style>
+    .ev-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:.8rem}
+    .ev{border:1px solid var(--rim);border-radius:12px;overflow:hidden;background:rgba(255,255,255,.02);display:flex;flex-direction:column}
+    .ev a.ev-pic{display:block;aspect-ratio:4/3;background:rgba(0,0,0,.25)}
+    .ev a.ev-pic img{width:100%;height:100%;object-fit:cover;display:block}
+    .ev .ev-file{display:grid;place-items:center;height:100%;font-size:2rem;color:var(--slate)}
+    .ev-b{padding:.5rem .6rem;font-size:.78rem;display:grid;gap:.3rem}
+    .ev-b form{margin:0}
+  </style>
+  {% if evidence %}<div class="ev-grid">{% for e in evidence %}<div class="ev">
+    <a class="ev-pic" href="{% url 'quality:book_evidence' e.pk %}" target="_blank" rel="noopener">{% if e.is_image %}<img src="{% url 'quality:book_evidence' e.pk %}?s=t" alt="{{ e.caption|default:'Book inspection photo' }}" loading="lazy">{% else %}<span class="ev-file"><i class="bi bi-file-earmark-text"></i></span>{% endif %}</a>
+    <div class="ev-b">{% if e.verdict == 'GOOD' %}<span class="chip green"><i class="bi bi-hand-thumbs-up"></i> Good practice</span>{% elif e.verdict == 'CONCERN' %}<span class="chip red"><i class="bi bi-exclamation-triangle"></i> Needs attention</span>{% endif %}
+      {% if e.caption %}<span>{{ e.caption }}</span>{% elif not e.is_image %}<span>{{ e.name }}</span>{% endif %}
+      {% if may_edit %}<form method="post" onsubmit="return confirm('Remove this file?')">{% csrf_token %}<input type="hidden" name="action" value="drop_evidence"><input type="hidden" name="item" value="{{ e.pk }}"><button class="fin-btn fin-btn-sm" type="submit"><i class="bi bi-trash"></i> Remove</button></form>{% endif %}
+    </div></div>{% endfor %}</div>
+  {% else %}<p class="hint" style="margin:0">No photos or files were added to this inspection.</p>{% endif %}
+  {% if may_edit %}<form method="post" enctype="multipart/form-data" class="fin-form" style="margin-top:1rem;display:grid;gap:.55rem">{% csrf_token %}<input type="hidden" name="action" value="evidence">
+    <label style="margin:0"><i class="bi bi-camera"></i> Add photos or files</label>
+    <input type="file" name="evidence" multiple accept="image/*,.pdf,.doc,.docx" required>
+    <div class="row2"><div><input name="caption" maxlength="255" placeholder="What they show"></div>
+    <div><select name="verdict"><option value="">— Shows… —</option>{% for v, l in verdicts %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div></div>
+    <button class="fin-btn fin-btn-gold" type="submit" style="justify-self:start"><i class="bi bi-upload"></i> Add evidence</button>
+  </form>{% endif %}
+</div></div>
 {% endblock %}

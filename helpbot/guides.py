@@ -176,6 +176,8 @@ GUIDES = [
                  'Click **New lesson plan** (or **New lesson note**).',
                  'Choose the **Subject and class**, the **Week** and the **Topic from the scheme of work**.',
                  'Click **Draft with AI** to get a plan in the school’s template, then edit it — or write it yourself.',
+                 'Fill in **Video for this lesson** (its title and link) — every lesson shows the learners a video, '
+                 'and a plan cannot be sent without one.',
                  'Click **Save draft** to keep working later, or **Send for review** when it is ready.',
                  'Quality assurance scores it and either approves it or sends corrections. If they send an improved '
                  'version, open the plan and click **Use this version**.'],
@@ -243,6 +245,71 @@ GUIDES = [
                  'To help the teacher, click **Review and improve with AI**, check the improved plan and click '
                  '**Send to the teacher**.',
                  'Click **Approve** (12 or more out of 15) or **Send back** with a comment.']),
+    Guide('observe_lesson', 'Observe a lesson (video and differentiation)', ['curriculum:observations'],
+          ask=['observe a lesson', 'lesson observation', 'class inspection', 'rate a teacher in class',
+               'was a video shown', 'differentiation in class'],
+          who=('qa', 'hod', 'admin', 'leader'), owner=QA_OFFICE,
+          steps=['Open [[curriculum:observations]] and choose the teacher.',
+                 'Pick the subject, class and date, then answer **Was a video shown to the learners?** — with '
+                 '**No video**, the video line is scored 1 by itself (teachers who show a video are rated higher).',
+                 'Write how the lesson was differentiated — how every learner was carried along.',
+                 'Score each line 1–4, add strengths and what to improve, and save (tick **Share** to send it to '
+                 'the teacher).'],
+          tips=['Video use also counts towards the teacher\'s QA score on the Teacher Quality Report.'],
+          then=['book_inspection', 'lesson_tracker']),
+    Guide('book_inspection', 'Inspect books and add photo evidence', ['quality:books'],
+          ask=['book inspection', 'inspect books', 'exercise book check', 'upload photo of book', 'book evidence',
+               'work scrutiny'],
+          who=('qa', 'hod', 'admin', 'leader'), owner=QA_OFFICE,
+          steps=['Open [[quality:books]] and choose the teacher.',
+                 'Score each line, write the strengths and what to improve.',
+                 'Under **Evidence**, take or choose photos of the books (PDF or Word files work too), say what they '
+                 'show and mark them **Good practice** or **Needs attention**.',
+                 'Save. More photos can be added later on the inspection page.']),
+    Guide('teacher_kpis', 'See the KPIs teachers are appraised on', ['quality:kpis'],
+          ask=['kpi', 'key performance indicators', 'what am i appraised on', 'appraisal criteria', 'set kpis',
+               'upload kpi'],
+          who=('staff',), owner=QA_OFFICE,
+          steps=['Open [[quality:kpis]] to see each KPI (punctuality, dressing, classroom management…), what it looks '
+                 'for and its weight.',
+                 'Quality assurance: change the KPIs on the same page, attach the KPI document if you have one, tick '
+                 '**Publish to all staff** and save.',
+                 'Start an appraisal cycle from there — it uses the KPIs as the things scored.']),
+    Guide('qa_reports', 'Send a report (HOD to QA, QA to the principal)', ['quality:reports'],
+          ask=['send report to qa', 'hod report', 'qa report', 'report to principal', 'report to head of school',
+               'compile reports'],
+          who=('hod', 'qa', 'leader', 'admin'), owner=QA_OFFICE,
+          steps=['Open [[quality:reports]].',
+                 'Heads of department: click **Write my report to QA**, fill in what was done, strengths and concerns '
+                 'and next steps, and **Send report** — it goes to quality assurance.',
+                 'Quality assurance: tick the HODs\' reports and click **Compile the ticked into a QA report** — the '
+                 'draft includes the school\'s quality figures. Add your findings, choose the principal / head of '
+                 'school, and send.',
+                 'The people it goes to open it from their notification bell and can reply.']),
+    Guide('progress_reports', 'Write the 2-weekly learner progress report', ['quality:progress'],
+          ask=['progress report', '2 weekly report', 'two weekly report', 'fortnightly report', 'learner progress',
+               'report on my learners'],
+          who=('teacher', 'form_teacher'), owner=QA_OFFICE,
+          steps=['Open [[quality:progress]]. Your classes and subjects (and your form class) are listed for this '
+                 'fortnight.',
+                 'Click **Write**, rate each learner (Excellent, Good, Fair, Needs support) and write a line on their '
+                 'progress, attitude and next step. **Start from last fortnight** copies the last report to edit.',
+                 'Click **Submit to quality assurance** when every learner is rated — you can still correct it.'],
+          tips=['Quality assurance uses these to prepare each learner\'s report for parents on open day.']),
+    Guide('open_day_reports', 'Prepare open day reports for parents (QA)', ['quality:open_day'],
+          ask=['open day report', 'report for parents open day', 'parents report', 'compile progress'],
+          who=('qa', 'admin', 'leader'), owner=QA_OFFICE,
+          steps=['Check who has sent their 2-weekly reports on [[quality:progress_tracker]].',
+                 'Open [[quality:open_day]] and choose the class.',
+                 'Open each learner: the teachers\' ratings and comments are gathered for you. Write your summary, '
+                 'strengths and what to work on, and **Save and next learner**.',
+                 'Click **Print all** for open day, or **Share written reports with parents** to put them on the '
+                 'parents\' portal.']),
+    Guide('parent_progress', "See my child's progress report", ['quality:open_day_family'],
+          ask=['progress report', 'open day report', 'how is my child doing', 'teacher comments'],
+          who=('parent',), owner='the school office',
+          steps=['Open [[quality:open_day_family]].', 'Each subject shows the rating, the teacher\'s comment and the '
+                 'next step, with the school\'s summary. Click **Print** for a copy.']),
     Guide('upload_scheme', 'Upload a scheme of work (QA)', ['curriculum:scheme_upload'],
           ask=['upload scheme of work', 'upload scheme', 'scheme for teachers'],
           who=('qa', 'admin', 'leader'), owner=QA_OFFICE,
@@ -575,13 +642,13 @@ STARTERS = {
               'fee_desk'],
     'leader': ['approve_results', 'lesson_tracker', 'staff_attendance', 'teacher_classes'],
     'account': ['fee_desk', 'record_payment', 'debtors', 'fee_structures'],
-    'qa': ['review_lesson_plans', 'lesson_tracker', 'upload_scheme', 'class_qr_codes'],
-    'hod': ['review_lesson_plans', 'enter_scores', 'write_lesson_plan'],
+    'qa': ['review_lesson_plans', 'observe_lesson', 'open_day_reports', 'qa_reports'],
+    'hod': ['qa_reports', 'review_lesson_plans', 'book_inspection'],
     'form_teacher': ['take_register', 'class_remarks', 'message_class_parents'],
-    'teacher': ['enter_scores', 'write_lesson_plan', 'set_homework', 'start_lesson_qr', 'online_class'],
+    'teacher': ['enter_scores', 'write_lesson_plan', 'progress_reports', 'teacher_kpis', 'start_lesson_qr'],
     'staff': ['clock_in', 'request_leave', 'change_password'],
     'student': ['student_results', 'student_exams', 'student_online_class', 'student_homework'],
-    'parent': ['parent_results', 'pay_fees', 'parent_online_class', 'meet_teachers'],
+    'parent': ['parent_results', 'pay_fees', 'parent_progress', 'parent_online_class'],
 }
 
 # Who to ask, by where a page sits (when the guide does not say)

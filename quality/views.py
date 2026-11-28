@@ -12,7 +12,7 @@ from django.utils import timezone
 from users.models import Class, Staff, Subject
 
 from . import services as svc
-from .models import AREAS, SCALE, BookCheck, HodReview, QASettings, DevelopmentCheckIn, DevelopmentPlan, Training, TrainingSeat
+from .models import AREAS, SCALE, BookCheck, BookEvidence, HodReview, QASettings, DevelopmentCheckIn, DevelopmentPlan, Training, TrainingSeat
 
 
 def _qa_only(view):
@@ -173,6 +173,12 @@ def book_new(request):
                 strengths=(request.POST.get('strengths') or '').strip(),
                 improvements=(request.POST.get('improvements') or '').strip(),
                 follow_up_on=_date(request.POST.get('follow_up_on')), shared=bool(request.POST.get('shared')))
+            from . import evidence
+            try:
+                evidence.add(b, request.FILES.getlist('evidence'), request.user, request.POST.get('evidence_caption'),
+                             request.POST.get('evidence_verdict'))
+            except evidence.EvidenceError as problem:
+                messages.warning(request, f'The inspection is saved, but some evidence was not added: {problem}')
             if b.shared:
                 svc.tell(t.user, 'Book inspection feedback', f'Your students\' books were inspected: {overall}%.',
                          reverse('quality:book', args=[b.pk]), request.user)
@@ -193,12 +199,57 @@ def book(request, pk):
     own = me is not None and b.teacher_id == me.pk
     if not (_may_inspect(request.user, b.teacher) or b.inspector_id == request.user.pk or (own and b.shared)):
         raise Http404
+    may_edit = not own and (_may_inspect(request.user, b.teacher) or b.inspector_id == request.user.pk)
+    if request.method == 'POST' and may_edit and request.POST.get('action') in ('evidence', 'drop_evidence'):
+        from . import evidence
+        if request.POST['action'] == 'evidence':
+            try:
+                n = evidence.add(b, request.FILES.getlist('evidence'), request.user, request.POST.get('caption'),
+                                 request.POST.get('verdict'))
+                messages.success(request, f'{n} file{"s" if n != 1 else ""} added.' if n else 'Choose a photo or file.')
+            except evidence.EvidenceError as problem:
+                messages.error(request, str(problem))
+        else:
+            item = b.evidence.filter(pk=request.POST.get('item') or 0).first()
+            if item:
+                evidence.remove(item)
+                messages.success(request, 'Removed.')
+        return redirect(reverse('quality:book', args=[b.pk]) + '#evidence')
     if request.method == 'POST' and own and not b.acknowledged_at:
         b.acknowledged_at = timezone.now()
         b.save(update_fields=['acknowledged_at'])
         messages.success(request, 'Thank you — the feedback is marked as read.')
         return redirect('quality:book', pk=b.pk)
-    return render(request, 'quality/book.html', {'b': b, 'own': own, 'scale': dict(SCALE)})
+    return render(request, 'quality/book.html', {'b': b, 'own': own, 'scale': dict(SCALE), 'may_edit': may_edit,
+                                                 'evidence': list(b.evidence.all()),
+                                                 'verdicts': BookEvidence.VERDICTS})
+
+
+@login_required
+def book_evidence(request, pk):
+    """One evidence file (?s=t: the small copy shown in the gallery)."""
+    item = get_object_or_404(BookEvidence.objects.select_related('inspection__teacher'), pk=pk, tenant=request.tenant)
+    b = item.inspection
+    me = svc.staff_of(request.user)
+    own = me is not None and b.teacher_id == me.pk
+    if not (_may_inspect(request.user, b.teacher) or b.inspector_id == request.user.pk or (own and b.shared)):
+        raise Http404
+    handle = None
+    if request.GET.get('s') == 't' and item.is_image:
+        from safety.clock_selfie import thumbnail
+        handle = thumbnail(item.file)
+    try:
+        handle = handle or item.file.open('rb')
+    except (FileNotFoundError, OSError):
+        raise Http404
+    import mimetypes
+    from django.http import FileResponse
+    kind = 'image/jpeg' if request.GET.get('s') == 't' and item.is_image else \
+        (mimetypes.guess_type(item.name or item.file.name)[0] or 'application/octet-stream')
+    response = FileResponse(handle, content_type=kind, as_attachment=not item.is_image and not
+                            (item.name or '').lower().endswith('.pdf'), filename=item.name or None)
+    response['Cache-Control'] = 'private, max-age=86400'
+    return response
 
 
 # ── Heads of department ─────────────────────────────────────────────────────
@@ -504,3 +555,50 @@ def mine(request):
         'books': BookCheck.objects.filter(teacher=me, shared=True).select_related('subject', 'school_class')[:10],
         'seats': TrainingSeat.objects.filter(staff=me).select_related('training').order_by('-training__date')[:12],
         'reviews': HodReview.objects.filter(hod=me, shared=True)[:5], 'today': timezone.localdate()})
+
+
+# ── Key performance indicators ──────────────────────────────────────────────
+
+@login_required
+def kpis(request):
+    """Quality assurance publishes the KPIs teachers are appraised on; every member of staff can read them."""
+    from academics.models import Term
+    from . import kpi
+    if svc.staff_of(request.user) is None and not request.user.is_superuser:
+        return redirect('dashboard:router')
+    editable = kpi.may_edit(request.user)
+    k = kpi.current(request.tenant)
+    if request.method == 'POST' and editable:
+        k = k or kpi.starter(request.tenant)
+        try:
+            kpi.save(k, request.POST, request.FILES, request.user)
+            if k.published:
+                from notifications import services as notes
+                if request.POST.get('tell'):
+                    notes.notify(request.tenant, 'report', 'Teacher KPIs published',
+                                 notes.N.ALL_STAFF, body=f'{k.title}: what you are appraised on this term.',
+                                 url=reverse('quality:kpis'), icon='bullseye', actor=request.user)
+            messages.success(request, 'KPIs saved' + (' and published to staff.' if k.published else
+                                                      ' (not published yet — tick "Publish" for staff to see them).'))
+        except kpi.KPIError as problem:
+            messages.error(request, str(problem))
+        return redirect('quality:kpis')
+    if not editable and not (k and k.published):
+        return render(request, 'quality/kpis.html', {'k': None, 'editable': False})
+    return render(request, 'quality/kpis.html', {
+        'k': k or kpi.starter(request.tenant), 'saved': k is not None, 'editable': editable,
+        'terms': Term.objects.select_related('session').order_by('-start_date')[:9]})
+
+
+@login_required
+def kpi_document(request):
+    from . import kpi
+    k = kpi.current(request.tenant)
+    if not (k and k.document and (k.published or kpi.may_edit(request.user))) or svc.staff_of(request.user) is None \
+            and not request.user.is_superuser:
+        raise Http404
+    from django.http import FileResponse
+    try:
+        return FileResponse(k.document.open('rb'), filename=k.document_name or None)
+    except (FileNotFoundError, OSError):
+        raise Http404

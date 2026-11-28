@@ -177,8 +177,15 @@ def record_observation(teacher, user, data, criteria):
     if not may_observe(user, teacher, subject):
         raise StaffingError(f"You can't observe {teacher.full_name}"
                             + (f' in {subject.name}' if subject else '') + '.')
+    video = data.get('video_shown')
+    if video not in ('yes', 'no'):
+        raise StaffingError('Say whether a video was shown to the learners in this lesson.')
     scores, valid = [], dict(SCALE)
     for i, criterion in enumerate(criteria):
+        if video == 'no' and is_video_criterion(criterion):
+            # No video, no credit: every lesson is expected to show the learners a video
+            scores.append({'criterion': criterion, 'score': 1, 'comment': 'No video was shown in this lesson.'})
+            continue
         raw = data.get(f'score_{i}')
         if raw in (None, ''):
             raise StaffingError(f'Score "{criterion}".')
@@ -202,8 +209,14 @@ def record_observation(teacher, user, data, criteria):
         date=day, subject=subject,
         school_class=Class.objects.filter(tenant_id=teacher.tenant_id, pk=data.get('school_class') or None).first(),
         topic=(data.get('topic') or '').strip()[:200], scores=scores,
+        video_shown=video == 'yes', video_note=(data.get('video_note') or '').strip()[:255],
+        differentiation_note=(data.get('differentiation_note') or '').strip(),
         strengths=(data.get('strengths') or '').strip(), improvements=(data.get('improvements') or '').strip(),
         shared=share, shared_at=timezone.now() if share else None)
+
+
+def is_video_criterion(criterion):
+    return 'video' in (criterion or '').lower()
 
 
 def share(obs):

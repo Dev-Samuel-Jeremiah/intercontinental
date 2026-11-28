@@ -4,6 +4,7 @@ curriculum/views.py
 Departments, schemes of work and syllabus coverage, lesson notes and their
 review, homework, the school calendar, and the family's homework diary.
 """
+import re
 import os
 from datetime import date, timedelta
 
@@ -370,6 +371,8 @@ def note_edit(request, pk=None):
             note.title = (request.POST.get('title') or '').strip()[:200]
             note.objectives = (request.POST.get('objectives') or '').strip()
             note.content = (request.POST.get('content') or '').strip()
+            note.video_title = (request.POST.get('video_title') or '').strip()[:200]
+            note.video_link = _link(request.POST.get('video_link'))
             note.topic = SchemeTopic.objects.filter(pk=request.POST.get('topic') or None,
                                                     scheme__subject=subject, scheme__school_class=school_class,
                                                     scheme__term=term).first()
@@ -435,6 +438,7 @@ def _ai_note_draft(request, note, term, staff):
             out.kind = LessonNote.PLAN
             out.subject, out.school_class, out.week, out.topic = subject, school_class, week, topic
             out.title, out.objectives, out.content = draft['title'], draft['objectives'], draft['content']
+            out.video_title, out.video_link = video_from_plan(draft['content'])
             messages.success(request, "AI lesson plan below, in the school's template — nothing is saved yet. "
                                       'Read it, change what you need, then save.')
             return out
@@ -451,6 +455,29 @@ def _ai_note_draft(request, note, term, staff):
     out.title, out.objectives, out.content = draft['title'], draft['objectives'], draft['content']
     messages.success(request, 'AI draft below — nothing is saved yet. Read it, change what you need, then save.')
     return out
+
+
+def _link(raw):
+    """A web address as typed ('youtube.com/…' becomes 'https://youtube.com/…'); blank if it is not one."""
+    raw = (raw or '').strip()[:500]
+    if raw and not re.match(r'^https?://', raw, re.I):
+        raw = 'https://' + raw
+    return raw if re.match(r'^https?://[^\s/]+\.[^\s]+$', raw, re.I) else ''
+
+
+def video_from_plan(content):
+    """(title, link) of the video in a plan written in the school's template ('Video Title / Topic:' and
+    'Source / Link:' lines)."""
+    title = link = ''
+    for line in (content or '').splitlines():
+        m = re.match(r'\s*video\s*title[^:]*:\s*(.+)', line, re.I)
+        if m and not title:
+            title = m.group(1).strip()[:200]
+        m = re.match(r'\s*source\s*/?\s*link[^:]*:\s*(.+)', line, re.I)
+        if m and not link:
+            found = re.search(r'https?://\S+', m.group(1))
+            link = _link(found.group(0) if found else '')
+    return title, link
 
 
 def _plan_info(request, subject, school_class, term, week, title, topic, staff):

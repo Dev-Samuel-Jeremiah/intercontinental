@@ -1,0 +1,27 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Learner progress tracker{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<style>.pg-weeks{display:flex;gap:.35rem;flex-wrap:wrap;margin-bottom:1rem}.pg-weeks a{padding:.35rem .7rem;border-radius:99px;border:1px solid var(--rim2);color:var(--slate2);text-decoration:none;font-size:.8rem}.pg-weeks a.on{background:var(--champagne);color:#0a1f44;border-color:var(--champagne);font-weight:700}</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Quality assurance · {{ term }}</div>
+  <h1 class="fin-title">Learner progress <em>tracker</em></h1>
+  <p class="fin-sub">Who has sent their 2-weekly learner progress reports — then prepare each learner's report for open day.</p>
+</div><a class="fin-btn fin-btn-gold" href="{% url 'quality:open_day' %}?term={{ term.pk }}"><i class="bi bi-people"></i> Open day reports</a></div>
+{% include "quality/_nav.html" %}
+<div class="pg-weeks">{% for i, a, b in spans %}<a href="?term={{ term.pk }}&amp;f={{ i }}" class="{% if i == n %}on{% endif %}" title="{{ a|date:'j M' }} – {{ b|date:'j M' }}">Fortnight {{ i }}</a>{% endfor %}</div>
+<div class="fin-stats">
+  <a class="fin-stat" href="?term={{ term.pk }}&amp;f={{ n }}&amp;state=done" style="text-decoration:none;color:inherit"><small>Submitted</small><b style="color:var(--green)">{{ counts.done }}</b><span class="hint">of {{ counts.total }}{% if counts.rate is not None %} · {{ counts.rate }}%{% endif %}</span></a>
+  <a class="fin-stat" href="?term={{ term.pk }}&amp;f={{ n }}&amp;state=started" style="text-decoration:none;color:inherit"><small>Started</small><b style="color:var(--amber)">{{ counts.started }}</b><span class="hint">not submitted</span></a>
+  <a class="fin-stat" href="?term={{ term.pk }}&amp;f={{ n }}&amp;state=missing" style="text-decoration:none;color:inherit"><small>Not started</small><b style="color:var(--red)">{{ counts.missing }}</b><span class="hint">{{ starts|date:"j M" }} – {{ ends|date:"j M" }}</span></a>
+</div>
+<div class="panel"><div class="panel-h"><h3><i class="bi bi-list-check"></i> Fortnight {{ n }}{% if state %} · {{ state }}{% endif %}</h3>{% if state %}<a class="fin-btn fin-btn-sm" href="?term={{ term.pk }}&amp;f={{ n }}">Show all</a>{% endif %}</div><div class="panel-b" style="padding:0">
+  <table class="tbl"><thead><tr><th>Teacher</th><th>Class</th><th>Status</th><th></th></tr></thead><tbody>
+  {% for r in rows %}<tr><td class="name">{{ r.teacher.full_name }}</td><td>{{ r.cls.name }} <span class="hint">· {{ r.subject.name|default:"form class" }}</span></td>
+    <td>{% if r.state == 'done' %}<span class="chip green">Submitted {{ r.report.submitted_at|date:"j M" }}</span>{% elif r.state == 'started' %}<span class="chip amber">Started</span>{% else %}<span class="chip red">Not started</span>{% endif %}</td>
+    <td style="text-align:right">{% if r.report %}<a class="fin-btn fin-btn-sm" href="{% url 'quality:progress_view' r.report.pk %}">Open</a>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="4" class="empty">Nothing to show.</td></tr>{% endfor %}
+  </tbody></table>
+</div></div>
+{% endblock %}

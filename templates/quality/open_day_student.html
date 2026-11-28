@@ -1,0 +1,32 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Open day — {{ student.full_name }}{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+{% include "quality/_open_day_styles.html" %}
+<p class="no-print"><a class="fin-btn fin-btn-sm" href="{% url 'quality:open_day' %}?class={{ student.class_assigned_id }}&amp;term={{ term.pk }}"><i class="bi bi-arrow-left"></i> {{ student.class_assigned.name|default:"Open day" }}</a></p>
+<div class="fin-head no-print"><div>
+  <div class="fin-eyebrow">Open day report · {{ term }}</div>
+  <h1 class="fin-title">{{ student.full_name }}</h1>
+  <p class="fin-sub">{{ rec.count }} progress comment{{ rec.count|pluralize }} from the teachers this term.{% if report.shared_at %} <span class="chip green">Shared with the parents {{ report.shared_at|date:"j M" }}</span>{% endif %}</p>
+</div><button class="fin-btn fin-btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> Print</button></div>
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+  <div>
+    {% include "quality/_open_day_page.html" %}
+    {% if rec.subjects %}<div class="panel no-print"><div class="panel-h"><h3><i class="bi bi-clock-history"></i> Every fortnight</h3></div><div class="panel-b" style="padding:0"><table class="tbl"><tbody>
+      {% for s in rec.subjects %}{% for e in s.entries %}<tr><td class="name">{{ s.name }}<div class="hint">fortnight {{ e.report.fortnight }}</div></td><td>{{ e.get_rating_display|default:"—" }}</td><td class="hint">{{ e.progress }}{% if e.target %} · next: {{ e.target }}{% endif %}</td></tr>{% endfor %}{% endfor %}
+    </tbody></table></div></div>{% endif %}
+  </div>
+  <form method="post" class="panel no-print">{% csrf_token %}<input type="hidden" name="term" value="{{ term.pk }}">
+    <div class="panel-h"><h3><i class="bi bi-pencil-square"></i> Your report to the parents</h3></div>
+    <div class="panel-b fin-form">
+      <div><label for="os">Summary</label><textarea id="os" name="summary" rows="5" placeholder="How {{ student.full_name|title }} is doing overall this term…">{{ report.summary|default:'' }}</textarea></div>
+      <div><label for="ost">Strengths</label><textarea id="ost" name="strengths" rows="3">{{ report.strengths|default:'' }}</textarea></div>
+      <div><label for="oti">To work on</label><textarea id="oti" name="to_improve" rows="3">{{ report.to_improve|default:'' }}</textarea></div>
+      <label style="display:flex;gap:.5rem;align-items:center"><input type="checkbox" name="share" value="1" style="width:auto"> Share with the parents now</label>
+      <button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2"></i> Save</button>
+      {% if next_student %}<button class="fin-btn" type="submit" name="next_student" value="{{ next_student }}"><i class="bi bi-arrow-right"></i> Save and next learner</button>{% endif %}
+    </div>
+  </form>
+</div>
+{% endblock %}
