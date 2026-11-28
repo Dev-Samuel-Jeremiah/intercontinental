@@ -1,0 +1,37 @@
+{% load dict_filters %}<!DOCTYPE html><html><head><meta charset="utf-8"><title>Staff attendance</title>
+<style>
+  body { font-family: Arial, Helvetica, sans-serif; font-size: 8pt; color: #111; margin: 0; }
+  .head { border-bottom: 2px solid #0a1f44; padding-bottom: 4px; margin-bottom: 6px; }
+  .head table { width: 100%; border-collapse: collapse; }
+  .head img { height: 40px; }
+  .school { font-size: 14pt; font-weight: bold; color: #0a1f44; }
+  .sub { font-size: 9pt; color: #333; }
+  table.reg { width: 100%; border-collapse: collapse; page-break-inside: auto; }
+  table.reg th, table.reg td { border: 1px solid #b8bfcc; padding: 2px 2px; text-align: center; }
+  table.reg th { background: #0a1f44; color: #fff; font-size: 6.6pt; }
+  table.reg td.nm { text-align: left; white-space: nowrap; font-size: 7.4pt; padding-left: 4px; }
+  table.reg tr { page-break-inside: avoid; }
+  .P { background: #dcfce7; } .L { background: #fef3c7; } .A { background: #fee2e2; } .Lv { background: #dbeafe; } .V { background: #ede9fe; }
+  .tot { font-weight: bold; background: #f3f4f6; }
+  .key { margin-top: 6px; font-size: 7.5pt; color: #333; }
+  .key span { display: inline-block; padding: 1px 6px; margin-right: 6px; border: 1px solid #b8bfcc; }
+  thead { display: table-header-group; }
+</style></head><body>
+<div class="head"><table><tr>
+  <td style="width:48px">{% if school.logo %}<img src="{{ school.logo.url }}" alt="">{% endif %}</td>
+  <td><div class="school">{{ school.name }}</div><div class="sub">Staff attendance register · {{ data.start|date:"j M Y" }} – {{ data.end|date:"j M Y" }} ({{ label }}) · {{ scope }}</div></td>
+  <td style="text-align:right" class="sub">Downloaded {{ data.generated|date:"j M Y, g:i A" }}<br>Due by {{ data.cfg.staff_starts_at|time:"g:i A" }} + {{ data.cfg.staff_late_grace_minutes }} min grace</td>
+</tr></table></div>
+<table class="reg">
+  <thead><tr><th style="text-align:left">Staff member</th>
+    {% for d in data.days %}<th>{{ d|date:"D"|slice:":2" }}<br>{{ d|date:"j" }}</th>{% endfor %}
+    <th>On time</th><th>Late</th><th>Absent</th><th>Leave</th><th>Att. %</th><th>Hours</th></tr></thead>
+  <tbody>
+  {% for r in data.rows %}<tr><td class="nm">{{ r.staff.full_name }}</td>
+    {% for d in data.days %}{% with c=r.days|get_item:d %}{% if c %}{% with code=codes|get_item:c.state %}<td class="{{ code }}">{{ code }}</td>{% endwith %}{% else %}<td></td>{% endif %}{% endwith %}{% endfor %}
+    <td class="tot">{{ r.summary.present }}</td><td class="tot">{{ r.summary.late }}</td><td class="tot">{{ r.summary.absent }}</td><td class="tot">{{ r.summary.leave }}</td>
+    <td class="tot">{% if r.summary.attendance is not None %}{{ r.summary.attendance }}%{% else %}—{% endif %}</td><td class="tot">{{ r.summary.hours }}</td></tr>{% endfor %}
+  </tbody>
+</table>
+<div class="key"><span class="P">P</span>Present on time <span class="L">L</span>Late <span class="A">A</span>Absent <span class="Lv">Lv</span>On approved leave · Attendance % leaves out days on leave.</div>
+</body></html>

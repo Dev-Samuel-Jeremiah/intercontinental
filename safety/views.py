@@ -510,6 +510,115 @@ def staff_attendance(request):
     })
 
 
+def _period(request):
+    """(start, end, label, preset) from ?period=month&month=YYYY-MM (a whole month — what payroll uses),
+    this_week | this_month | last_month | this_term | custom (&start=&end=)."""
+    import calendar as _cal
+    from academics.utils import get_active_term
+    today = timezone.localdate()
+    preset = request.GET.get('period') or 'month'
+    if preset == 'month':
+        try:
+            y, m = (int(x) for x in (request.GET.get('month') or '').split('-')[:2])
+            start = date(y, m, 1)
+        except (ValueError, TypeError):
+            last = today.replace(day=1) - timedelta(days=1)          # default: last month, the one paid for
+            start = last.replace(day=1)
+        end = start.replace(day=_cal.monthrange(start.year, start.month)[1])
+        label = start.strftime('%B %Y') + (' (so far)' if end >= today >= start else '')
+        return start, min(end, today), label, preset
+    if preset == 'this_week':
+        start, end, label = today - timedelta(days=today.weekday()), today, 'This week'
+    elif preset == 'last_month':
+        end = today.replace(day=1) - timedelta(days=1)
+        start, label = end.replace(day=1), end.strftime('%B %Y')
+    elif preset == 'this_term':
+        term = get_active_term()
+        if term and term.start_date:
+            start, end, label = term.start_date, min(term.end_date or today, today), f'{term.name} so far'
+        else:
+            start, end, label = today.replace(day=1), today, 'This month'
+    elif preset == 'custom':
+        try:
+            start = date.fromisoformat(request.GET.get('start') or '')
+            end = date.fromisoformat(request.GET.get('end') or '')
+        except ValueError:
+            start, end = today.replace(day=1), today
+        label = f'{start:%-d %b %Y} – {end:%-d %b %Y}'
+    else:
+        preset, start, end, label = 'this_month', today.replace(day=1), today, today.strftime('%B %Y')
+    return start, end, label, preset
+
+
+def _month_choices(today):
+    """The last 24 months, newest first: (value 'YYYY-MM', label)."""
+    out, d = [], today.replace(day=1)
+    for i in range(24):
+        label = d.strftime('%B %Y') + (' — so far' if i == 0 else ' — for salaries' if i == 1 else '')
+        out.append((d.strftime('%Y-%m'), label))
+        d = (d - timedelta(days=1)).replace(day=1)
+    return out
+
+
+@login_required
+def staff_attendance_download(request):
+    """Download staff attendance for a period: Excel (summary, daily register, clock log), CSV or a PDF register."""
+    if not can_manage(request.user):
+        return _deny(request, 'a school administrator can download staff attendance')
+    from django.http import HttpResponse
+    from users.models import AttendanceSession
+    from . import staff_attendance_export as ex
+    start, end, label, preset = _period(request)
+    who, section = request.GET.get('who') or '', request.GET.get('section') or ''
+    staff = ex.staff_for(request.tenant, start, who, section)
+    scope = ('All staff' if not (who or section) else staff[0].full_name if who and staff
+             else next((s.name for s in AttendanceSession.objects.filter(pk=section or 0)), 'Main working hours')
+             if section else 'All staff')
+    fmt = request.GET.get('format')
+    try:
+        data = ex.build(request.tenant, start, end, staff)
+    except ex.ExportError as problem:
+        messages.error(request, str(problem))
+        data = None
+    if data and fmt:
+        stamp = (data['start'].strftime('%B_%Y') if preset == 'month'
+                 else f'{data["start"]:%Y-%m-%d}_to_{data["end"]:%Y-%m-%d}')
+        from security import services as audit
+        audit.log_event('EXPORT', f'Staff attendance downloaded ({fmt}, {label}, {scope})', request=request,
+                        category='DATA')
+        if fmt == 'xlsx':
+            resp = HttpResponse(ex.to_xlsx(data, request.tenant.name, scope),
+                                content_type='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+            resp['Content-Disposition'] = f'attachment; filename="staff_attendance_{stamp}.xlsx"'
+            return resp
+        if fmt in ('summary', 'daily', 'log'):
+            resp = HttpResponse(ex.to_csv(data, fmt), content_type='text/csv; charset=utf-8')
+            resp['Content-Disposition'] = f'attachment; filename="staff_attendance_{fmt}_{stamp}.csv"'
+            return resp
+        if fmt == 'pdf':
+            from lms_project.pdf import html_to_pdf
+            html = render(request, 'safety/staff_attendance_pdf.html', {
+                'data': data, 'school': request.tenant, 'label': label, 'scope': scope, 'codes': ex.CODES,
+                'is_pdf': True}).content.decode()
+            try:
+                pdf = html_to_pdf(html, **{'page-size': 'A4', 'orientation': 'Landscape', 'margin-top': '8mm',
+                                           'margin-bottom': '8mm', 'margin-left': '6mm', 'margin-right': '6mm',
+                                           'print-media-type': None})
+            except OSError as exc:
+                messages.error(request, f'The PDF could not be made: {exc}')
+            else:
+                resp = HttpResponse(pdf, content_type='application/pdf')
+                resp['Content-Disposition'] = f'attachment; filename="staff_attendance_{stamp}.pdf"'
+                return resp
+    return render(request, 'safety/staff_attendance_download.html', {
+        'data': data, 'label': label, 'preset': preset, 'start': start, 'end': end, 'who': who, 'section': section,
+        'scope': scope, 'all_staff': Staff.objects.filter(tenant=request.tenant).order_by('full_name'),
+        'sections': AttendanceSession.objects.filter(tenant=request.tenant), 'query': request.GET.urlencode(),
+        'presets': [('month', 'A month'), ('this_week', 'This week'), ('this_term', 'This term'),
+                    ('custom', 'Choose dates')],
+        'months': _month_choices(timezone.localdate()), 'month': start.strftime('%Y-%m')})
+
+
 @login_required
 def staff_hours(request):
     """Staff attendance times and working days, set by an administrator."""
