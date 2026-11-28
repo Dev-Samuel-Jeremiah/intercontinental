@@ -1,5 +1,5 @@
 from django.urls import path
-from finance import (views, views_bank, views_billing, views_expenses, views_export,
+from finance import (views, views_bank, views_billing, views_expenses, views_export, views_feedesk,
                      views_recovery, views_shop, views_tax)
 
 app_name = "finance"
@@ -42,6 +42,12 @@ urlpatterns = [
     path("admin/plans/remind/",         views_billing.send_plan_reminders, name="send_plan_reminders"),
     path("admin/debtors/",              views_billing.debtors,            name="debtors"),
     path("admin/debtors/<int:student_id>/", views_billing.debtor_history, name="debtor_history"),
+
+    # Fee desk: a class's fees at a glance, and acting on them
+    path("admin/fee-desk/",                       views_feedesk.fee_desk,         name="fee_desk"),
+    path("admin/fee-desk/student/<int:pk>/",      views_feedesk.fee_desk_student, name="fee_desk_student"),
+    path("admin/fee-desk/act/",                   views_feedesk.fee_desk_act,     name="fee_desk_act"),
+    path("admin/fee-desk/bulk/",                  views_feedesk.fee_desk_bulk,    name="fee_desk_bulk"),
 
     # Money going out
     path("admin/expenses/",             views_expenses.expenses,          name="expenses"),

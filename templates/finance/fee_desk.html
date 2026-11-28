@@ -1,0 +1,190 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Fee Desk{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .fd-period{display:flex;gap:.5rem;flex-wrap:wrap;align-items:end}
+  .fd-period select{padding:.55rem .75rem;border-radius:10px;background:rgba(0,0,0,.28);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.85rem}
+  .fd-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.8rem}
+  .fd-tile{display:block;padding:1rem 1.1rem;border-radius:16px;border:1px solid var(--rim);background:linear-gradient(180deg,rgba(255,255,255,.045),rgba(255,255,255,.015));text-decoration:none;color:inherit;transition:transform .15s,border-color .15s}
+  .fd-tile:hover{transform:translateY(-2px);border-color:var(--champagne-border)}
+  .fd-tile b{display:block;font-size:1.02rem;color:var(--white)}
+  .fd-tile .fd-owe{font-family:var(--serif);font-size:1.45rem;font-weight:700;margin:.35rem 0 .1rem;color:var(--white)}
+  .fd-tile small{color:var(--slate);font-size:.75rem}
+  .fd-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:.55rem 0 .35rem}
+  .fd-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#4ade80)}
+  .fd-todo{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:.7rem;margin-bottom:1.2rem}
+  .fd-todo > div{padding:.85rem 1rem;border-radius:14px;border:1px solid var(--rim);display:flex;gap:.7rem;align-items:flex-start}
+  .fd-todo i.bi{font-size:1.25rem;margin-top:.1rem}
+  .fd-todo b{color:var(--white);display:block}
+  .fd-todo span{font-size:.8rem;color:var(--slate2)}
+  .fd-tools{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;justify-content:space-between;margin-bottom:.8rem}
+  .fd-chips{display:flex;gap:.35rem;flex-wrap:wrap}
+  .fd-chips button{border:1px solid var(--rim2);background:transparent;color:var(--slate2);border-radius:99px;padding:.38rem .8rem;font:inherit;font-size:.78rem;cursor:pointer}
+  .fd-chips button.on{background:var(--champagne);border-color:var(--champagne);color:#0a1f44;font-weight:700}
+  .fd-search{display:flex;align-items:center;gap:.4rem;padding:.45rem .7rem;border-radius:10px;border:1px solid var(--rim2);background:rgba(0,0,0,.2)}
+  .fd-search input{background:none;border:0;color:var(--white);font:inherit;font-size:.85rem;outline:0;width:180px}
+  .fd-row{cursor:pointer}
+  .fd-row td{vertical-align:middle}
+  .fd-who b{color:var(--white);display:block}
+  .fd-who small{color:var(--slate);font-size:.74rem}
+  .fd-mini{height:5px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:.3rem;min-width:70px}
+  .fd-mini i{display:block;height:100%;background:var(--green)}
+  .fd-next{font-size:.79rem;max-width:280px;line-height:1.35}
+  .fd-next.gold{color:var(--gold-ink-lt,var(--champagne-lt))}.fd-next.red{color:var(--red)}.fd-next.amber{color:var(--amber)}.fd-next.green{color:var(--green)}.fd-next.grey{color:var(--slate)}
+  .fd-bulk{position:sticky;bottom:12px;z-index:5;display:none;gap:.5rem;align-items:center;flex-wrap:wrap;padding:.7rem .9rem;margin-top:.8rem;border-radius:14px;background:var(--surface2);border:1px solid var(--champagne-border);box-shadow:var(--shadow)}
+  .fd-bulk.show{display:flex}
+  .fd-modal{position:fixed;inset:0;z-index:1200;display:none;align-items:flex-start;justify-content:center;padding:4vh 16px;background:rgba(3,10,25,.62);backdrop-filter:blur(3px);overflow-y:auto}
+  .fd-modal.show{display:flex}
+  .fd-sheet{width:min(880px,100%);border-radius:20px;background:var(--surface);border:1px solid var(--rim2);box-shadow:0 30px 70px rgba(0,0,0,.5);overflow:hidden}
+  .fd-loading{padding:3rem;text-align:center;color:var(--slate)}
+  .tbl td.num,.tbl th.num{text-align:right;font-variant-numeric:tabular-nums}
+  @media (max-width:760px){
+    .fd-hide-sm{display:none}
+    .fd-search input{width:120px}
+    .fd-modal{padding:0}
+    .fd-sheet{border-radius:0;min-height:100%}
+  }
+</style>
+
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Accounts</div>
+  <h1 class="fin-title">Fee <em>desk</em></h1>
+  <p class="fin-sub">{% if cls %}{{ cls.name }} · {% endif %}{% if term %}{{ term }}{% elif session %}{{ session.name }}{% else %}No active term{% endif %} — who owes, what to do next, and the buttons to do it.</p>
+</div>
+<form method="get" class="fd-period">
+  {% if cls %}<input type="hidden" name="class" value="{{ cls.pk }}">{% endif %}
+  <select name="session" onchange="this.form.submit()" aria-label="Session">{% for s in sessions %}<option value="{{ s.pk }}" {% if session and s.pk == session.pk %}selected{% endif %}>{{ s.name }}</option>{% endfor %}</select>
+  <select name="term" onchange="this.form.submit()" aria-label="Term">{% for t in terms %}<option value="{{ t.pk }}" {% if term and t.pk == term.pk %}selected{% endif %}>{{ t.name }}</option>{% endfor %}</select>
+  <select name="class" onchange="this.form.submit()" aria-label="Class" style="min-width:150px"><option value="">All classes</option>{% for c in classes %}<option value="{{ c.pk }}" {% if cls and c.pk == cls.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+</form></div>
+
+{% if not cls %}
+  <div class="fin-stats">
+    <div class="fin-stat"><small>Fees due this term</small><b>₦{{ school.expected|floatformat:"0g" }}</b><span class="hint">{{ school.students }} students</span></div>
+    <div class="fin-stat"><small>Collected</small><b style="color:var(--green)">₦{{ school.paid|floatformat:"0g" }}</b><span class="hint">{% if school.rate is not None %}{{ school.rate }}% collected{% endif %}</span></div>
+    <div class="fin-stat"><small>Outstanding</small><b style="color:var(--red)">₦{{ school.balance|floatformat:"0g" }}</b><span class="hint">{{ school.owing }} students owe</span></div>
+  </div>
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-grid-3x3-gap"></i> Choose a class</h3><span class="hint">Most owed first</span></div><div class="panel-b">
+    <div class="fd-tiles">
+      {% for t in tiles|dictsortreversed:"balance" %}
+      <a class="fd-tile" href="?class={{ t.cls.pk }}{% if session %}&amp;session={{ session.pk }}{% endif %}{% if term %}&amp;term={{ term.pk }}{% endif %}">
+        <b>{{ t.cls.name }}</b>
+        <div class="fd-owe">₦{{ t.balance|floatformat:"0g" }}</div>
+        <small>{% if t.students %}{{ t.owing }} of {{ t.students }} owe{% else %}no fees or students{% endif %}</small>
+        <div class="fd-bar"><i style="width:{{ t.rate|default:0 }}%"></i></div>
+        <small>{% if t.rate is not None %}{{ t.rate }}% collected · ₦{{ t.paid|floatformat:"0g" }}{% else %}—{% endif %}</small>
+      </a>
+      {% empty %}<p class="empty">No classes yet.</p>{% endfor %}
+    </div>
+  </div></div>
+{% else %}
+  <div class="fin-stats">
+    <div class="fin-stat"><small>Fees due</small><b>₦{{ t.expected|floatformat:"0g" }}</b><span class="hint">{{ t.students }} students</span></div>
+    <div class="fin-stat"><small>Collected</small><b style="color:var(--green)">₦{{ t.paid|floatformat:"0g" }}</b><span class="hint">{% if t.rate is not None %}{{ t.rate }}% of fees{% endif %}</span></div>
+    <div class="fin-stat"><small>Outstanding</small><b style="color:var(--red)">₦{{ t.balance|floatformat:"0g" }}</b><span class="hint">{{ t.none }} nothing paid · {{ t.part }} part-paid</span></div>
+    <div class="fin-stat"><small>In family wallets</small><b style="color:var(--gold-ink-lt,var(--champagne-lt))">₦{{ t.wallets|floatformat:"0g" }}</b><span class="hint">money waiting to be used</span></div>
+  </div>
+
+  <div class="fd-todo">
+    <div style="border-color:var(--champagne-border)"><i class="bi bi-wallet2" style="color:var(--champagne)"></i><div><b>{{ t.to_apply }} can be paid from the wallet</b><span>Money is already in the family wallet — tick them and press <em>Pay from wallets</em>.</span></div></div>
+    <div style="border-color:var(--red-border)"><i class="bi bi-telephone-outbound" style="color:var(--red)"></i><div><b>{{ t.to_chase }} to chase</b><span>Nothing paid, overdue, or a promise that was not kept — remind or call.</span></div></div>
+    <div style="border-color:var(--green-border)"><i class="bi bi-check2-circle" style="color:var(--green)"></i><div><b>{{ t.cleared }} cleared</b><span>Nothing owed this term.</span></div></div>
+    {% if due_soon %}<div style="border-color:var(--amber-border)"><i class="bi bi-calendar-event" style="color:var(--amber)"></i><div><b>{{ due_soon|length }} instalment{{ due_soon|length|pluralize }} due this week</b><span>{% for r, d, amt in due_soon|slice:":3" %}{{ r.student.full_name|truncatewords:2 }} ₦{{ amt|floatformat:"0g" }} on {{ d|date:"j M" }}{% if not forloop.last %}; {% endif %}{% endfor %}</span></div></div>{% endif %}
+  </div>
+
+  <form method="post" action="{% url 'finance:fee_desk_bulk' %}" id="fdBulkForm">{% csrf_token %}
+  <input type="hidden" name="class" value="{{ cls.pk }}">{% if session %}<input type="hidden" name="session" value="{{ session.pk }}">{% endif %}{% if term %}<input type="hidden" name="term" value="{{ term.pk }}">{% endif %}
+  <div class="panel"><div class="panel-b">
+    <div class="fd-tools">
+      <div class="fd-chips" id="fdChips">
+        <button type="button" class="on" data-f="all">All ({{ rows|length }})</button>
+        <button type="button" data-f="none">Nothing paid ({{ t.none }})</button>
+        <button type="button" data-f="part">Part-paid ({{ t.part }})</button>
+        <button type="button" data-f="apply">Wallet can pay ({{ t.to_apply }})</button>
+        <button type="button" data-f="chase">To chase ({{ t.to_chase }})</button>
+        <button type="button" data-f="cleared">Cleared ({{ t.cleared }})</button>
+      </div>
+      <div style="display:flex;gap:.45rem;align-items:center;flex-wrap:wrap">
+        <label class="fd-search"><i class="bi bi-search"></i><input type="search" id="fdQ" placeholder="Find a student…" autocomplete="off"></label>
+        <a class="fin-btn fin-btn-sm" href="?class={{ cls.pk }}{% if session %}&amp;session={{ session.pk }}{% endif %}{% if term %}&amp;term={{ term.pk }}{% endif %}&amp;format=xlsx"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+        <a class="fin-btn fin-btn-sm" href="?{% if session %}session={{ session.pk }}&amp;{% endif %}{% if term %}term={{ term.pk }}{% endif %}"><i class="bi bi-grid"></i> All classes</a>
+      </div>
+    </div>
+    <div style="overflow-x:auto">
+    <table class="tbl" id="fdTable">
+      <thead><tr><th style="width:28px"><input type="checkbox" id="fdAll" aria-label="Tick all shown"></th><th>Student</th><th class="num">Due</th><th class="num fd-hide-sm">Paid</th><th class="num">Balance</th><th class="num fd-hide-sm">Wallet</th><th>Next step</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rows %}{% with step=r.next_step %}
+      <tr class="fd-row" data-id="{{ r.student.pk }}" data-state="{{ r.state }}" data-act="{{ step.2 }}" data-name="{{ r.student.full_name|lower }} {{ r.student.admission_number|lower }}">
+        <td onclick="event.stopPropagation()"><input type="checkbox" name="students" value="{{ r.student.pk }}" class="fd-tick" aria-label="Tick {{ r.student.full_name }}"></td>
+        <td class="fd-who"><b>{{ r.student.full_name }}</b><small>{{ r.student.admission_number }}{% if r.student.parent_phone %} · {{ r.student.parent_phone }}{% endif %}</small></td>
+        <td class="num">₦{{ r.expected|floatformat:"0g" }}</td>
+        <td class="num fd-hide-sm">₦{{ r.paid|floatformat:"0g" }}{% if r.expected %}<div class="fd-mini"><i style="width:{% widthratio r.paid r.expected 100 %}%"></i></div>{% endif %}</td>
+        <td class="num">{% if r.balance > 0 %}<b style="color:{% if r.state == 'none' %}var(--red){% else %}var(--amber){% endif %}">₦{{ r.balance|floatformat:"0g" }}</b>{% else %}<span class="chip green">Cleared</span>{% endif %}</td>
+        <td class="num fd-hide-sm">{% if r.wallet_balance > 0 %}<span style="color:var(--gold-ink-lt,var(--champagne-lt))">₦{{ r.wallet_balance|floatformat:"0g" }}</span>{% else %}<span class="hint">₦0</span>{% endif %}</td>
+        <td><div class="fd-next {{ step.1 }}">{{ step.0 }}</div></td>
+        <td style="text-align:right"><button type="button" class="fin-btn fin-btn-sm fin-btn-gold fd-open" data-id="{{ r.student.pk }}">Open</button></td>
+      </tr>{% endwith %}
+      {% empty %}<tr><td colspan="8" class="empty">No students in {{ cls.name }}.</td></tr>{% endfor %}
+      <tr id="fdNone" hidden><td colspan="8" class="empty">No students match.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </div></div>
+  <div class="fd-bulk" id="fdBulk">
+    <b id="fdCount" style="color:var(--white)">0 ticked</b>
+    {% if can_move_money %}<button class="fin-btn fin-btn-sm fin-btn-gold" name="action" value="pay" onclick="return confirm('Pay what each family wallet can towards the fees of the students ticked?')"><i class="bi bi-wallet2"></i> Pay from wallets</button>{% endif %}
+    <button class="fin-btn fin-btn-sm" name="action" value="remind" onclick="return confirm('Send a fee reminder to the parents of the students ticked?')"><i class="bi bi-bell"></i> Remind parents</button>
+    <button type="button" class="fin-btn fin-btn-sm" id="fdClear">Clear</button>
+  </div>
+  </form>
+{% endif %}
+
+<div class="fd-modal" id="fdModal" role="dialog" aria-modal="true" aria-label="Student fees"><div class="fd-sheet" id="fdSheet"><div class="fd-loading">Loading…</div></div></div>
+
+<script>
+(function () {
+  const modal = document.getElementById('fdModal'), sheet = document.getElementById('fdSheet');
+  const base = '{% url "finance:fee_desk_student" 0 %}', period = '{% if session %}session={{ session.pk }}&{% endif %}{% if term %}term={{ term.pk }}{% endif %}';
+  function openStudent(id) {
+    sheet.innerHTML = '<div class="fd-loading">Loading…</div>';
+    modal.classList.add('show'); document.body.style.overflow = 'hidden';
+    fetch(base.replace('/0/', '/' + id + '/') + '?' + period, {credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
+      .then(r => r.ok ? r.text() : Promise.reject())
+      .then(html => { sheet.innerHTML = html; const f = sheet.querySelector('[autofocus]'); if (f) f.focus(); history.replaceState(null, '', setOpen(id)); })
+      .catch(() => { sheet.innerHTML = '<div class="fd-loading">Could not load this student. Try again.</div>'; });
+  }
+  function setOpen(id) { const u = new URL(location.href); if (id) u.searchParams.set('open', id); else u.searchParams.delete('open'); return u.toString(); }
+  function close() { modal.classList.remove('show'); document.body.style.overflow = ''; history.replaceState(null, '', setOpen(null)); }
+  modal.addEventListener('click', e => { if (e.target === modal || e.target.closest('[data-close]')) close(); });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && modal.classList.contains('show')) close(); });
+  document.querySelectorAll('.fd-row').forEach(tr => tr.addEventListener('click', () => openStudent(tr.dataset.id)));
+  sheet.addEventListener('click', e => { const o = e.target.closest('[data-open]'); if (o) { e.preventDefault(); openStudent(o.dataset.open); } });
+  {% if open %}openStudent('{{ open|escapejs }}');{% endif %}
+
+  // Filters, search and ticking
+  const rows = [...document.querySelectorAll('.fd-row')], none = document.getElementById('fdNone');
+  const q = document.getElementById('fdQ'); let filter = 'all';
+  const tests = {all: () => true, none: r => r.dataset.state === 'none', part: r => r.dataset.state === 'part',
+                 cleared: r => r.dataset.state === 'cleared', apply: r => r.dataset.act === 'apply',
+                 chase: r => r.dataset.act === 'remind' || r.dataset.act === 'follow'};
+  function apply() {
+    const term = (q && q.value || '').trim().toLowerCase(); let shown = 0;
+    rows.forEach(r => { const ok = tests[filter](r) && (!term || r.dataset.name.includes(term)); r.hidden = !ok; if (ok) shown++; });
+    if (none) none.hidden = shown > 0 || !rows.length;
+  }
+  const chips = document.getElementById('fdChips');
+  if (chips) chips.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return;
+    chips.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); filter = b.dataset.f; apply(); });
+  if (q) q.addEventListener('input', apply);
+  const ticks = [...document.querySelectorAll('.fd-tick')], bulk = document.getElementById('fdBulk'), count = document.getElementById('fdCount');
+  function refresh() { const n = ticks.filter(t => t.checked).length; if (bulk) { bulk.classList.toggle('show', n > 0); count.textContent = n + ' ticked'; } }
+  ticks.forEach(t => t.addEventListener('change', refresh));
+  const all = document.getElementById('fdAll');
+  if (all) all.addEventListener('change', () => { ticks.forEach(t => { if (!t.closest('tr').hidden) t.checked = all.checked; }); refresh(); });
+  const clear = document.getElementById('fdClear');
+  if (clear) clear.addEventListener('click', () => { ticks.forEach(t => t.checked = false); if (all) all.checked = false; refresh(); });
+})();
+</script>
+{% endblock %}

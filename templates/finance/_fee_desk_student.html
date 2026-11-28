@@ -1,0 +1,151 @@
+{% comment %}The Fee Desk window for one student: what is owed, the family wallet, and the buttons to act.{% endcomment %}
+{% with s=r.student step=r.next_step %}
+<style>
+  .fs-head{display:flex;gap:.9rem;align-items:flex-start;padding:1.1rem 1.2rem;background:linear-gradient(135deg,#0a1f44,#16336b);color:#fff}
+  .fs-head h2{margin:0;font-size:1.15rem}
+  .fs-head small{display:block;color:rgba(255,255,255,.72);font-size:.8rem;margin-top:.15rem}
+  .fs-x{margin-left:auto;width:36px;height:36px;border-radius:10px;border:0;background:rgba(255,255,255,.1);color:#fff;cursor:pointer;font-size:1rem;flex:0 0 auto}
+  .fs-body{padding:1.1rem 1.2rem 1.3rem;display:grid;gap:1rem}
+  .fs-nums{display:grid;grid-template-columns:repeat(4,1fr);gap:.6rem}
+  .fs-nums div{padding:.7rem .8rem;border-radius:12px;border:1px solid var(--rim);background:rgba(255,255,255,.03)}
+  .fs-nums small{display:block;font-size:.66rem;letter-spacing:.8px;text-transform:uppercase;color:var(--slate)}
+  .fs-nums b{font-size:1.15rem;font-variant-numeric:tabular-nums}
+  .fs-step{padding:.75rem .9rem;border-radius:12px;border:1px solid var(--champagne-border);background:var(--champagne-dim);font-size:.9rem;color:var(--white);display:flex;gap:.55rem;align-items:center}
+  .fs-step.red{border-color:var(--red-border);background:var(--red-dim)}.fs-step.green{border-color:var(--green-border);background:var(--green-dim)}.fs-step.amber{border-color:var(--amber-border);background:var(--amber-dim)}
+  .fs-grid{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+  .fs-card{border:1px solid var(--rim);border-radius:14px;padding:.9rem 1rem;background:rgba(255,255,255,.02)}
+  .fs-card h4{margin:0 0 .6rem;font-size:.88rem;display:flex;gap:.45rem;align-items:center;color:var(--white)}
+  .fs-card h4 i{color:var(--gold-ink-lt,var(--champagne-lt))}
+  .fs-form{display:grid;gap:.55rem}
+  .fs-form .row2{gap:.55rem}
+  .fs-form label{display:block;font-size:.72rem;font-weight:600;color:var(--slate2);margin-bottom:.2rem}
+  .fs-form input,.fs-form select,.fs-form textarea{width:100%;padding:.55rem .7rem;border-radius:9px;background:rgba(0,0,0,.28);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.86rem}
+  .fs-check{display:flex;gap:.45rem;align-items:center;font-size:.8rem;color:var(--slate2)}
+  .fs-check input{width:auto}
+  .fs-act{font-size:.78rem;color:var(--slate2);display:flex;justify-content:space-between;gap:.5rem;padding:.35rem 0;border-bottom:1px solid var(--rim)}
+  .fs-act:last-child{border-bottom:0}
+  .fs-links{display:flex;gap:.45rem;flex-wrap:wrap}
+  @media (max-width:720px){.fs-nums{grid-template-columns:1fr 1fr}.fs-grid{grid-template-columns:1fr}}
+</style>
+<div class="fs-head">
+  <div class="sa-av" style="width:44px;height:44px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,#f9e27a,#f4d21f);color:#0a1f44;font-weight:800;font-size:1.1rem;flex:0 0 auto">{{ s.full_name|slice:":1" }}</div>
+  <div style="min-width:0">
+    <h2>{{ s.full_name }}</h2>
+    <small>{{ s.admission_number }} · {{ s.class_assigned.name|default:"No class" }} · {{ term|default:"" }}</small>
+    <small>{{ s.parent_name|default:"Parent" }}{% if s.parent_phone %} · <a href="tel:{{ s.parent_phone }}" style="color:#f9e27a">{{ s.parent_phone }}</a> · <a href="https://wa.me/{{ s.parent_phone|cut:' '|cut:'+' }}" target="_blank" rel="noopener" style="color:#86efac">WhatsApp</a>{% endif %}</small>
+  </div>
+  <button type="button" class="fs-x" data-close aria-label="Close"><i class="bi bi-x-lg"></i></button>
+</div>
+<div class="fs-body">
+  <div class="fs-nums">
+    <div><small>Fees due</small><b>₦{{ r.expected|floatformat:"0g" }}</b></div>
+    <div><small>Paid</small><b style="color:var(--green)">₦{{ r.paid|floatformat:"0g" }}</b></div>
+    <div><small>Balance</small><b style="color:{% if r.balance > 0 %}var(--red){% else %}var(--green){% endif %}">₦{{ r.balance|floatformat:"0g" }}</b></div>
+    <div><small>Family wallet</small><b style="color:var(--gold-ink-lt,var(--champagne-lt))">₦{{ r.wallet_balance|floatformat:"2g" }}</b></div>
+  </div>
+  <div class="fs-step {{ step.1 }}"><i class="bi bi-signpost-2"></i><span><b>Next step:</b> {{ step.0 }}</span></div>
+
+  <div class="fs-card" style="padding:0;overflow:hidden">
+    <table class="tbl" style="margin:0">
+      <thead><tr><th>Fee</th><th class="num">Amount</th><th class="num">Paid</th><th class="num">Balance</th><th></th></tr></thead>
+      <tbody>
+      {% for l in r.fees %}
+      <tr>
+        <td><b style="color:var(--white)">{{ l.fee.name }}</b>{% if l.fee.due_date %}<div class="hint">due {{ l.fee.due_date|date:"j M Y" }}{% if l.balance > 0 and l.fee.due_date < today %} · <span style="color:var(--red)">overdue</span>{% endif %}</div>{% endif %}</td>
+        <td class="num">₦{{ l.fee.amount|floatformat:"0g" }}</td>
+        <td class="num">₦{{ l.paid|floatformat:"0g" }}</td>
+        <td class="num">{% if l.status == 'WAIVED' %}<span class="chip">Waived</span>{% elif l.balance > 0 %}<b style="color:var(--amber)">₦{{ l.balance|floatformat:"0g" }}</b>{% else %}<span class="chip green">Paid</span>{% endif %}</td>
+        <td style="text-align:right">{% if l.balance > 0 and can_move_money and r.wallet_balance > 0 %}
+          <form method="post" action="{% url 'finance:fee_desk_act' %}" style="display:inline">{% csrf_token %}
+            <input type="hidden" name="action" value="pay"><input type="hidden" name="student" value="{{ s.pk }}"><input type="hidden" name="fee" value="{{ l.fee.pk }}">
+            {% if session %}<input type="hidden" name="session" value="{{ session.pk }}">{% endif %}{% if term %}<input type="hidden" name="term" value="{{ term.pk }}">{% endif %}
+            <button class="fin-btn fin-btn-sm" title="Pay this fee from the family wallet ({% if r.wallet_balance < l.balance %}part payment{% else %}in full{% endif %})"><i class="bi bi-wallet2"></i> Pay</button>
+          </form>{% endif %}</td>
+      </tr>
+      {% empty %}<tr><td colspan="5" class="empty" style="padding:1.2rem">No fees set for {{ s.class_assigned.name|default:"this class" }} this term.</td></tr>{% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="fs-grid">
+    {% if can_move_money %}
+    <div class="fs-card">
+      <h4><i class="bi bi-cash-coin"></i> Receive money</h4>
+      <form method="post" action="{% url 'finance:fee_desk_act' %}" class="fs-form">{% csrf_token %}
+        <input type="hidden" name="action" value="fund"><input type="hidden" name="student" value="{{ s.pk }}">
+        {% if session %}<input type="hidden" name="session" value="{{ session.pk }}">{% endif %}{% if term %}<input type="hidden" name="term" value="{{ term.pk }}">{% endif %}
+        <div class="row2">
+          <div><label for="fs-amt">Amount (₦)</label><input id="fs-amt" name="amount" inputmode="decimal" required placeholder="{% if r.balance > 0 %}{{ r.balance|floatformat:"0g" }}{% else %}0{% endif %}" autofocus></div>
+          <div><label for="fs-m">How it was paid</label><select id="fs-m" name="method">{% for v, l in methods %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+        </div>
+        <div><label for="fs-ref">Reference / teller no. (optional)</label><input id="fs-ref" name="reference" maxlength="60"></div>
+        <label class="fs-check"><input type="checkbox" name="apply" value="1" {% if r.balance > 0 %}checked{% endif %}> Use it to pay the fees owed now</label>
+        <button class="fin-btn fin-btn-gold" onclick="return confirm('Record this money for {{ s.full_name|escapejs }}?')"><i class="bi bi-check2-circle"></i> Record payment</button>
+      </form>
+    </div>
+    <div class="fs-card">
+      <h4><i class="bi bi-wallet2"></i> Pay from the family wallet</h4>
+      {% if r.balance > 0 and r.wallet_balance > 0 %}
+      <form method="post" action="{% url 'finance:fee_desk_act' %}" class="fs-form">{% csrf_token %}
+        <input type="hidden" name="action" value="pay"><input type="hidden" name="student" value="{{ s.pk }}">
+        {% if session %}<input type="hidden" name="session" value="{{ session.pk }}">{% endif %}{% if term %}<input type="hidden" name="term" value="{{ term.pk }}">{% endif %}
+        <div><label for="fs-pay">Amount (₦) — blank pays all the wallet can</label><input id="fs-pay" name="amount" inputmode="decimal" placeholder="{% if r.wallet_balance < r.balance %}{{ r.wallet_balance|floatformat:"0g" }}{% else %}{{ r.balance|floatformat:"0g" }}{% endif %}"></div>
+        <p class="hint" style="margin:0">Pays the oldest fees first; part payments are fine.{% if r.plan %} The payment plan is updated too.{% endif %}</p>
+        <button class="fin-btn fin-btn-gold" onclick="return confirm('Pay from the family wallet for {{ s.full_name|escapejs }}?')"><i class="bi bi-wallet2"></i> Pay fees from wallet</button>
+      </form>
+      {% elif r.balance <= 0 %}<p class="hint" style="margin:0">Nothing owed this term.{% if r.wallet_balance > 0 %} ₦{{ r.wallet_balance|floatformat:"0g" }} stays in the wallet for later.{% endif %}</p>
+      {% else %}<p class="hint" style="margin:0">The family wallet is empty. Record money received first (left), with "Use it to pay the fees owed now" ticked.</p>{% endif %}
+    </div>
+    {% endif %}
+    <div class="fs-card">
+      <h4><i class="bi bi-bell"></i> Remind the parents</h4>
+      {% if r.balance > 0 %}
+      <form method="post" action="{% url 'finance:fee_desk_act' %}" class="fs-form">{% csrf_token %}
+        <input type="hidden" name="action" value="remind"><input type="hidden" name="student" value="{{ s.pk }}">
+        {% if session %}<input type="hidden" name="session" value="{{ session.pk }}">{% endif %}{% if term %}<input type="hidden" name="term" value="{{ term.pk }}">{% endif %}
+        <p class="hint" style="margin:0">Sends ₦{{ r.balance|floatformat:"0g" }} owed, fee by fee, to the parents' app (notification bell){% if s.parent_phone %}, by SMS{% endif %}{% if s.parent_email %} and by email{% endif %}.</p>
+        <button class="fin-btn"><i class="bi bi-send"></i> Send reminder</button>
+      </form>
+      {% else %}<p class="hint" style="margin:0">Nothing to remind about.</p>{% endif %}
+    </div>
+    <div class="fs-card">
+      <h4><i class="bi bi-telephone"></i> Note a call or promise</h4>
+      <form method="post" action="{% url 'finance:fee_desk_act' %}" class="fs-form">{% csrf_token %}
+        <input type="hidden" name="action" value="follow"><input type="hidden" name="student" value="{{ s.pk }}">
+        {% if session %}<input type="hidden" name="session" value="{{ session.pk }}">{% endif %}{% if term %}<input type="hidden" name="term" value="{{ term.pk }}">{% endif %}
+        <div class="row2">
+          <div><label for="fs-cm">How</label><select id="fs-cm" name="method">{% for v, l in contact_methods %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+          <div><label for="fs-co">What they said</label><select id="fs-co" name="outcome">{% for v, l in outcomes %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select></div>
+        </div>
+        <div class="row2">
+          <div><label for="fs-pd">Will pay by</label><input id="fs-pd" type="date" name="promise_date"></div>
+          <div><label for="fs-pa">Amount promised (₦)</label><input id="fs-pa" name="amount_promised" inputmode="decimal"></div>
+        </div>
+        <div><label for="fs-n">Note</label><input id="fs-n" name="note" maxlength="300"></div>
+        <button class="fin-btn"><i class="bi bi-journal-plus"></i> Save note</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="fs-grid">
+    <div class="fs-card">
+      <h4><i class="bi bi-clock-history"></i> Wallet activity</h4>
+      {% for x in activity %}<div class="fs-act"><span>{{ x.created_at|date:"j M, g:i A" }} · {{ x.description|truncatechars:48 }}</span><b style="color:{% if x.txn_type == 'CREDIT' %}var(--green){% else %}var(--red){% endif %}">{% if x.txn_type == 'CREDIT' %}+{% else %}−{% endif %}₦{{ x.amount|floatformat:"0g" }}</b></div>
+      {% empty %}<p class="hint" style="margin:0">No wallet activity yet.</p>{% endfor %}
+    </div>
+    <div class="fs-card">
+      <h4><i class="bi bi-info-circle"></i> Plan, follow-up and family</h4>
+      {% if r.plan %}<p style="margin:0 0 .4rem;font-size:.83rem">Payment plan: ₦{{ r.plan.balance|floatformat:"0g" }} left{% if r.next_instalment %}; next ₦{{ r.next_instalment.balance|floatformat:"0g" }} due {{ r.next_instalment.due_date|date:"j M" }}{% endif %}.</p>{% endif %}
+      {% if r.last_contact %}<p style="margin:0 0 .4rem;font-size:.83rem">Last follow-up {{ r.last_contact.created_at|date:"j M" }}: {{ r.last_contact.get_outcome_display }}{% if r.last_contact.promise_date %} (by {{ r.last_contact.promise_date|date:"j M" }}){% endif %}{% if r.last_contact.note %} — {{ r.last_contact.note|truncatechars:80 }}{% endif %}</p>{% endif %}
+      {% if siblings %}<p style="margin:.2rem 0 .3rem;font-size:.8rem" class="hint">Brothers and sisters (same wallet):</p>
+        {% for sib in siblings %}<div class="fs-act"><a href="#" data-open="{{ sib.student.pk }}" style="color:var(--white)">{{ sib.student.full_name }} · {{ sib.student.class_assigned.name|default:"" }}</a><b style="color:{% if sib.balance > 0 %}var(--amber){% else %}var(--green){% endif %}">{% if sib.balance > 0 %}₦{{ sib.balance|floatformat:"0g" }} owed{% else %}cleared{% endif %}</b></div>{% endfor %}{% endif %}
+      {% if not r.plan and not r.last_contact and not siblings %}<p class="hint" style="margin:0">No payment plan, follow-ups or brothers and sisters on record.</p>{% endif %}
+      <div class="fs-links" style="margin-top:.7rem">
+        <a class="fin-btn fin-btn-sm" href="{% url 'finance:admin_student_wallet_id' s.pk %}"><i class="bi bi-person-vcard"></i> Full account</a>
+        <a class="fin-btn fin-btn-sm" href="{% url 'finance:payment_plans' %}"><i class="bi bi-calendar3"></i> Payment plans</a>
+        <a class="fin-btn fin-btn-sm" href="{% url 'finance:debtor_history' s.pk %}"><i class="bi bi-journal-text"></i> Follow-up history</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endwith %}

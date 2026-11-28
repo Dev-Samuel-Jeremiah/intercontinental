@@ -478,6 +478,21 @@ GUIDES = [
           steps=['Open [[finance:admin_pay_on_behalf]].', 'Choose the student and click **Load Student**.',
                  'Under the outstanding fees, click **Pay** on the fee — the money is taken from the family wallet, so '
                  'top it up first if the parent paid cash or by transfer.', 'Print the receipt.']),
+    Guide('fee_desk', 'See who owes in a class and take payments (Fee Desk)', ['finance:fee_desk'],
+          ask=['fee desk', 'students owing in a class', 'defaulters in a class', 'who has not paid', 'fund wallet',
+               'part payment', 'unfinished payment', 'pay fees from wallet', 'collect fees class'],
+          who=('admin', 'account'), owner=ACCOUNTS,
+          steps=['Open [[finance:fee_desk]] and choose the class (the tiles show the classes that owe most first).',
+                 'Each student shows what is due, paid, the balance, the family wallet and the **Next step**. Use the '
+                 'buttons at the top to show only **Nothing paid**, **Part-paid**, **Wallet can pay** or **To chase**.',
+                 'Click a student to open their window: **Record payment** puts cash, transfer or POS money into the '
+                 'family wallet (tick **Use it to pay the fees owed now**), **Pay fees from wallet** pays all or one '
+                 'fee (part payments are fine), **Send reminder** tells the parents, **Save note** records a call or '
+                 'promise.',
+                 'To act on many at once, tick them and press **Pay from wallets** or **Remind parents**.'],
+          tips=['Only staff allowed to approve payments can take or pay money; other finance staff can remind and '
+                'note calls.'],
+          then=['debtors', 'record_payment']),
     Guide('debtors', 'See who owes fees and remind them', ['finance:debtors'],
           ask=['debtors', 'who owes', 'outstanding fees', 'fee reminder', 'unpaid fees'],
           who=('admin', 'account'), owner=ACCOUNTS,
@@ -557,9 +572,9 @@ BY_ID = {g.id: g for g in GUIDES}
 # The questions offered when Ask Me opens, per kind of user (guide ids)
 STARTERS = {
     'admin': ['register_student', 'publish_results', 'login_slips', 'download_staff_attendance', 'permissions',
-              'record_payment'],
+              'fee_desk'],
     'leader': ['approve_results', 'lesson_tracker', 'staff_attendance', 'teacher_classes'],
-    'account': ['record_payment', 'debtors', 'fee_structures', 'download_staff_attendance'],
+    'account': ['fee_desk', 'record_payment', 'debtors', 'fee_structures'],
     'qa': ['review_lesson_plans', 'lesson_tracker', 'upload_scheme', 'class_qr_codes'],
     'hod': ['review_lesson_plans', 'enter_scores', 'write_lesson_plan'],
     'form_teacher': ['take_register', 'class_remarks', 'message_class_parents'],
