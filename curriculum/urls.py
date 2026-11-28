@@ -7,6 +7,7 @@ app_name = 'curriculum'
 urlpatterns = [
     path('', views.home, name='home'),
     path('allocation/', views.allocation, name='allocation'),
+    path('teachers-and-classes/', views.teacher_classes, name='teacher_classes'),
     path('departments/', views.departments, name='departments'),
     path('schemes/', views.schemes, name='schemes'),
     path('schemes/<int:pk>/', views.scheme, name='scheme'),

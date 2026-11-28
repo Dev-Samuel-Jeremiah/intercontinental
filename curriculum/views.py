@@ -391,6 +391,17 @@ def note_edit(request, pk=None):
     topics = (SchemeTopic.objects.filter(tenant=request.tenant, scheme__term=term)
               .select_related('scheme__subject', 'scheme__school_class') if term else [])
     default_kind = request.GET.get('kind') if request.GET.get('kind') in dict(LessonNote.KINDS) else LessonNote.NOTE
+    if note is None and request.GET.get('subject') and request.GET.get('class') and term:
+        # Opened from the dashboard's "Lesson plans this week" card: class, subject, week and topic filled in
+        try:
+            pre_week = max(1, min(16, int(request.GET.get('week') or week)))
+        except ValueError:
+            pre_week = week
+        topic = SchemeTopic.objects.filter(pk=request.GET.get('topic') or 0, scheme__term=term).first()
+        note = LessonNote(kind=default_kind, subject_id=int(request.GET['subject']) if request.GET['subject'].isdigit()
+                          else None, school_class_id=int(request.GET['class']) if request.GET['class'].isdigit() else None,
+                          week=pre_week, topic=topic, title=topic.topic if topic else '')
+        week = pre_week
     plan = (note.kind if note else default_kind) == LessonNote.PLAN
     return render(request, 'curriculum/note_edit.html', {
         'note': note, 'term': term, 'pairs': pairs, 'week': note.week if note else week, 'topics': topics,
@@ -767,6 +778,57 @@ def school_calendar(request):
 # ─────────────────────────────────────────────────────────────────────────────
 # Who teaches what
 # ─────────────────────────────────────────────────────────────────────────────
+
+@login_required
+def teacher_classes(request):
+    """Teachers & Classes: every teacher with the classes and subjects they teach and their form classes; or each
+    class with its form teacher and the teacher of each subject (gaps shown). Searchable, printable, downloadable."""
+    from . import allocation as alloc
+    if not can_manage(request.user):
+        return _deny(request, 'administrators can see every teacher and their classes')
+    view = 'class' if request.GET.get('view') == 'class' else 'teacher'
+    q = (request.GET.get('q') or '').strip().lower()
+    cls_id = request.GET.get('class') or ''
+    teachers = alloc.by_teacher(request.tenant)
+    rows = teachers['rows']
+    classes = alloc.by_class(request.tenant)
+    if q:
+        rows = [r for r in rows if q in r['staff'].full_name.lower()
+                or any(q in c['school_class'].name.lower() or any(q in s.name.lower() for s in c['subjects'])
+                       for c in r['classes'])]
+        classes = [c for c in classes if q in c['school_class'].name.lower()
+                   or any(q in t.full_name.lower() for r in c['subjects'] for t in r['teachers'])
+                   or any(q in t.full_name.lower() for t in c['form_teachers'])]
+    if cls_id.isdigit():
+        rows = [r for r in rows if any(str(c['school_class'].pk) == cls_id for c in r['classes'])
+                or any(str(c.pk) == cls_id for c in r['form_classes'])]
+        classes = [c for c in classes if str(c['school_class'].pk) == cls_id]
+    fmt = request.GET.get('format')
+    if fmt in ('csv', 'xlsx'):
+        from analytics.export import respond
+        if view == 'teacher':
+            head = ['Teacher', 'Role', 'Form class', 'Class', 'Subjects', 'Periods a week']
+            data = []
+            for r in rows:
+                forms = ', '.join(c.name for c in r['form_classes'])
+                for c in r['classes'] or [{'school_class': None, 'subjects': []}]:
+                    data.append([r['staff'].full_name, r['staff'].get_role_display(), forms,
+                                 c['school_class'].name if c['school_class'] else '',
+                                 ', '.join(s.name for s in c['subjects']), r['periods'] if r['periods'] is not None else ''])
+        else:
+            head = ['Class', 'Form teacher', 'Subject', 'Teacher']
+            data = [[c['school_class'].name, ', '.join(t.full_name for t in c['form_teachers']), s['subject'].name,
+                     ', '.join(t.full_name for t in s['teachers']) or 'NO TEACHER']
+                    for c in classes for s in c['subjects']]
+        return respond(fmt, 'Teachers and classes' if view == 'teacher' else 'Classes and teachers', head, data,
+                       request.tenant.name)
+    return render(request, 'curriculum/teacher_classes.html', {
+        'view': view, 'rows': rows, 'classes': classes, 'has_timetable': teachers['has_timetable'], 'q': request.GET.get('q') or '',
+        'class_id': cls_id, 'all_classes': Class.objects.filter(tenant=request.tenant).order_by('name'),
+        'gaps': sum(c['gaps'] for c in alloc.by_class(request.tenant)),
+        'teaching': sum(1 for r in teachers['rows'] if r['classes']),
+        'query': request.GET.urlencode()})
+
 
 @login_required
 def allocation(request):

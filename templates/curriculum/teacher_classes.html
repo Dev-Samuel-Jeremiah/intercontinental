@@ -1,0 +1,81 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Teachers & Classes{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .tc-tabs{display:inline-flex;gap:.3rem;padding:.25rem;border-radius:12px;border:1px solid var(--rim2);background:rgba(0,0,0,.15)}
+  .tc-tabs a{padding:.45rem .95rem;border-radius:9px;font-size:.84rem;font-weight:600;color:var(--slate2);text-decoration:none}
+  .tc-tabs a.on{background:#f4d21f;color:#0a1f44}
+  .tc-bar{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin:1rem 0}
+  .tc-bar form{display:flex;gap:.5rem;flex-wrap:wrap;flex:1;min-width:260px}
+  .tc-bar input,.tc-bar select{padding:.6rem .8rem;border-radius:10px;border:1px solid var(--rim2);background:rgba(0,0,0,.28);color:var(--white);font:inherit;font-size:.86rem}
+  .tc-bar input{flex:1;min-width:180px}
+  .tc-bar select option{background:var(--surface2,#172f5c)}
+  .tc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:1rem}
+  .tc-card{border-radius:16px;border:1px solid var(--rim);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));padding:1rem 1.1rem;break-inside:avoid}
+  .tc-top{display:flex;gap:.8rem;align-items:center;margin-bottom:.7rem}
+  .tc-av{width:44px;height:44px;border-radius:13px;display:grid;place-items:center;font-weight:800;background:rgba(244,210,31,.14);color:var(--champagne-lt,#ffe066);flex-shrink:0}
+  .tc-top b{display:block;color:var(--white);font-size:.95rem;line-height:1.2}
+  .tc-top small{color:var(--slate2);font-size:.76rem}
+  .tc-nums{display:flex;gap:.4rem;flex-wrap:wrap;margin:.1rem 0 .7rem}
+  .tc-nums span{font-size:.72rem;padding:.18rem .55rem;border-radius:99px;background:rgba(255,255,255,.06);color:var(--slate2)}
+  .tc-nums span.form{background:rgba(34,197,94,.13);color:#86efac}
+  .tc-nums span.none{background:rgba(239,68,68,.12);color:#fca5a5}
+  .tc-row{display:grid;grid-template-columns:minmax(90px,38%) 1fr;gap:.6rem;padding:.42rem 0;border-top:1px solid var(--rim);font-size:.84rem}
+  .tc-row .c{color:var(--white);font-weight:600}
+  .tc-row .s{color:var(--slate2)}
+  .tc-row .gap{color:#fca5a5;font-weight:600}
+  @media print{.tc-bar,.tc-tabs,.fin-head .fin-btn{display:none!important}.tc-card{border:1px solid #999;background:#fff;color:#000}.tc-row .c,.tc-top b{color:#000}}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Classes</div>
+  <h1 class="fin-title">Teachers <em>&amp; classes</em></h1>
+  <p class="fin-sub">Who teaches which class and subject, and who is form teacher — by teacher or by class. To change who teaches what, use <a href="{% url 'curriculum:allocation' %}" style="color:var(--gold-ink-lt, var(--champagne-lt))">Who Teaches What</a>.</p>
+</div><div style="display:flex;gap:.5rem;flex-wrap:wrap">
+  <a class="fin-btn fin-btn-gold" href="{% url 'curriculum:allocation' %}"><i class="bi bi-pencil-square"></i> Change who teaches what</a>
+</div></div>
+
+<div class="fin-stats">
+  <div class="fin-stat"><small>Teachers with classes</small><b>{{ teaching }}</b></div>
+  <div class="fin-stat"><small>Classes</small><b>{{ all_classes|length }}</b></div>
+  <div class="fin-stat"><small>Subjects with no teacher</small><b style="{% if gaps %}color:#f87171{% endif %}">{{ gaps }}</b></div>
+</div>
+
+<div class="tc-bar">
+  <div class="tc-tabs"><a href="?view=teacher" class="{% if view == 'teacher' %}on{% endif %}"><i class="bi bi-person-badge"></i> By teacher</a><a href="?view=class" class="{% if view == 'class' %}on{% endif %}"><i class="bi bi-grid-3x3-gap"></i> By class</a></div>
+  <form method="get"><input type="hidden" name="view" value="{{ view }}">
+    <input name="q" value="{{ q }}" placeholder="{% if view == 'teacher' %}Search a teacher, class or subject{% else %}Search a class or teacher{% endif %}">
+    <select name="class" onchange="this.form.submit()"><option value="">All classes</option>{% for c in all_classes %}<option value="{{ c.pk }}"{% if class_id == c.pk|stringformat:'s' %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+    <button class="fin-btn fin-btn-sm" type="submit"><i class="bi bi-search"></i> Search</button>
+  </form>
+  <div style="display:flex;gap:.4rem">
+    <a class="fin-btn fin-btn-sm" href="?{{ query }}&format=xlsx"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+    <a class="fin-btn fin-btn-sm" href="?{{ query }}&format=csv"><i class="bi bi-filetype-csv"></i> CSV</a>
+    <button class="fin-btn fin-btn-sm" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+  </div>
+</div>
+
+{% if view == 'teacher' %}
+<div class="tc-grid">
+  {% for r in rows %}<div class="tc-card">
+    <div class="tc-top"><div class="tc-av">{{ r.staff.full_name|slice:":1" }}</div><div><b>{{ r.staff.full_name }}</b><small>{{ r.staff.get_role_display }}</small></div></div>
+    <div class="tc-nums">
+      {% for c in r.form_classes %}<span class="form"><i class="bi bi-house-heart"></i> Form teacher · {{ c.name }}</span>{% endfor %}
+      {% if r.n_classes %}<span>{{ r.n_classes }} class{{ r.n_classes|pluralize:"es" }}</span><span>{{ r.n_subjects }} subject{{ r.n_subjects|pluralize }}</span>{% else %}<span class="none">No classes assigned</span>{% endif %}
+      {% if r.periods is not None %}<span>{{ r.periods }} period{{ r.periods|pluralize }} a week</span>{% endif %}
+    </div>
+    {% for c in r.classes %}<div class="tc-row"><span class="c">{{ c.school_class.name }}</span><span class="s">{% for s in c.subjects %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>{% endfor %}
+  </div>{% empty %}<div class="panel"><div class="panel-b empty">No teachers match.</div></div>{% endfor %}
+</div>
+{% else %}
+<div class="tc-grid">
+  {% for c in classes %}<div class="tc-card">
+    <div class="tc-top"><div class="tc-av"><i class="bi bi-people"></i></div><div><b>{{ c.school_class.name }}</b>
+      <small>Form teacher: {% for t in c.form_teachers %}{{ t.full_name }}{% if not forloop.last %}, {% endif %}{% empty %}<span style="color:#fca5a5">none</span>{% endfor %}</small></div></div>
+    <div class="tc-nums"><span>{{ c.subjects|length }} subject{{ c.subjects|length|pluralize }}</span>{% if c.gaps %}<span class="none">{{ c.gaps }} with no teacher</span>{% endif %}</div>
+    {% for s in c.subjects %}<div class="tc-row"><span class="c">{{ s.subject.name }}</span>{% if s.teachers %}<span class="s">{% for t in s.teachers %}{{ t.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>{% else %}<span class="gap"><i class="bi bi-exclamation-circle"></i> No teacher</span>{% endif %}</div>
+    {% empty %}<p class="hint" style="margin:0">No subjects set for this class yet.</p>{% endfor %}
+  </div>{% empty %}<div class="panel"><div class="panel-b empty">No classes match.</div></div>{% endfor %}
+</div>
+{% endif %}
+{% endblock %}
