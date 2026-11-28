@@ -112,3 +112,47 @@ def remove_staff(request, staff_id):
         except admin.StaffAdminError as problem:
             messages.error(request, str(problem))
     return render(request, 'users/staff_remove.html', {'staff': staff, 'history': admin.history(staff)})
+
+
+@login_required
+def bulk_remove_staff(request):
+    """Several staff at once, chosen on Staff Logins: confirm, then remove them (records kept) or delete them
+    permanently (typing DELETE). Administrator accounts and your own are never included."""
+    from . import staff_admin as admin
+    if not admin.can_manage(request.user):
+        messages.error(request, 'Only a school administrator can remove staff.')
+        return redirect('dashboard:router')
+    ids = [int(i) for i in request.POST.getlist('pick') if str(i).isdigit()]
+    chosen = [s for s in Staff.everyone.filter(tenant=request.tenant, pk__in=ids).select_related('user')
+              .order_by('full_name') if s.user_id != request.user.pk and not s.user.is_superuser]
+    action = request.POST.get('action')
+    if action in ('remove', 'delete') and chosen:
+        done, problems = [], []
+        if action == 'delete' and (request.POST.get('confirm') or '').strip().upper() != 'DELETE':
+            messages.error(request, 'Nothing was deleted. Type DELETE in the box to confirm deleting permanently.')
+        else:
+            for s in chosen:
+                try:
+                    if action == 'remove':
+                        if s.left_on:
+                            continue
+                        admin.remove(s, by=request.user, request=request)
+                    else:
+                        admin.delete_forever(s, s.user.username, by=request.user, request=request)
+                    done.append(s.full_name)
+                except admin.StaffAdminError as problem:
+                    problems.append(f'{s.full_name}: {problem}')
+            n = len(done)
+            if n:
+                messages.success(request, (f'{n} staff member{"s" if n != 1 else ""} removed. Their accounts are '
+                                           'closed and their records kept.') if action == 'remove' else
+                                 f'{n} staff member{"s" if n != 1 else ""} and all their records deleted permanently.')
+            for p in problems:
+                messages.error(request, p)
+            return redirect('users:staff_logins')
+    if not chosen:
+        messages.error(request, 'Tick the staff you want to remove or delete first (administrator accounts and '
+                                'your own cannot be chosen).')
+        return redirect('users:staff_logins')
+    return render(request, 'users/staff_bulk_remove.html', {
+        'chosen': [(s, admin.history(s)) for s in chosen]})

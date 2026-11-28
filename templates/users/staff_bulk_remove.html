@@ -1,0 +1,56 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Remove staff{% endblock %}
+{% block breadcrumb %}Remove staff{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .rs-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;max-width:980px}
+  .rs-card{border-radius:18px;padding:1.3rem 1.4rem;background:var(--surface2);box-shadow:inset 0 0 0 1px var(--rim2);display:flex;flex-direction:column;gap:.7rem}
+  .rs-card.rec{box-shadow:inset 0 0 0 2px var(--champagne-border, rgba(244,210,31,.45))}
+  .rs-card.danger{box-shadow:inset 0 0 0 1px rgba(255,107,107,.45)}
+  .rs-card h3{margin:0;font-size:1.05rem;display:flex;gap:.5rem;align-items:center;color:var(--white)}
+  .rs-card ul{margin:0;padding-left:1.1rem;color:var(--slate2);font-size:.86rem;display:grid;gap:.25rem}
+  .rs-tag{align-self:flex-start;font-size:.68rem;font-weight:700;letter-spacing:.8px;text-transform:uppercase;padding:.2rem .6rem;border-radius:99px}
+  .rs-tag.rec{color:#0a1f44;background:var(--champagne)}.rs-tag.danger{color:#fff;background:#d9534f}
+  .rs-card input[type=text]{width:100%;box-sizing:border-box}
+  .rs-who{max-width:980px;margin-bottom:1rem}
+  .rs-who table td{vertical-align:top}
+  .rs-hist{display:flex;flex-wrap:wrap;gap:.3rem}
+  .rs-hist span{font-size:.72rem;padding:.15rem .5rem;border-radius:99px;background:rgba(255,255,255,.06);color:var(--slate2)}
+  @media (max-width:760px){.rs-grid{grid-template-columns:1fr}}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Staff</div>
+  <h1 class="fin-title">Remove <em>{{ chosen|length }} staff member{{ chosen|length|pluralize }}</em></h1>
+  <p class="fin-sub">Check the list, then choose how. Administrator accounts and your own account are never included.</p>
+</div>
+<div style="display:flex;gap:.6rem;flex-wrap:wrap"><a class="fin-btn" href="{% url 'users:staff_logins' %}"><i class="bi bi-arrow-left"></i> Back to staff logins</a></div></div>
+
+<div class="panel rs-who"><div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Staff member</th><th>Role</th><th>Username</th><th>On record</th></tr></thead><tbody>
+  {% for s, history in chosen %}<tr><td class="name">{{ s.full_name }}{% if s.left_on %} <span class="chip">already removed</span>{% endif %}</td><td>{{ s.get_role_display }}</td><td>{{ s.user.username }}</td>
+    <td><div class="rs-hist">{% for label, n in history %}<span>{{ n }} {{ label }}</span>{% empty %}<span>nothing yet</span>{% endfor %}</div></td></tr>{% endfor %}
+</tbody></table></div></div>
+
+<div class="rs-grid">
+  <form method="post" class="rs-card rec" action="{% url 'users:staff_bulk_remove' %}" onsubmit="return confirm('Remove these {{ chosen|length }} staff? Their accounts close now.')">{% csrf_token %}
+    {% for s, h in chosen %}<input type="hidden" name="pick" value="{{ s.pk }}">{% endfor %}
+    <span class="rs-tag rec">Recommended</span>
+    <h3><i class="bi bi-person-dash"></i> Remove from staff</h3>
+    <ul><li>Their accounts close at once: they can no longer sign in.</li>
+        <li>They are taken off their classes, form classes, staff lists, registers and payroll.</li>
+        <li>Their records are kept: payslips, contracts, scores they entered, lesson notes and clock-ins.</li>
+        <li>You can bring any of them back under Removed staff.</li></ul>
+    <button class="fin-btn fin-btn-gold" type="submit" name="action" value="remove"><i class="bi bi-person-dash"></i> Remove {{ chosen|length }} staff</button>
+  </form>
+  <form method="post" class="rs-card danger" action="{% url 'users:staff_bulk_remove' %}" onsubmit="return confirm('Delete these {{ chosen|length }} staff and ALL their records for ever? This cannot be undone.')">{% csrf_token %}
+    {% for s, h in chosen %}<input type="hidden" name="pick" value="{{ s.pk }}">{% endfor %}
+    <span class="rs-tag danger">Cannot be undone</span>
+    <h3><i class="bi bi-trash3"></i> Delete permanently</h3>
+    <ul><li>Erases their accounts <b>and everything linked to them</b>, including the records listed above.</li>
+        <li>Use this only for accounts made by mistake or test accounts. For people who have left the school, use Remove.</li></ul>
+    <label for="confirm" style="font-size:.8rem;color:var(--slate2)">Type <b>DELETE</b> to confirm</label>
+    <input type="text" id="confirm" name="confirm" autocomplete="off" placeholder="DELETE">
+    <button class="fin-btn fin-btn-danger" type="submit" name="action" value="delete"><i class="bi bi-trash3"></i> Delete {{ chosen|length }} staff permanently</button>
+  </form>
+</div>
+{% endblock %}

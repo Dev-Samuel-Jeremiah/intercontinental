@@ -74,6 +74,7 @@ urlpatterns = [
     path('staff/permissions/', views.manage_staff_permissions, name='manage_staff_permissions'),
     path('staff/<int:staff_id>/toggle-restriction/', views.toggle_staff_restriction, name='toggle_staff_restriction'),
     path('staff/<int:staff_id>/delete/', views_staff_logins.remove_staff, name='delete_staff'),
+    path('staff/remove-several/', views_staff_logins.bulk_remove_staff, name='staff_bulk_remove'),
     path('staff/<int:staff_id>/edit/', views_staff_logins.edit_staff, name='edit_staff'),
 
 

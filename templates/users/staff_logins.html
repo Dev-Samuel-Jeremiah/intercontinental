@@ -133,6 +133,7 @@
     <div class="sl-bulk">
       <button type="submit" class="fin-btn fin-btn-sm fin-btn-gold" name="bulk" value="1"><i class="bi bi-key"></i> New passwords for the chosen staff</button>
       <label><input type="checkbox" name="must_change" value="1"> Ask them to choose their own password when they sign in</label>
+      <button type="submit" class="fin-btn fin-btn-sm fin-btn-danger" formaction="{% url 'users:staff_bulk_remove' %}" data-remove="1" style="margin-left:auto"><i class="bi bi-person-x"></i> Remove or delete the chosen staff…</button>
     </div>
     {% endif %}
   </div>
@@ -148,6 +149,10 @@
       b.addEventListener('click', function () { clicked = b; });
     });
     window.slConfirm = function (form) {
+      if (clicked && clicked.dataset.remove) {          // remove/delete: the next page lists them and asks
+        if (!form.querySelectorAll('input[name="pick"]:checked').length) { alert('Tick the staff you want to remove or delete first.'); return false; }
+        return true;
+      }
       if (clicked && clicked.dataset.one) {
         form.querySelectorAll('input[name="pick"]').forEach(function (c) { c.checked = false; });
         return confirm('Give ' + clicked.dataset.one + ' a new password? Their current password stops working.');

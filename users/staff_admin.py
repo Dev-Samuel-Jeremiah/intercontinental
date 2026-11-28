@@ -82,16 +82,22 @@ def save_details(staff, data, by=None, request=None):
 def history(staff):
     """What is on record for this person — kept when they are removed, erased if deleted permanently."""
     counts = []
-    for rel in staff._meta.related_objects:
-        accessor = rel.get_accessor_name()
-        if not accessor or rel.one_to_one:
-            continue
+    rels = [r for r in staff._meta.related_objects if r.get_accessor_name() and not r.one_to_one]
+    repeated = {r.related_model for r in rels if sum(1 for x in rels if x.related_model is r.related_model) > 1}
+    for rel in rels:
         try:
-            n = getattr(staff, accessor).count()
+            n = getattr(staff, rel.get_accessor_name()).count()
         except Exception:                                   # noqa: BLE001
             continue
         if n:
-            counts.append((rel.related_model._meta.verbose_name_plural, n))
+            meta = rel.related_model._meta
+            single, plural = str(meta.verbose_name).lower(), str(meta.verbose_name_plural).lower()
+            if plural == single + 's' and single.endswith(('s', 'x', 'ch', 'sh')):
+                plural = single + 'es'                      # "staff subject classs" → "…classes"
+            label = single if n == 1 else plural
+            if rel.related_model in repeated:               # e.g. lesson notes written / lesson notes reviewed
+                label += f' ({str(rel.field.verbose_name).lower()})'
+            counts.append((label, n))
     try:
         from classroom.models import Course
         n = Course._default_manager.filter(teacher=staff.user).count()
