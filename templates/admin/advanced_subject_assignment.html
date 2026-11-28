@@ -926,12 +926,10 @@
                   </td>
                   <td>
                     <div style="display:flex;gap:6px;align-items:center;">
-                      <select class="inline-teacher-sel"
+                      {# Filled with the teachers when opened: one list per row for every class and subject made the page freeze #}
+                      <select class="inline-teacher-sel" data-lazy="1" aria-label="Teacher"
                         id="sel-{{ item.class.id }}-{{ row.subject.id }}">
                         <option value="">— Teacher —</option>
-                        {% for t in teachers %}
-                        <option value="{{ t.id }}">{{ t.full_name }}</option>
-                        {% endfor %}
                       </select>
                       <button class="btn-icon add" title="Add"
                         onclick="quickAssignInline({{ item.class.id }}, {{ row.subject.id }},
@@ -1420,5 +1418,23 @@ function bumpCounter(delta) {
   const el = document.getElementById('total-assign-count');
   el.textContent = Math.max(0, parseInt(el.textContent) + delta);
 }
+</script>
+<script>
+(function () {   // fill a row's teacher list from the one list on the page, the first time it is opened
+  var source = document.getElementById('bulk-teacher') || document.getElementById('qa-teacher');
+  function fill(sel) {
+    if (!sel || !sel.matches || !sel.matches('select.inline-teacher-sel[data-lazy]') || !source) return;
+    sel.removeAttribute('data-lazy');
+    var frag = document.createDocumentFragment();
+    for (var i = 0; i < source.options.length; i++) {
+      var o = source.options[i];
+      if (o.value) frag.appendChild(new Option(o.text, o.value));
+    }
+    sel.appendChild(frag);
+  }
+  ['mousedown', 'touchstart', 'focusin'].forEach(function (ev) {
+    document.addEventListener(ev, function (e) { fill(e.target); }, true);
+  });
+})();
 </script>
 {% endblock %}
