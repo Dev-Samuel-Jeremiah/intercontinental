@@ -17,6 +17,7 @@ from django.utils import timezone
 
 from .models import ActivityLog, AuditEvent, LoginFailure, UserSession
 from .services import client_ip, device_label
+from lms_project import dates as _d
 
 KEEP_DAYS = 180
 ONLINE_MINUTES = 5
@@ -163,8 +164,8 @@ def _online_ids(tenant):
 def overview(tenant, start, end, kind='', q='', host=''):
     """The figures at the top and one row per person who signed in or did anything in the period."""
     from users.models import User
-    sessions = UserSession.objects.filter(tenant=tenant, created_at__date__gte=start, created_at__date__lte=end)
-    acts = ActivityLog.objects.filter(tenant=tenant, at__date__gte=start, at__date__lte=end)
+    sessions = UserSession.objects.filter(tenant=tenant, **_d.on_days('created_at', start, end))
+    acts = ActivityLog.objects.filter(tenant=tenant, **_d.on_days('at', start, end))
     people = User.objects.filter(Q(pk__in=sessions.values('user_id')) | Q(pk__in=acts.values('user_id')))
     if _kind_q(kind) is not None:
         people = people.filter(_kind_q(kind))
@@ -191,7 +192,7 @@ def overview(tenant, start, end, kind='', q='', host=''):
                      'pages': a.get('pages', 0), 'actions': a.get('actions', 0), 'online': p.pk in online,
                      'device': device_label(us.user_agent) if us else '', 'ip': us.ip if us else ''})
     rows.sort(key=lambda r: (not r['online'], -(r['last_seen'].timestamp() if r['last_seen'] else 0)))
-    failed = LoginFailure.objects.filter(at__date__gte=start, at__date__lte=end)
+    failed = LoginFailure.objects.filter(**_d.on_days('at', start, end))
     if host:
         failed = failed.filter(host=host)
     stats = {'people': len({r['user'].pk for r in rows if r['signins']}), 'online': len(online),
@@ -210,8 +211,7 @@ def known(tenant, user_id):
 
 def person(tenant, user, start, end):
     """One person's sign-in sessions and a timeline of what they did, newest first, grouped by day."""
-    sessions = list(UserSession.objects.filter(tenant=tenant, user=user, created_at__date__gte=start,
-                                               created_at__date__lte=end).order_by('-created_at')[:100])
+    sessions = list(UserSession.objects.filter(tenant=tenant, user=user, **_d.on_days('created_at', start, end)).order_by('-created_at')[:100])
     now = timezone.now()
     for s in sessions:
         stop = s.ended_at or s.last_seen
@@ -221,10 +221,10 @@ def person(tenant, user, start, end):
         h, m = divmod(s.minutes, 60)
         s.duration = (f'{h} h {m} min' if m else f'{h} h') if h else f'{m} min'
     items = []
-    for a in ActivityLog.objects.filter(tenant=tenant, user=user, at__date__gte=start, at__date__lte=end)[:800]:
+    for a in ActivityLog.objects.filter(tenant=tenant, user=user, **_d.on_days('at', start, end))[:800]:
         items.append({'at': a.at, 'kind': 'action' if a.is_action else 'page', 'text': a.summary, 'path': a.path,
                       'ip': a.ip, 'bad': a.status >= 400})
-    for e in AuditEvent.objects.filter(tenant=tenant, user=user, at__date__gte=start, at__date__lte=end)[:400]:
+    for e in AuditEvent.objects.filter(tenant=tenant, user=user, **_d.on_days('at', start, end))[:400]:
         kind = {'LOGIN': 'in', 'LOGOUT': 'out'}.get(e.action, 'change')
         text = {'in': 'Signed in', 'out': 'Signed out'}.get(kind, e.summary)
         items.append({'at': e.at, 'kind': kind, 'text': text, 'path': '', 'ip': e.ip, 'bad': False,
@@ -242,7 +242,7 @@ def person(tenant, user, start, end):
 
 
 def csv_rows(tenant, start, end, user=None):
-    qs = ActivityLog.objects.filter(tenant=tenant, at__date__gte=start, at__date__lte=end).select_related('user')
+    qs = ActivityLog.objects.filter(tenant=tenant, **_d.on_days('at', start, end)).select_related('user')
     if user is not None:
         qs = qs.filter(user=user)
     yield ['When', 'Username', 'Name', 'What', 'Page', 'IP']

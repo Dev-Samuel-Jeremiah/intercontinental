@@ -24,6 +24,7 @@ import secrets
 from datetime import timedelta
 
 from django.utils import timezone
+from lms_project import dates as _d
 
 COOKIE = 'clock_device'
 COOKIE_AGE = 10 * 365 * 24 * 3600
@@ -88,7 +89,7 @@ def check(staff, device_id, cfg, face_can_confirm=False):
     from idcards.models import StaffClockDevice, StaffClockLog
     if cfg.clock_one_person_per_phone:
         other = (StaffClockLog.objects.filter(tenant_id=staff.tenant_id, device_id=device_id,
-                                              scanned_at__date=timezone.localdate())
+                                              **_d.on_days('scanned_at', timezone.localdate()))
                  .exclude(staff=staff).select_related('staff').first())
         if other:
             raise DeviceRefused(f'This phone was already used today to clock in {other.staff.full_name}. '
@@ -162,14 +163,35 @@ def refused(staff, device_id, request, reason):
 
 def suspicious(tenant, start, end):
     """Clock-ins worth a second look between two dates: one phone used for several people on a day, and
-    the same IP address and kind of phone clocking in different people within minutes."""
+    the same IP address and kind of phone clocking in different people within minutes.
+
+    Read as plain values (not whole records) and remembered until the next clock-in, so the scan log stays quick
+    with months of clock-ins."""
+    from types import SimpleNamespace
+
+    from django.core.cache import cache
+    from django.db.models import Count, Max
+
     from idcards.models import StaffClockLog
-    logs = list(StaffClockLog.objects.filter(tenant=tenant, scanned_at__date__gte=start, scanned_at__date__lte=end)
-                .exclude(device_id='').select_related('staff').order_by('scanned_at'))
+    from users.models import Staff
+    latest = StaffClockLog.objects.filter(tenant=tenant).aggregate(m=Max('pk'), n=Count('pk'))
+    key = f'clock-suspicious:{tenant.pk}:{start}:{end}:{latest["m"]}:{latest["n"]}'
+    found = cache.get(key)
+    if found is not None:
+        return found
+    cols = ('pk', 'staff_id', 'device_id', 'device', 'ip', 'scanned_at')
+    logs = [SimpleNamespace(**dict(zip(cols, row))) for row in
+            StaffClockLog.objects.filter(tenant=tenant, **_d.on_days('scanned_at', start, end))
+            .exclude(device_id='').order_by('scanned_at').values_list(*cols)]
+    names = dict(Staff.everyone.filter(tenant=tenant, pk__in={l.staff_id for l in logs})
+                 .values_list('pk', 'full_name'))
+    for log in logs:
+        log.staff = SimpleNamespace(pk=log.staff_id, full_name=names.get(log.staff_id, ''))
+        log.day = timezone.localtime(log.scanned_at).date()
     out, seen = [], set()
     by_phone_day = {}
     for log in logs:
-        by_phone_day.setdefault((log.device_id, timezone.localtime(log.scanned_at).date()), []).append(log)
+        by_phone_day.setdefault((log.device_id, log.day), []).append(log)
     for (device_id, day), group in by_phone_day.items():
         people = {l.staff_id: l.staff for l in group}
         if len(people) > 1:
@@ -181,24 +203,30 @@ def suspicious(tenant, start, end):
     # on the same internet connection with the same kind of phone: the sign of a phone wiped to clock in a friend.
     window = timedelta(minutes=SUSPICIOUS_MINUTES)
     earlier = {}
-    for log in StaffClockLog.objects.filter(tenant=tenant, scanned_at__date__lt=start).exclude(device_id='') \
-            .values_list('staff_id', 'device_id').distinct():
-        earlier.setdefault(log[0], set()).add(log[1])
-    for i, log in enumerate(logs):
+    for staff_id, device_id in StaffClockLog.objects.filter(tenant=tenant, **_d.before('scanned_at', start)) \
+            .exclude(device_id='').values_list('staff_id', 'device_id').distinct():
+        earlier.setdefault(staff_id, set()).add(device_id)
+    by_ip = {}
+    for log in logs:
+        if log.ip:
+            by_ip.setdefault((log.ip, log.device), []).append(log)
+    for log in logs:
         known = earlier.setdefault(log.staff_id, set())
         new_phone = bool(known) and log.device_id not in known
         known.add(log.device_id)
         if not new_phone or log.pk in seen or not log.ip:
             continue
-        near = [l for l in logs if l.staff_id != log.staff_id and l.ip == log.ip and l.device == log.device
+        near = [l for l in by_ip.get((log.ip, log.device), ()) if l.staff_id != log.staff_id
                 and abs(l.scanned_at - log.scanned_at) <= window]
         if near:
             group = sorted([log] + near, key=lambda l: l.scanned_at)
-            out.append({'day': timezone.localtime(log.scanned_at).date(),
+            out.append({'day': log.day,
                         'why': f'{log.staff.full_name} used a phone they have never used before, within '
                                f'{SUSPICIOUS_MINUTES} minutes of a colleague on the same connection with the same '
                                'kind of phone',
                         'people': sorted({l.staff.full_name for l in group}), 'device': log.device, 'ip': log.ip,
                         'logs': group})
             seen.update(l.pk for l in group)
-    return sorted(out, key=lambda f: f['day'], reverse=True)
+    out = sorted(out, key=lambda f: f['day'], reverse=True)
+    cache.set(key, out, 600)
+    return out

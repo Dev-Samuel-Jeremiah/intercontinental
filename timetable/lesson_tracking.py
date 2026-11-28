@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 
 from .models import ClassScanCode, LessonCheckIn
+from lms_project import dates as _d
 
 MAX_OPEN = 120        # minutes before an open lesson is closed automatically
 TYPICAL = 40          # the length given to a lesson that was never closed
@@ -139,7 +140,7 @@ def _tell_qa(lesson, event, actor):
 
 
 def day_log(tenant, day, school_class=None, teacher=None):
-    qs = LessonCheckIn.objects.filter(tenant=tenant, started_at__date=day) \
+    qs = LessonCheckIn.objects.filter(tenant=tenant, **_d.on_days('started_at', day)) \
         .select_related('school_class', 'subject', 'teacher').order_by('started_at')
     if school_class:
         qs = qs.filter(school_class=school_class)

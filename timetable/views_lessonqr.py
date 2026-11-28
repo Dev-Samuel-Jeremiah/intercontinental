@@ -16,6 +16,7 @@ from users.views_profile import can_manage
 
 from . import lesson_tracking as lt
 from .models import ClassScanCode, LessonCheckIn
+from lms_project import dates as _d
 
 
 def _is_qa(user):
@@ -99,7 +100,7 @@ def scan(request, token):
         'other': other if other and other.teacher_id != staff.pk else None,
         'mine_subjects': mine_subjects, 'other_subjects': other_subjects, 'first': first,
         'topic': lt.suggested_topic(cls, first) if first else '',
-        'today': LessonCheckIn.objects.filter(school_class=cls, started_at__date=timezone.localdate())
+        'today': LessonCheckIn.objects.filter(school_class=cls, **_d.on_days('started_at', timezone.localdate()))
         .select_related('subject', 'teacher').order_by('started_at')})
 
 

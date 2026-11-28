@@ -31,6 +31,7 @@ from django.utils import timezone
 from finance.models import (Purchase, Sale, SaleLine, SchoolItem, SpendingLimit, Wallet,
                             _gen_ref)
 from users.models import Student
+from lms_project import dates as _d
 
 ZERO = Decimal('0.00')
 
@@ -60,7 +61,7 @@ def canteen_spent_today(student):
     today = timezone.localdate()
     return (Sale.objects.filter(tenant_id=student.tenant_id, student=student,
                                 outlet=Sale.CANTEEN, status=Sale.COMPLETED,
-                                created_at__date=today)
+                                **_d.on_days('created_at', today))
             .aggregate(t=Sum('total'))['t'] or ZERO)
 
 
@@ -231,9 +232,9 @@ def void(sale, user=None, reason=''):
 def _completed(tenant, start=None, end=None, outlet=None):
     sales = Sale.objects.filter(tenant=tenant, status=Sale.COMPLETED)
     if start:
-        sales = sales.filter(created_at__date__gte=start)
+        sales = sales.filter(**_d.since('created_at', start))
     if end:
-        sales = sales.filter(created_at__date__lte=end)
+        sales = sales.filter(**_d.until('created_at', end))
     if outlet:
         sales = sales.filter(outlet=outlet)
     return sales

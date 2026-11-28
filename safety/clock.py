@@ -17,6 +17,7 @@ from django.utils import timezone
 from idcards.models import StaffClockLog
 from idcards.services import _next_direction
 from safety.services import settings_for
+from lms_project import dates as _d
 
 MAX_ACCURACY_M = 100
 
@@ -75,7 +76,7 @@ def clock_by_phone(staff, lat, lon, accuracy):
         raise ClockError('Phone clock-in is not switched on for this school.')
     lat, lon, dist = on_school_grounds(cfg, lat, lon, accuracy)
     last = (StaffClockLog.objects.filter(tenant_id=staff.tenant_id, staff=staff,
-                                         scanned_at__date=timezone.localdate()).order_by('scanned_at').last())
+                                         **_d.on_days('scanned_at', timezone.localdate())).order_by('scanned_at').last())
     from safety.staff_attendance import ClockClosed, check_clock_in
     try:
         check_clock_in(staff, _next_direction(last))
@@ -87,4 +88,4 @@ def clock_by_phone(staff, lat, lon, accuracy):
 
 def today_logs(staff):
     return list(StaffClockLog.objects.filter(tenant_id=staff.tenant_id, staff=staff,
-                                             scanned_at__date=timezone.localdate()).order_by('scanned_at'))
+                                             **_d.on_days('scanned_at', timezone.localdate())).order_by('scanned_at'))

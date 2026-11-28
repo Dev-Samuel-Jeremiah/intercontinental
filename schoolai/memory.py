@@ -20,6 +20,7 @@ from users.attendance import present_by_student, present_days
 from users.models import ENROLLED_STATUSES, Attendance, Student
 
 from .models import FeatureRow, Snapshot
+from lms_project import dates as _d
 
 PASS_MARK = 50
 FAIL_MARK = 40
@@ -83,11 +84,11 @@ def snapshot(tenant, on=None):
         'boys': students.filter(gender='Male').count(),
         'staff': Staff.objects.filter(tenant=tenant).count(),
         'attendance_7d': round(100 * present_days(week) / marked, 1) if marked else None,
-        'joined_30d': Student.objects.filter(tenant=tenant, created_at__date__gt=on - timedelta(days=30)).count(),
+        'joined_30d': Student.objects.filter(tenant=tenant, **_d.after('created_at', on - timedelta(days=30))).count(),
         'left_30d': Student.objects.filter(tenant=tenant, left_on__gt=on - timedelta(days=30)).count(),
         'at_risk': Prediction.objects.filter(tenant=tenant, kind='FAIL_RISK', band='HIGH').count(),
         'knowledge': KnowledgeItem.objects.filter(tenant=tenant, active=True).count(),
-        'questions_7d': AskedQuestion.objects.filter(tenant=tenant, created_at__date__gt=on - timedelta(days=7)).count(),
+        'questions_7d': AskedQuestion.objects.filter(tenant=tenant, **_d.after('created_at', on - timedelta(days=7))).count(),
     }
     try:
         from results.models import TermResult
@@ -169,8 +170,7 @@ def _term_extras(tenant, term, student_ids):
                 out[sid]['practice'] = n
             acc = defaultdict(list)
             for sid, score, total in (PracticeSession.objects.filter(
-                    tenant=tenant, student_id__in=student_ids, submitted_at__date__gte=start,
-                    submitted_at__date__lte=end, total__gt=0).values_list('student_id', 'score', 'total')):
+                    tenant=tenant, student_id__in=student_ids, **_d.on_days('submitted_at', start, end), total__gt=0).values_list('student_id', 'score', 'total')):
                 acc[sid].append(100 * score / total)
             for sid, vals in acc.items():
                 out[sid]['practice_acc'] = sum(vals) / len(vals)

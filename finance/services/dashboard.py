@@ -10,6 +10,7 @@ from django.db.models import Sum
 from django.utils import timezone
 
 from .accounts import expenses_by_category, expenses_total, income_by_method, income_total, petty_cash_balance
+from lms_project import dates as _d
 
 ZERO = Decimal('0')
 
@@ -34,11 +35,11 @@ def accounts(tenant):
     approved = Payment.objects.filter(tenant=tenant, status=Payment.APPROVED)
 
     # Money in
-    today_qs = approved.filter(created_at__date=today)
+    today_qs = approved.filter(**_d.on_days('created_at', today))
     collected = {
         'today': _sum(today_qs), 'today_n': today_qs.count(),
-        'week': _sum(approved.filter(created_at__date__gte=week_start)),
-        'month': _sum(approved.filter(created_at__date__gte=month_start)),
+        'week': _sum(approved.filter(**_d.since('created_at', week_start))),
+        'month': _sum(approved.filter(**_d.since('created_at', month_start))),
         'term': income_total(tenant, term_start, today),
     }
     # Fees this term
@@ -64,7 +65,7 @@ def accounts(tenant):
     # Daily collections, 30 days
     start30 = today - timedelta(days=29)
     by_day = defaultdict(lambda: ZERO)
-    for amount, at in approved.filter(created_at__date__gte=start30).values_list('amount', 'created_at'):
+    for amount, at in approved.filter(**_d.since('created_at', start30)).values_list('amount', 'created_at'):
         by_day[timezone.localtime(at).date()] += amount
     days = [start30 + timedelta(days=i) for i in range(30)]
     daily = [{'day': d.strftime('%d %b'), 'amount': float(by_day[d])} for d in days]
@@ -83,7 +84,7 @@ def accounts(tenant):
     monthly = []
     for i, ms in enumerate(months):
         me = months[i + 1] - timedelta(days=1) if i + 1 < len(months) else today
-        inc = _sum(approved.filter(created_at__date__gte=ms, created_at__date__lte=me))
+        inc = _sum(approved.filter(**_d.on_days('created_at', ms, me)))
         exp = _sum(paid_exp.filter(spent_on__gte=ms, spent_on__lte=me))
         monthly.append({'month': ms.strftime('%b %Y'), 'income': float(inc), 'expenses': float(exp), 'net': float(inc - exp)})
 

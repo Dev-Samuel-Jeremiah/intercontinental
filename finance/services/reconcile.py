@@ -29,6 +29,7 @@ from django.utils import timezone
 
 from finance.models import (BankLine, BankStatement, Expense, Payment, Refund,
                             WhtRemittance)
+from lms_project import dates as _d
 
 # How far apart the bank date and the recorded date may be for an amount match.
 DATE_WINDOW_DAYS = 3
@@ -264,7 +265,7 @@ def payment_candidates(line, days=DATE_WINDOW_DAYS):
     start, end = _window(line, days)
     return (Payment.objects.filter(tenant_id=line.tenant_id, amount=line.amount, method__in=BANKED_PAYMENT_METHODS)
             .exclude(status=Payment.REJECTED).exclude(id__in=taken)
-            .filter(created_at__date__gte=start, created_at__date__lte=end)
+            .filter(**_d.on_days('created_at', start, end))
             .select_related('wallet__student'))
 
 
@@ -434,7 +435,7 @@ def recorded_not_banked(tenant, start, end):
     """
     payments = (Payment.objects.filter(tenant=tenant, status=Payment.APPROVED,
                                        method__in=BANKED_PAYMENT_METHODS,
-                                       created_at__date__gte=start, created_at__date__lte=end)
+                                       **_d.on_days('created_at', start, end))
                 .exclude(id__in=_taken('payment', tenant.id)).select_related('wallet__student'))
     expenses = (Expense.objects.filter(tenant=tenant, status=Expense.PAID,
                                        method__in=BANKED_EXPENSE_METHODS,

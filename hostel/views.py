@@ -359,7 +359,7 @@ def assign_bed_view(request):
             messages.error(request, str(e))
         return redirect('hostel:boarder_profile', student_id=student.id)
 
-    students     = Student.objects.filter(status__in=ENROLLED_STATUSES).order_by('full_name')
+    students     = Student.objects.filter(status__in=ENROLLED_STATUSES).select_related('class_assigned').order_by('full_name')
     hostels      = Hostel.objects.filter(is_active=True).prefetch_related(
         'rooms__beds'
     )

@@ -210,7 +210,7 @@ def people(request):
         return _deny(request)
     staff = list(Staff.objects.filter(tenant=request.tenant).select_related('user').order_by('full_name'))
     progress = svc.onboarding_progress(staff)
-    contracts = {s.pk: svc.current_contract(s) for s in staff}
+    contracts = svc.current_contracts(staff)
     rows = [{'staff': s, 'progress': progress.get(s.pk, (0, 0)), 'contract': contracts[s.pk]} for s in staff]
     return render(request, 'hr/people.html', {
         'rows': rows, 'expiring': svc.expiring(request.tenant, 60),

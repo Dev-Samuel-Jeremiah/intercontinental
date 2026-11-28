@@ -21,6 +21,7 @@ from academics.models import PublicHoliday
 from idcards.models import StaffClockLog
 from safety.models import StaffLeave
 from users.models import Staff
+from lms_project import dates as _d
 
 
 class LeaveError(ValueError):
@@ -139,18 +140,18 @@ def _leave_by_day(tenant, start, end):
 
 def _first_in(tenant, start, end):
     out = {}
-    for log in (StaffClockLog.objects.filter(tenant=tenant, direction='IN',
-                                             scanned_at__date__gte=start, scanned_at__date__lte=end)
-                .order_by('scanned_at')):
-        key = (log.staff_id, timezone.localtime(log.scanned_at).date())
-        out.setdefault(key, timezone.localtime(log.scanned_at))
+    for staff_id, at in (StaffClockLog.objects.filter(tenant=tenant, direction='IN',
+                                                      **_d.on_days('scanned_at', start, end))
+                         .order_by('scanned_at').values_list('staff_id', 'scanned_at')):
+        at = timezone.localtime(at)
+        out.setdefault((staff_id, at.date()), at)
     return out
 
 
 def _day_scans(tenant, day):
     """Every clock scan on `day`, by staff id, oldest first."""
     out = defaultdict(list)
-    for log in StaffClockLog.objects.filter(tenant=tenant, scanned_at__date=day).order_by('scanned_at'):
+    for log in StaffClockLog.objects.filter(tenant=tenant, **_d.on_days('scanned_at', day)).order_by('scanned_at'):
         out[log.staff_id].append(log)
     return out
 
@@ -230,11 +231,12 @@ def month_summary(tenant, first, last):
     workdays = set(days)
     leave = _leave_by_day(tenant, first, last)
     arrivals = _first_in(tenant, first, last)
+    visits_of = Counter(sid for (sid, d) in arrivals if d not in workdays)
     out = []
     for s in Staff.objects.filter(tenant=tenant).order_by('full_name'):
         present = sum(1 for d in days if (s.id, d) in arrivals)
         on_leave = sum(1 for d in days if (s.id, d) not in arrivals and (s.id, d) in leave)
-        visits = sum(1 for (sid, d) in arrivals if sid == s.id and d not in workdays)
+        visits = visits_of[s.id]
         out.append({'staff': s, 'days': len(days), 'present': present, 'leave': on_leave, 'visits': visits,
                     'absent': len(days) - present - on_leave,
                     'rate': round(100 * present / (len(days) - on_leave)) if len(days) - on_leave else None})

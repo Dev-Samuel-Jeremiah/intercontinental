@@ -23,6 +23,7 @@ from .models import (Accident, Concern, ConcernAction, CounsellingCase, Counsell
                      Immunisation, Incident, MedicalProfile, MedicationDose, MedicationPlan, PlanReview, Resource,
                      RestorativeMeeting, Screening, SupportPlan, SuspensionCase, TeamMember, Threshold, ThresholdHit,
                      WelfareSettings)
+from lms_project import dates as _d
 
 
 class WelfareError(ValueError):
@@ -232,7 +233,7 @@ def plans_today(tenant, day=None):
     day = day or timezone.localdate()
     plans = list(MedicationPlan.objects.filter(tenant=tenant, active=True, starts__lte=day)
                  .filter(Q(ends__isnull=True) | Q(ends__gte=day)).select_related('student__class_assigned'))
-    given = set(MedicationDose.objects.filter(tenant=tenant, given_at__date=day, plan__isnull=False)
+    given = set(MedicationDose.objects.filter(tenant=tenant, **_d.on_days('given_at', day), plan__isnull=False)
                 .values_list('plan_id', flat=True))
     for p in plans:
         p.given_today = p.pk in given
@@ -879,7 +880,7 @@ def conduct_report(student):
                                                   date__lte=end)),
         'detentions': list(Detention.objects.filter(student=student, session__date__gte=start,
                                                     session__date__lte=end).select_related('session')),
-        'hits': list(ThresholdHit.objects.filter(student=student, reached_at__date__gte=start)
+        'hits': list(ThresholdHit.objects.filter(student=student, **_d.since('reached_at', start))
                      .select_related('threshold')),
         'restorative': RestorativeMeeting.objects.filter(students=student, date__gte=start, date__lte=end).count(),
     }

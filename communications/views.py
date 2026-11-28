@@ -275,15 +275,14 @@ def fee_reminders(request):
     from django.db.models import Q
     from finance.models import FeeStructure, FeePayment
     debtors = []
-    for student in Student.objects.filter(status__in=ENROLLED_STATUSES).select_related('class_assigned'):
-        paid_ids = FeePayment.objects.filter(
-            student=student, status__in=['PAID', 'WAIVED']
-        ).values_list('fee_structure_id', flat=True)
-        unpaid = FeeStructure.objects.filter(is_active=True).filter(
-            Q(school_class=student.class_assigned) | Q(school_class__isnull=True)
-        ).exclude(id__in=paid_ids)
-        if unpaid.exists():
-            from decimal import Decimal
+    students = list(Student.objects.filter(status__in=ENROLLED_STATUSES).select_related('class_assigned'))
+    fees = list(FeeStructure.objects.filter(is_active=True))         # read once, matched to each student below
+    settled = set(FeePayment.objects.filter(student__in=students, status__in=['PAID', 'WAIVED'])
+                  .values_list('student_id', 'fee_structure_id'))
+    for student in students:
+        unpaid = [f for f in fees if (f.school_class_id is None or f.school_class_id == student.class_assigned_id)
+                  and (student.pk, f.pk) not in settled]
+        if unpaid:
             total = sum(f.amount for f in unpaid)
             debtors.append({'student': student, 'balance': total})
     debtors.sort(key=lambda x: x['balance'], reverse=True)

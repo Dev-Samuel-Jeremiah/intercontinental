@@ -9,6 +9,7 @@ from communications.services import send_email
 from tenants.middleware import get_current_tenant
 
 from .models import GateScanLog, StaffClockLog, IDCard
+from lms_project import dates as _d
 
 
 def get_or_create_student_card(student):
@@ -50,7 +51,7 @@ def record_gate_scan(card, operator_user=None):
     """
     student = card.student
     today = timezone.localdate()
-    last_log = (GateScanLog.objects.filter(student=student, scanned_at__date=today)
+    last_log = (GateScanLog.objects.filter(student=student, **_d.on_days('scanned_at', today))
                 .order_by('scanned_at').last())
     if repeat_scan(last_log):
         # The same card read again moments later (a camera reads a code many times a second):
@@ -135,7 +136,7 @@ def record_staff_clock(staff, station=None, position=None):
     """Record a staff clock in/out scan at the reception QR station. A repeat scan
     within DOUBLE_SCAN_WINDOW returns the existing record marked `repeat`."""
     today = timezone.localdate()
-    last_log = (StaffClockLog.objects.filter(staff=staff, scanned_at__date=today)
+    last_log = (StaffClockLog.objects.filter(staff=staff, **_d.on_days('scanned_at', today))
                 .order_by('scanned_at').last())
     if repeat_scan(last_log):
         last_log.repeat = True

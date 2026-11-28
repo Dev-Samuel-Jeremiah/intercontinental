@@ -917,7 +917,7 @@ def generate_student_password_view(request):
         refused(request, 'can_generate_password')
         messages.error(request, 'You do not have permission to generate passwords.')
         return redirect('dashboard:router')
-    students = Student.objects.all()
+    students = Student.objects.select_related("user", "class_assigned")
 
     if request.method == "POST":
         student = get_object_or_404(Student, id=request.POST.get("student_id"))
@@ -1991,41 +1991,40 @@ def advanced_subject_assignment(request):
         role__in=Staff.TEACHING_ROLES
     ).order_by('full_name')
 
-    classes  = Class.objects.all().order_by('name')
+    classes  = Class.objects.prefetch_related('class_subjects__subject').order_by('name')
     subjects = Subject.objects.all().order_by('name')
 
-    # Build assignment map: {class_id: {subject_id: [staff, ...]}}
-    all_assignments = StaffSubjectClass.objects.select_related(
-        'staff', 'subject', 'school_class'
-    ).all()
+    # Build assignment map: {class_id: {subject_id: [staff, ...]}} — read once, grouped here
+    all_assignments = list(StaffSubjectClass.objects.select_related('staff', 'subject', 'school_class'))
+    by_teacher, by_class, by_cell = {}, {}, {}
+    for a in all_assignments:
+        by_teacher.setdefault(a.staff_id, []).append(a)
+        by_class.setdefault(a.school_class_id, []).append(a)
+        by_cell.setdefault((a.school_class_id, a.subject_id), []).append(a)
 
     # Per-teacher summary for sidebar
     teacher_summary = []
     for t in teachers:
-        assigns = all_assignments.filter(staff=t)
+        assigns = by_teacher.get(t.pk, [])
         teacher_summary.append({
             'teacher': t,
-            'count': assigns.count(),
-            'classes': list(assigns.values_list('school_class__name', flat=True).distinct()),
+            'count': len(assigns),
+            'classes': list(dict.fromkeys(a.school_class.name for a in assigns)),
         })
 
     # Per-class assignment matrix
+    class_subjects = {}
+    for cs in ClassSubject.objects.select_related('subject'):
+        class_subjects.setdefault(cs.school_class_id, []).append(cs)
     class_matrix = []
     for cls in classes:
-        cls_assigns = all_assignments.filter(school_class=cls)
-        cls_subjects = ClassSubject.objects.filter(school_class=cls).select_related('subject')
-        subject_rows = []
-        for cs in cls_subjects:
-            assigned_teachers = cls_assigns.filter(subject=cs.subject).select_related('staff')
-            subject_rows.append({
-                'subject': cs.subject,
-                'teachers': assigned_teachers,
-            })
+        cls_subjects = class_subjects.get(cls.pk, [])
         class_matrix.append({
             'class': cls,
-            'subjects': subject_rows,
-            'total_subjects': cls_subjects.count(),
-            'covered': cls_assigns.values('subject').distinct().count(),
+            'subjects': [{'subject': cs.subject, 'teachers': by_cell.get((cls.pk, cs.subject_id), [])}
+                         for cs in cls_subjects],
+            'total_subjects': len(cls_subjects),
+            'covered': len({a.subject_id for a in by_class.get(cls.pk, [])}),
         })
 
     context = {

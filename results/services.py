@@ -42,30 +42,48 @@ def update_term_result(attempt: ExamAttempt):
     return term_result
 
 
-def generate_session_results(session):
+def generate_session_results(session, school_class=None, student=None):
     """
-    Aggregate TermResults into SessionResults for a session.
-    Reads all three terms and writes first_term / second_term / third_term,
-    then saves each SessionResult so the cumulative page is always current.
+    Aggregate TermResults into SessionResults for a session (or just one class / one student): first_term,
+    second_term and third_term from each term's total, then the session total and average.
+    Read in one query and written in bulk — only the rows that changed — so the session results page stays
+    quick however many students the school has.
     """
-    results = TermResult.objects.filter(session=session).select_related('term', 'student', 'subject')
-
-    for r in results:
-        sr, _ = SessionResult.objects.get_or_create(
-            student=r.student,
-            subject=r.subject,
-            session=session,
-            class_assigned=r.class_assigned,
-        )
-
-        term_name = r.term.name.lower()
-        if '1st' in term_name:
-            sr.first_term = r.total_score
-        elif '2nd' in term_name:
-            sr.second_term = r.total_score
-        elif '3rd' in term_name:
-            sr.third_term = r.total_score
-
-        # calculate() updates total_score & average_score but doesn't save — fix both
-        sr.calculate()
-        sr.save()
+    from django.db.models import Q
+    terms = TermResult.objects.filter(session=session, class_assigned__isnull=False)
+    if student is not None:
+        terms = terms.filter(student=student)
+    elif school_class is not None:
+        terms = terms.filter(Q(class_assigned=school_class) | Q(student__class_assigned=school_class))
+    found = {}
+    for sid, subject_id, class_id, term_name, total in (
+            terms.order_by('term__start_date', 'term_id')
+            .values_list('student_id', 'subject_id', 'class_assigned_id', 'term__name', 'total_score')):
+        row = found.setdefault((sid, subject_id), {'class_assigned_id': class_id, 'first_term': 0,
+                                                   'second_term': 0, 'third_term': 0})
+        row['class_assigned_id'] = class_id                 # the latest term's class
+        name = (term_name or '').lower()
+        column = 'first_term' if '1st' in name else 'second_term' if '2nd' in name else \
+            'third_term' if '3rd' in name else None
+        if column:
+            row[column] = total or 0
+    if not found:
+        return 0
+    existing = {(r.student_id, r.subject_id): r for r in SessionResult.objects.filter(
+        session=session, student_id__in={k[0] for k in found}, subject_id__in={k[1] for k in found})}
+    fields = ['class_assigned_id', 'first_term', 'second_term', 'third_term', 'total_score', 'average_score']
+    create, update = [], []
+    for (sid, subject_id), row in found.items():
+        row['total_score'] = row['first_term'] + row['second_term'] + row['third_term']
+        row['average_score'] = row['total_score'] / 3
+        sr = existing.get((sid, subject_id))
+        if sr is None:
+            create.append(SessionResult(tenant_id=session.tenant_id, student_id=sid, subject_id=subject_id,
+                                        session=session, **row))
+        elif any(getattr(sr, f) != row[f] for f in fields):
+            for f in fields:
+                setattr(sr, f, row[f])
+            update.append(sr)
+    SessionResult.objects.bulk_create(create, batch_size=500)
+    SessionResult.objects.bulk_update(update, fields, batch_size=500)
+    return len(create) + len(update)

@@ -27,6 +27,7 @@ from users.models import ENROLLED_STATUSES, Staff, Student
 
 from .models import (DAYS, Appointment, Availability, DigestLog, FamilySettings, LoginToken, Opportunity,
                      PtaPayment, SatisfactionResponse, Signup, Ticket, TicketMessage)
+from lms_project import dates as _d
 
 ZERO = Decimal('0')
 DAY_CODES = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN']
@@ -98,7 +99,7 @@ def child_day(student, day):
                .select_related('subject')) if student.class_assigned_id else []
     awards = list(Award.objects.filter(student=student, awarded_on=day))
     points = HousePoint.objects.filter(student=student, awarded_on=day).aggregate(s=Sum('points'))['s'] or 0
-    spent = Sale.objects.filter(student=student, created_at__date=day, status=Sale.COMPLETED) \
+    spent = Sale.objects.filter(student=student, **_d.on_days('created_at', day), status=Sale.COMPLETED) \
         .aggregate(s=Sum('total'))['s'] or ZERO
     try:
         from teaching.models import BehaviourEntry

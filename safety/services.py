@@ -20,6 +20,7 @@ from django.utils import timezone
 from safety.models import (LostCardReport, PickupPass, PickupRelease, RollCall, RollCallEntry,
                            SafetySettings)
 from users.models import ENROLLED_STATUSES, Attendance, Guardian, Staff, Student
+from lms_project import dates as _d
 
 MAX_WRONG_CODES = 5
 
@@ -236,7 +237,7 @@ def expected(roll):
     day = timezone.localtime(roll.started_at).date()
     absent = set(Attendance.objects.filter(tenant_id=tenant_id, date=day, status='A',
                                            subject__isnull=True).values_list('student_id', flat=True))
-    left = set(PickupRelease.objects.filter(tenant_id=tenant_id, released_at__date=day,
+    left = set(PickupRelease.objects.filter(tenant_id=tenant_id, **_d.on_days('released_at', day),
                                             released_at__lte=roll.started_at)
                .values_list('student_id', flat=True))
     students = (Student.objects.filter(tenant_id=tenant_id, status__in=ENROLLED_STATUSES)

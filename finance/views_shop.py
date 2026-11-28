@@ -20,6 +20,7 @@ from users.models import Student
 from .models import Sale, SchoolItem, SpendingLimit
 from .services import shop
 from .views import _get_all_children, _require_finance_staff
+from lms_project import dates as _d
 
 
 def _money(raw):
@@ -143,7 +144,7 @@ def sales(request):
     start, end = _range(request)
     outlet = request.GET.get('outlet') or ''
     outlet = outlet if outlet in dict(Sale.OUTLET_CHOICES) else ''
-    rows = (Sale.objects.filter(created_at__date__gte=start, created_at__date__lte=end)
+    rows = (Sale.objects.filter(**_d.on_days('created_at', start, end))
             .select_related('student', 'sold_by').prefetch_related('lines'))
     if outlet:
         rows = rows.filter(outlet=outlet)

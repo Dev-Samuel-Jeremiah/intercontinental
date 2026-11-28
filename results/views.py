@@ -936,9 +936,13 @@ def cumulative_results(request):
     if not session_obj:
         session_obj = get_active_session()
 
-    # ── Auto-generate SessionResults for this session so data is always fresh ──
-    if session_obj:
-        generate_session_results(session_obj)
+    # ── Bring the chosen class's (or student's) session results up to date from their term results ──
+    if session_obj and (selected_class or selected_student):
+        generate_session_results(session_obj,
+                                 school_class=Class.objects.filter(pk=selected_class).first()
+                                 if str(selected_class).isdigit() else None,
+                                 student=Student.objects.filter(pk=selected_student).first()
+                                 if str(selected_student).isdigit() else None)
 
     qs = SessionResult.objects.select_related('student', 'class_assigned', 'session', 'subject')
     if selected_class:
@@ -1126,14 +1130,18 @@ def publish_results_page(request):
     }
  
     students = []
+    from django.db.models import Count as _Count, Q as _Q
+    tally = {row['student_id']: row for row in results_qs.filter(is_not_offering=False).order_by()
+             .values('student_id').annotate(total=_Count('id'), pub=_Count('id', filter=_Q(published=True)),
+                                            empty=_Count('id', filter=_Q(total_score__lte=0)))}
     for data in results_qs.values(
         'student_id', 'student__full_name', 'class_assigned__name'
     ).distinct().order_by('class_assigned__name', 'student__full_name'):
         sid        = data['student_id']
-        student_qs = results_qs.filter(student_id=sid, is_not_offering=False)
-        total      = student_qs.count()
-        pub_count  = student_qs.filter(published=True).count()
-        incomplete = student_qs.filter(total_score__lte=0).exists()
+        t          = tally.get(sid, {})
+        total      = t.get('total', 0)
+        pub_count  = t.get('pub', 0)
+        incomplete = bool(t.get('empty'))
  
         if pub_count == 0:
             status = 'Not Published'

@@ -111,6 +111,24 @@ def daily_marks(student, start=None, end=None):
     return marks
 
 
+def daily_marks_for(students, start=None, end=None):
+    """{student id: daily_marks(...)} for many students in one query."""
+    students = list(students)
+    if not students:
+        return {}
+    qs = Attendance.objects.filter(tenant_id=students[0].tenant_id, student__in=students)
+    if start:
+        qs = qs.filter(date__gte=start)
+    if end:
+        qs = qs.filter(date__lte=end)
+    out = {s.pk: {} for s in students}
+    for a in qs.order_by('student_id', 'date', 'subject_id'):
+        marks = out[a.student_id]
+        if a.date not in marks or (a.subject_id is None and marks[a.date].subject_id is not None):
+            marks[a.date] = a
+    return out
+
+
 def term_counts(student, term):
     """Present, absent and late days in the term so far."""
     start, end = _term_range(term)
@@ -335,9 +353,10 @@ def needing_follow_up(tenant, term):
     if not start:
         return []
     out = []
-    for s in (Student.objects.filter(tenant=tenant, status__in=ENROLLED_STATUSES)
-              .select_related('class_assigned')):
-        marks = daily_marks(s, start, end)
+    roll = list(Student.objects.filter(tenant=tenant, status__in=ENROLLED_STATUSES).select_related('class_assigned'))
+    all_marks = daily_marks_for(roll, start, end)
+    for s in roll:
+        marks = all_marks.get(s.pk) or {}
         if not marks:
             continue
         present, _absent = tally(marks.values())

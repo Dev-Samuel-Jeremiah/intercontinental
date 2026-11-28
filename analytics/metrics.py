@@ -14,6 +14,7 @@ from django.db.models import Max, Q
 from django.utils import timezone
 
 from users.models import ENROLLED_STATUSES, LEFT_STATUSES, Attendance, Class, Student
+from lms_project import dates as _d
 
 ZERO = Decimal('0')
 
@@ -93,7 +94,7 @@ def collections(tenant, weeks=8):
     today = now.date()
     start = today - timedelta(days=today.weekday()) - timedelta(weeks=weeks - 1)
     qs = Payment.objects.filter(tenant=tenant, status=Payment.APPROVED)
-    rows = list(qs.filter(created_at__date__gte=start).values('amount', 'method', 'created_at'))
+    rows = list(qs.filter(**_d.since('created_at', start)).values('amount', 'method', 'created_at'))
     by_week = defaultdict(lambda: ZERO)
     by_method = defaultdict(lambda: ZERO)
     for r in rows:
@@ -275,7 +276,7 @@ def joiners_and_leavers(tenant, months=12):
     starts = month_starts(months)
     since = starts[0]
     joined = Counter(timezone.localtime(s.created_at).date().replace(day=1)
-                     for s in Student.objects.filter(tenant=tenant, created_at__date__gte=since).only('created_at'))
+                     for s in Student.objects.filter(tenant=tenant, **_d.since('created_at', since)).only('created_at'))
     left = Counter()
     for s in Student.objects.filter(tenant=tenant, status__in=LEFT_STATUSES):
         d = _left_on(s)

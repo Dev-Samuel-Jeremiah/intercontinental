@@ -13,6 +13,7 @@ from django.db.models import Count, F, Sum
 
 from finance.models import (Budget, Expense, ExpenseCategory, Payment, PettyCashTopUp,
                             Vendor)
+from lms_project import dates as _d
 
 
 def _money(value):
@@ -23,18 +24,18 @@ def income_total(tenant, start=None, end=None):
     """Approved payments received in the period."""
     payments = Payment.objects.filter(tenant=tenant, status=Payment.APPROVED)
     if start:
-        payments = payments.filter(created_at__date__gte=start)
+        payments = payments.filter(**_d.since('created_at', start))
     if end:
-        payments = payments.filter(created_at__date__lte=end)
+        payments = payments.filter(**_d.until('created_at', end))
     return _money(payments.aggregate(total=Sum('amount'))['total'])
 
 
 def income_by_method(tenant, start=None, end=None):
     payments = Payment.objects.filter(tenant=tenant, status=Payment.APPROVED)
     if start:
-        payments = payments.filter(created_at__date__gte=start)
+        payments = payments.filter(**_d.since('created_at', start))
     if end:
-        payments = payments.filter(created_at__date__lte=end)
+        payments = payments.filter(**_d.until('created_at', end))
     labels = dict(Payment.METHOD_CHOICES)
     return [{'label': labels.get(row['method'], row['method']),
              'total': _money(row['total']), 'count': row['n']}

@@ -129,6 +129,19 @@ def current_contract(staff, day=None):
         Contract.objects.filter(staff=staff, start__lte=day, end__gte=day).order_by('-end').first()
 
 
+def current_contracts(staff, day=None):
+    """{staff id: current contract} for many people in one query (same choice as current_contract)."""
+    from django.db.models import Q
+    day = day or timezone.localdate()
+    open_ended, dated = {}, {}
+    for c in Contract.objects.filter(staff__in=staff, start__lte=day).filter(Q(end__isnull=True) | Q(end__gte=day)):
+        if c.end is None:
+            open_ended.setdefault(c.staff_id, c)
+        elif c.staff_id not in dated or c.end > dated[c.staff_id].end:
+            dated[c.staff_id] = c
+    return {s.pk: open_ended.get(s.pk) or dated.get(s.pk) for s in staff}
+
+
 def expiring(tenant, days=60):
     today = timezone.localdate()
     latest = {}

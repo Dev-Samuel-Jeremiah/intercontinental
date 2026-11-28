@@ -16,6 +16,22 @@ PER_PAGE = 10                    # two columns, five rows on A4
 
 
 def _logo_data(tenant):
+    """The school logo for the slips (made once per logo and remembered: resizing it took most of the page's
+    time)."""
+    from django.core.cache import cache
+    logo = getattr(tenant, 'logo', None)
+    if not logo:
+        return ''
+    key = f'login-slip-logo:{tenant.pk}:{logo.name}'
+    found = cache.get(key)
+    if found is None:
+        found = _make_logo_data(tenant)
+        if found.startswith('data:'):
+            cache.set(key, found, 7 * 24 * 3600)
+    return found
+
+
+def _make_logo_data(tenant):
     """The school logo for the slips. Small and inline when possible (it prints in the PDF without another
     request); otherwise the file as it is; otherwise its web address. Never blank when the school has a logo."""
     import logging

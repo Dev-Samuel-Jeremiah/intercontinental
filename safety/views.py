@@ -10,7 +10,7 @@ from decimal import Decimal, InvalidOperation
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.db.models import Q
-from django.http import JsonResponse
+from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -21,6 +21,7 @@ from users.views_profile import can_manage, can_view
 
 from . import services as svc
 from .models import LostCardReport, PickupPass, PickupRelease, RollCall, RollCallEntry
+from lms_project import dates as _d
 
 
 def _gate(user):
@@ -69,7 +70,7 @@ def pickup_desk(request):
     student = Student.objects.filter(pk=request.GET.get('student') or 0,
                                      status__in=ENROLLED_STATUSES).select_related('class_assigned').first()
     context = {'q': q, 'results': results, 'student': student, 'can_override': can_manage(request.user),
-               'today_releases': PickupRelease.objects.filter(released_at__date=timezone.localdate())
+               'today_releases': PickupRelease.objects.filter(**_d.on_days('released_at', timezone.localdate()))
                .select_related('student')[:12]}
     if student:
         today = timezone.localdate()
@@ -78,7 +79,7 @@ def pickup_desk(request):
             'passes': svc._today_passes(student).filter(status=PickupPass.ISSUED),
             'locked': svc.code_pickups_locked(student),
             'mark': Attendance.objects.filter(student=student, date=today, subject__isnull=True).first(),
-            'already': PickupRelease.objects.filter(student=student, released_at__date=today).first(),
+            'already': PickupRelease.objects.filter(student=student, **_d.on_days('released_at', today)).first(),
             'early_now': svc.is_early(request.tenant),
         })
     return render(request, 'safety/pickup_desk.html', context)
@@ -92,7 +93,7 @@ def pickup_log(request):
         day = date.fromisoformat(request.GET.get('date') or '')
     except ValueError:
         day = timezone.localdate()
-    rows = (PickupRelease.objects.filter(released_at__date=day)
+    rows = (PickupRelease.objects.filter(**_d.on_days('released_at', day))
             .select_related('student', 'student__class_assigned', 'released_by'))
     return render(request, 'safety/pickup_log.html', {
         'rows': rows, 'day': day, 'early': sum(1 for r in rows if r.early),
@@ -372,7 +373,7 @@ def visitor_desk(request):
         'on_site': Visit.objects.filter(status=Visit.ON_SITE).select_related('host', 'student').order_by('checked_in_at'),
         'upcoming': Visit.objects.filter(expected_on__gt=today, status=Visit.EXPECTED).select_related('host')[:20],
         'history': history.exclude(status=Visit.EXPECTED) if q else Visit.objects.filter(
-            checked_in_at__date=today, status=Visit.LEFT).select_related('host'),
+            **_d.on_days('checked_in_at', today), status=Visit.LEFT).select_related('host'),
         'q': q, 'purposes': Visit.PURPOSES, 'staff': Staff.objects.order_by('full_name'),
         'students': Student.objects.filter(status__in=ENROLLED_STATUSES).order_by('full_name')
         .only('id', 'full_name', 'admission_number'),
@@ -495,11 +496,16 @@ def staff_attendance(request):
     except ValueError:
         day = timezone.localdate()
     rows, counts, closed = sa.day_report(request.tenant, day)
+    cfg = sa.hours(request.tenant)
+    today = timezone.localdate()
+    if request.GET.get('live'):                  # the minute-by-minute refresh: today's numbers and list only
+        from django.template.loader import render_to_string     # no page around it, so no sidebar lookups
+        return HttpResponse(render_to_string('safety/_staff_attendance_live.html', {
+            'day': day, 'rows': rows, 'counts': counts, 'closed': closed, 'cfg': cfg, 'is_today': day == today,
+            'late_after': sa.late_after(cfg, day), 'clocked_in': counts['present'] + counts['late'] + counts['visit']}))
     first = day.replace(day=1)
     last = day.replace(day=_cal.monthrange(day.year, day.month)[1])
     month, school_days = sa.month_summary(request.tenant, first, last)
-    cfg = sa.hours(request.tenant)
-    today = timezone.localdate()
     return render(request, 'safety/staff_attendance.html', {
         'day': day, 'rows': rows, 'counts': counts, 'closed': closed, 'month': month,
         'school_days': school_days, 'first': first, 'cfg': cfg, 'off_kind': sa.off_day(request.tenant, day),
@@ -576,7 +582,7 @@ def staff_attendance_download(request):
              if section else 'All staff')
     fmt = request.GET.get('format')
     try:
-        data = ex.build(request.tenant, start, end, staff)
+        data = ex.build(request.tenant, start, end, staff, with_log=fmt in ('xlsx', 'log'))
     except ex.ExportError as problem:
         messages.error(request, str(problem))
         data = None

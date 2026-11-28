@@ -1,0 +1,12 @@
+<div class="sa-stats">
+  <div class="sa-stat" style="--c:var(--green)"><small><i class="bi bi-box-arrow-in-right"></i> Clocked in</small><b>{{ clocked_in }}</b><span>{% if counts.late %}{{ counts.late }} late{% else %}none late{% endif %}</span></div>
+  {% if is_today %}
+  <div class="sa-stat" style="--c:var(--champagne)"><small><i class="bi bi-building-check"></i> On site now</small><b>{{ counts.on_site }}</b><span>clocked in, not out yet</span></div>
+  {% else %}
+  <div class="sa-stat" style="--c:var(--amber)"><small><i class="bi bi-exclamation-triangle"></i> Didn't clock out</small><b>{{ counts.no_clock_out }}</b><span>no closing scan</span></div>
+  {% endif %}
+  <div class="sa-stat" style="--c:var(--blue)"><small><i class="bi bi-box-arrow-right"></i> Clocked out</small><b>{{ counts.clocked_out }}</b><span>{% if counts.left_early %}{{ counts.left_early }} before {{ cfg.staff_ends_at|time:"g:i A" }}{% else %}closing scan recorded{% endif %}</span></div>
+  <div class="sa-stat" style="--c:var(--amber)"><small><i class="bi bi-alarm"></i> Late</small><b>{{ counts.late|default:0 }}</b><span>after {{ late_after|time:"g:i A" }}</span></div>
+  <div class="sa-stat" style="--c:#60a5fa"><small><i class="bi bi-calendar2-x"></i> On leave</small><b>{{ counts.leave|default:0 }}</b><span>approved leave</span></div>
+  <div class="sa-stat" style="--c:var(--red)"><small><i class="bi bi-person-x"></i> Absent</small><b>{{ counts.absent|default:0 }}</b><span>no scan, no leave</span></div>
+</div>

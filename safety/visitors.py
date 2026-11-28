@@ -12,6 +12,7 @@ from django.db.models import Max
 from django.utils import timezone
 
 from safety.models import Visit
+from lms_project import dates as _d
 
 
 class VisitError(ValueError):
@@ -73,7 +74,7 @@ def _send_pass(visit_id):
 def _next_badge(tenant):
     """Badge numbers start at 1 each day."""
     today = timezone.localdate()
-    top = Visit.objects.filter(tenant=tenant, checked_in_at__date=today).aggregate(m=Max('badge_number'))['m']
+    top = Visit.objects.filter(tenant=tenant, **_d.on_days('checked_in_at', today)).aggregate(m=Max('badge_number'))['m']
     return (top or 0) + 1
 
 

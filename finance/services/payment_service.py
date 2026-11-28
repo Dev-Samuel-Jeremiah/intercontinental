@@ -24,6 +24,7 @@ from finance.models import (
     InvoiceItem, ParentBilling, Payment, Transaction, Wallet,
 )
 from users.models import Student
+from lms_project import dates as _d
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -517,9 +518,9 @@ def build_statement(wallet, from_date=None, to_date=None):
     """
     qs = wallet.transactions.order_by('created_at')
     if from_date:
-        qs = qs.filter(created_at__date__gte=from_date)
+        qs = qs.filter(**_d.since('created_at', from_date))
     if to_date:
-        qs = qs.filter(created_at__date__lte=to_date)
+        qs = qs.filter(**_d.until('created_at', to_date))
 
     rows = []
     running = Decimal('0')
@@ -726,20 +727,24 @@ def get_finance_summary(session=None, term=None):
         Q(session=session) | Q(session__isnull=True)
     ) if (session or term) else FeeStructure.objects.filter(is_active=True)
 
+    # Fees and payments read once, then matched to each student here
+    all_fees = list(fee_qs)
+    active_students = list(active_students)
+    paid_on = {}
+    for sid, fee_id, amount in (FeePayment.objects.filter(student__in=active_students, fee_structure__in=all_fees,
+                                                          status__in=['PAID', 'PARTIAL', 'WAIVED'])
+                                .values('student_id', 'fee_structure_id').annotate(s=Sum('amount_paid'))
+                                .values_list('student_id', 'fee_structure_id', 's')):
+        paid_on[(sid, fee_id)] = amount or Decimal('0')
     for student in active_students:
-        student_fees = fee_qs.filter(
-            Q(school_class=student.class_assigned) | Q(school_class__isnull=True)
-        )
+        student_fees = [f for f in all_fees
+                        if f.school_class_id is None or f.school_class_id == student.class_assigned_id]
         student_expected = sum(f.amount for f in student_fees)
         if student_expected == 0:
             continue
 
         # Amount paid via FeePayment for fees that apply to this student
-        student_paid = FeePayment.objects.filter(
-            student=student,
-            fee_structure__in=student_fees,
-            status__in=['PAID', 'PARTIAL', 'WAIVED'],
-        ).aggregate(s=Sum('amount_paid'))['s'] or Decimal('0')
+        student_paid = sum((paid_on.get((student.pk, f.pk), Decimal('0')) for f in student_fees), Decimal('0'))
 
         total_expected += student_expected
         total_paid     += student_paid

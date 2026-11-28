@@ -21,6 +21,7 @@ from .models import (HAZARDS, JOB_CATEGORIES, MEALS, PRIORITIES, SPACE_KINDS, UT
                      CleaningTask, Disposal, Generator, HireBooking, KitchenItem, KitchenMovement, MaintenanceRequest,
                      PatrolPoint, PreventiveTask, PurchaseOrder, Requisition, Space, StockCount, UtilityBill, Vendor,
                      VendorContract)
+from lms_project import dates as _d
 
 
 def _deny(request, text='You do not have access to that page.'):
@@ -405,7 +406,7 @@ def tag_labels(request):
     elif request.GET.get('space'):
         qs = qs.filter(space_id=request.GET['space'])
     else:
-        qs = qs.filter(created_at__date=timezone.localdate())
+        qs = qs.filter(**_d.on_days('created_at', timezone.localdate()))
     items = [{'tag': t, 'qr': svc.qr_svg(request.build_absolute_uri(f'/facilities/tag/{t.uid}/'), box=3)}
              for t in qs[:200]]
     return render(request, 'facilities/labels.html', {'items': items, 'school': request.tenant.name})

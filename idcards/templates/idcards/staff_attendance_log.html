@@ -95,8 +95,8 @@
   <p class="sal-dim" style="margin:0 0 8px;font-size:.8rem">Look at each pair. If it really was them (bad light, glasses, a new haircut), accept it and the clock-in is recorded at the time they tried.</p>
   {% for a in attempts %}<div class="sal-face">
     <div class="sal-pair">
-      <figure>{% if a.selfie %}<img src="{% url 'idcards:clock_photo' 'attempt' a.pk %}" alt="Photo at clock-in">{% else %}<span>No photo</span>{% endif %}<figcaption>At clock-in</figcaption></figure>
-      {% with ref=reference|get_item:a.staff_id %}<figure>{% if ref %}<img src="{% url 'idcards:clock_photo' 'face' ref.pk %}" alt="Their face">{% else %}<span>None</span>{% endif %}<figcaption>Their face</figcaption></figure>{% endwith %}
+      <figure>{% if a.selfie %}<img src="{% url 'idcards:clock_photo' 'attempt' a.pk %}?s=t&amp;v={{ a.selfie.name|slice:'-16:'|urlencode }}" alt="Photo at clock-in" loading="lazy" decoding="async">{% else %}<span>No photo</span>{% endif %}<figcaption>At clock-in</figcaption></figure>
+      {% with ref=reference|get_item:a.staff_id %}<figure>{% if ref %}<img src="{% url 'idcards:clock_photo' 'face' ref.pk %}?s=t&amp;v={{ ref.photo.name|slice:'-16:'|urlencode }}" alt="Their face" loading="lazy" decoding="async">{% else %}<span>None</span>{% endif %}<figcaption>Their face</figcaption></figure>{% endwith %}
     </div>
     <div class="sal-face-txt"><b>{{ a.staff.full_name }}</b>
       <span class="sal-dim">{{ a.created_at|date:"D j M, g:i A" }} · {% if a.method == 'PHONE' %}clock in by phone{% else %}reception QR{% endif %}{% if a.face_score is not None %} · match {{ a.face_score|floatformat:2 }}{% endif %}{% if a.device %} · {{ a.device }}{% endif %}</span>
@@ -137,7 +137,7 @@
       <td data-label="Role">{{ log.staff.get_role_display }}</td>
       <td data-label="Status"><span class="badge {% if log.direction == 'IN' %}in{% else %}out{% endif %}">{{ log.get_direction_display }}</span></td>
       <td data-label="Time">{{ log.scanned_at|date:"g:i A" }}</td>
-      <td data-label="Selfie">{% if log.selfie %}<a href="{% url 'idcards:clock_photo' 'log' log.pk %}" target="_blank" rel="noopener"><img class="sal-thumb" src="{% url 'idcards:clock_photo' 'log' log.pk %}" alt="Selfie" loading="lazy"></a>{% if log.face_score is not None %} <span class="sal-dim">{{ log.face_score|floatformat:2 }}</span>{% endif %}{% else %}<span class="sal-dim">—</span>{% endif %}</td>
+      <td data-label="Selfie">{% if log.selfie %}<a href="{% url 'idcards:clock_photo' 'log' log.pk %}?v={{ log.selfie.name|slice:'-16:'|urlencode }}" target="_blank" rel="noopener"><img class="sal-thumb" src="{% url 'idcards:clock_photo' 'log' log.pk %}?s=t&amp;v={{ log.selfie.name|slice:'-16:'|urlencode }}" alt="Selfie" loading="lazy" decoding="async"></a>{% if log.face_score is not None %} <span class="sal-dim">{{ log.face_score|floatformat:2 }}</span>{% endif %}{% else %}<span class="sal-dim">—</span>{% endif %}</td>
       <td data-label="Phone"><span class="sal-dim">{{ log.device|default:"—" }}{% if log.device_id %} <code>#{{ log.device_id|slice:":6" }}</code>{% endif %}</span></td>
       <td data-label="Internet address"><span class="sal-dim">{{ log.ip|default:"—" }}</span></td>
     </tr>
@@ -163,7 +163,7 @@
   <h3><i class="bi bi-person-badge"></i> Staff faces{% if cfg.clock_selfie == 'MATCH' %} <span class="sal-dim">· matching {% if faces_ready %}on{% else %}not set up on the server yet{% endif %}</span>{% endif %}</h3>
   {% if faces_list %}<div class="sal-faces">{% for f in faces_list %}<form method="post" class="sal-facecard">{% csrf_token %}
     <input type="hidden" name="action" value="reset_face"><input type="hidden" name="face" value="{{ f.pk }}">
-    <img src="{% url 'idcards:clock_photo' 'face' f.pk %}" alt="{{ f.staff.full_name }}" loading="lazy">
+    <img src="{% url 'idcards:clock_photo' 'face' f.pk %}?s=t&amp;v={{ f.photo.name|slice:'-16:'|urlencode }}" alt="{{ f.staff.full_name }}" loading="lazy" decoding="async">
     <b>{{ f.staff.full_name }}</b><span class="sal-dim">since {{ f.created_at|date:"j M Y" }}</span>
     <button class="idc-btn sal-ghost" onclick="return confirm('Reset {{ f.staff.full_name|escapejs }}\'s face? Their next clock-in selfie becomes their face.')"><i class="bi bi-arrow-counterclockwise"></i> Reset</button>
   </form>{% endfor %}</div>

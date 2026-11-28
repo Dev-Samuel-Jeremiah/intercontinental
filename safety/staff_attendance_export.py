@@ -5,7 +5,7 @@ working day) and the raw clock log — as an Excel workbook (three sheets), CSV,
 The whole period is read in a few queries (clock scans, approved leave) and worked out here with the same rules as the
 daily register: on time / late against each person's own start time, leave, absent, left early, no clock-out.
 """
-from collections import defaultdict
+from collections import defaultdict, namedtuple
 from datetime import date
 
 from django.utils import timezone
@@ -14,6 +14,7 @@ from idcards.models import StaffClockLog
 from users.models import Staff
 
 from . import staff_attendance as sa
+from lms_project import dates as _d
 
 MAX_DAYS = 400
 STATE_LABELS = {'present': 'Present', 'late': 'Late', 'absent': 'Absent', 'leave': 'On leave', 'visit': 'Visit'}
@@ -22,6 +23,10 @@ CODES = {'present': 'P', 'late': 'L', 'absent': 'A', 'leave': 'Lv', 'visit': 'V'
 
 class ExportError(ValueError):
     pass
+
+
+class _Scan(namedtuple('_Scan', 'staff_id scanned_at direction method station_id distance_m device')):
+    """One clock scan, read as plain values."""
 
 
 def staff_for(tenant, start, who='', section=''):
@@ -38,8 +43,9 @@ def staff_for(tenant, start, who='', section=''):
     return list(qs)
 
 
-def build(tenant, start, end, staff):
-    """{'days': [working days], 'rows': [{staff, summary, days: {date: cell}}], 'log': [scan rows]}."""
+def build(tenant, start, end, staff, with_log=True):
+    """{'days': [working days], 'rows': [{staff, summary, days: {date: cell}}], 'log': [scan rows]}.
+    with_log=False leaves out the clock log (the page only shows the summary)."""
     if end < start:
         raise ExportError('The end date is before the start date.')
     if (end - start).days + 1 > MAX_DAYS:
@@ -55,25 +61,37 @@ def build(tenant, start, end, staff):
     leave = sa._leave_by_day(tenant, start, end)
     scans = defaultdict(list)
     log_rows = []
-    for log in (StaffClockLog.objects.filter(tenant=tenant, staff_id__in=ids, scanned_at__date__gte=start,
-                                             scanned_at__date__lte=end)
-                .select_related('staff', 'station').order_by('scanned_at')):
+    directions = dict(StaffClockLog._meta.get_field('direction').choices)
+    methods = dict(StaffClockLog._meta.get_field('method').choices)
+    stations = {}
+    if with_log:
+        from idcards.models import ReceptionStation
+        stations = dict(ReceptionStation.objects.filter(tenant=tenant).values_list('pk', 'name'))
+    by_id = {s.pk: s for s in staff}
+    cols = ('staff_id', 'scanned_at', 'direction', 'method', 'station_id', 'distance_m', 'device')
+    for row in (StaffClockLog.objects.filter(tenant=tenant, staff_id__in=ids, **_d.on_days('scanned_at', start, end))
+                .order_by('scanned_at').values_list(*cols)):      # plain values: months of scans stay quick
+        log = _Scan(*row)
         local = timezone.localtime(log.scanned_at)
         scans[(log.staff_id, local.date())].append(log)
-        log_rows.append({'when': local, 'staff': log.staff, 'direction': log.get_direction_display(),
-                         'method': log.get_method_display(), 'where': (log.station.name if log.station_id else '')
-                         or (f'{log.distance_m} m from school' if log.distance_m is not None else ''),
-                         'device': log.device})
+        if with_log:
+            log_rows.append({'when': local, 'staff': by_id[log.staff_id], 'direction': directions.get(log.direction, ''),
+                             'method': methods.get(log.method, ''), 'where': stations.get(log.station_id, '')
+                             or (f'{log.distance_m} m from school' if log.distance_m is not None else ''),
+                             'device': log.device})
     from hr.models import StaffRecord
     hr_start = dict(StaffRecord.objects.filter(staff_id__in=ids, date_joined__isnull=False)
                     .values_list('staff_id', 'date_joined'))
+    scan_days = defaultdict(set)
+    for (sid, d) in scans:
+        scan_days[sid].add(d)
     rows = []
     for s in staff:
         # Counted from when they joined: the HR start date, or the day their account was made
         joined = hr_start.get(s.pk) or (timezone.localtime(s.user.date_joined).date() if s.user_id else start)
         days, tot = {}, defaultdict(int)
         minutes_on_site = 0
-        all_days = sorted(set(workdays) | {d for (sid, d) in scans if sid == s.pk})
+        all_days = sorted(set(workdays) | scan_days.get(s.pk, set()))
         for d in all_days:
             if (s.left_on and d > s.left_on) or d < joined:
                 continue
@@ -106,7 +124,7 @@ def build(tenant, start, end, staff):
             days[d] = {'state': state, 'arrived': arrived, 'left': left, 'late_min': late_min, 'minutes': minutes,
                        'left_early': left_early, 'no_out': no_out,
                        'leave': lv.get_leave_type_display() if lv and state == 'leave' else '',
-                       'method': first_in.get_method_display() if first_in else ''}
+                       'method': methods.get(first_in.method, '') if first_in else ''}
             tot[state] += 1
             tot['late_min'] += late_min
             tot['left_early'] += left_early
@@ -121,6 +139,7 @@ def build(tenant, start, end, staff):
             'attendance': round(100 * came / expected) if expected else None,
             'punctuality': round(100 * tot['present'] / came) if came else None}})
     return {'start': start, 'end': end, 'days': workdays, 'rows': rows, 'log': log_rows,
+            'scan_count': sum(len(v) for v in scans.values()),
             'cfg': cfg, 'generated': timezone.localtime()}
 
 
@@ -205,10 +224,11 @@ def to_xlsx(data, school_name, scope_label):
             cell.alignment = Alignment(vertical='center', wrap_text=True)
         ws.row_dimensions[5].height = 30
         n = 0
+        r = 5                                  # counted here: asking the sheet for its last row each time is slow
         for row in rows:
             ws.append(row)
             n += 1
-            r = ws.max_row
+            r += 1
             for c in date_cols:
                 ws.cell(r, c).number_format = 'DD MMM YYYY'
             if status_col and ws.cell(r, status_col).value in fills:
@@ -217,7 +237,7 @@ def to_xlsx(data, school_name, scope_label):
             ws.column_dimensions[get_column_letter(i)].width = w
         ws.freeze_panes = 'A6'
         if n:
-            ws.auto_filter.ref = f'A5:{get_column_letter(len(head))}{ws.max_row}'
+            ws.auto_filter.ref = f'A5:{get_column_letter(len(head))}{r}'
         ws.sheet_properties.tabColor = gold
         return n
 

@@ -25,6 +25,7 @@ from django.utils import timezone
 
 from finance.models import (AccountingCodes, Expense, ExpenseCategory, Payment,
                             PettyCashTopUp, Refund, Sale, WhtRemittance)
+from lms_project import dates as _d
 
 ZERO = Decimal('0.00')
 
@@ -53,7 +54,7 @@ def _day(value):
 
 def _payments(tenant, start, end):
     return (Payment.objects.filter(tenant=tenant, status=Payment.APPROVED,
-                                   created_at__date__gte=start, created_at__date__lte=end)
+                                   **_d.on_days('created_at', start, end))
             .select_related('wallet__student').order_by('created_at', 'id'))
 
 
@@ -72,7 +73,7 @@ def _expenses(tenant, start, end):
 def _till_sales(tenant, start, end):
     """Cash, transfer and card sales. Wallet sales spend money already counted."""
     return (Sale.objects.filter(tenant=tenant, status=Sale.COMPLETED,
-                                created_at__date__gte=start, created_at__date__lte=end)
+                                **_d.on_days('created_at', start, end))
             .exclude(method=Sale.WALLET).order_by('created_at', 'id'))
 
 

@@ -19,6 +19,7 @@ from django.core.files.base import ContentFile
 from django.utils import timezone
 
 from . import faces
+from lms_project import dates as _d
 
 MAX_BYTES = 6 * 1024 * 1024
 
@@ -143,8 +144,8 @@ def accept(attempt, by):
     """An administrator confirms a refused attempt really was the person: the clock-in is recorded at the time
     of the attempt."""
     from idcards.models import ClockAttempt, StaffClockLog
-    day_logs = (StaffClockLog.objects.filter(staff=attempt.staff, scanned_at__date=timezone.localtime(
-        attempt.created_at).date(), scanned_at__lt=attempt.created_at).order_by('scanned_at'))
+    day_logs = (StaffClockLog.objects.filter(staff=attempt.staff, **_d.on_days('scanned_at', timezone.localtime(
+        attempt.created_at).date())).filter(scanned_at__lt=attempt.created_at).order_by('scanned_at'))
     last = day_logs.last()
     direction = 'OUT' if last and last.direction == 'IN' else 'IN'
     log = StaffClockLog.objects.create(tenant_id=attempt.tenant_id, staff=attempt.staff, station=attempt.station,
@@ -174,11 +175,48 @@ def _learn_from(attempt):
     face.save(update_fields=['gallery'])
 
 
+THUMB_PX = 200
+
+
+def _thumb_name(f):
+    return f'thumbs/{f.name}'
+
+
+def thumbnail(f):
+    """A small copy of a private photo for lists (made once, kept beside it). Returns an open file, or None."""
+    name = _thumb_name(f)
+    try:
+        if not f.storage.exists(name):
+            from PIL import Image, ImageOps
+            with f.open('rb') as src:
+                img = ImageOps.exif_transpose(Image.open(src))
+                img.thumbnail((THUMB_PX, THUMB_PX))
+                out = BytesIO()
+                img.convert('RGB').save(out, 'JPEG', quality=74, optimize=True)
+            f.storage.save(name, ContentFile(out.getvalue()))
+        return f.storage.open(name, 'rb')
+    except Exception:                                       # noqa: BLE001 — the full photo is shown instead
+        return None
+
+
+def delete_photo(f):
+    """Delete a private photo and its small copy."""
+    if not f:
+        return
+    try:
+        f.storage.delete(_thumb_name(f))
+    except Exception:                                       # noqa: BLE001
+        pass
+    f.delete(save=False)
+
+
 def make_reference(attempt):
     """Use an accepted attempt's photo as the person's reference face from now on."""
     from idcards.models import StaffFace
     data = attempt.selfie.open('rb').read()
     vector = faces.embedding(data) if faces.available() else None
+    for old in StaffFace.objects.filter(staff=attempt.staff):
+        delete_photo(old.photo)
     StaffFace.objects.filter(staff=attempt.staff).delete()          # a new face from now on (and nothing learned before)
     return StaffFace.objects.create(tenant_id=attempt.tenant_id, staff=attempt.staff, photo=ContentFile(data, 'face.jpg'),
                                     embedding=faces.to_bytes(vector) if vector is not None else b'')
@@ -194,11 +232,11 @@ def purge_old(tenant, cfg):
     cutoff = timezone.now() - timedelta(days=max(1, cfg.clock_selfie_keep_days or 60))
     n = 0
     for log in StaffClockLog.objects.filter(tenant=tenant, scanned_at__lt=cutoff).exclude(selfie='').exclude(selfie=None):
-        log.selfie.delete(save=False)
+        delete_photo(log.selfie)
         StaffClockLog.objects.filter(pk=log.pk).update(selfie='')
         n += 1
     for attempt in ClockAttempt.objects.filter(tenant=tenant, created_at__lt=cutoff).exclude(selfie='').exclude(selfie=None):
-        attempt.selfie.delete(save=False)
+        delete_photo(attempt.selfie)
         ClockAttempt.objects.filter(pk=attempt.pk).update(selfie='')
         n += 1
     return n

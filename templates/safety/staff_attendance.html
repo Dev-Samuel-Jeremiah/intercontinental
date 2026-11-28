@@ -121,18 +121,7 @@
 
 {% if closed %}<div class="sa-banner"><i class="bi bi-moon-stars"></i> {% if off_kind == 'Holiday' %}Public holiday{% else %}Not a working day{% endif %}. {% if cfg.off_day_clock_in %}Staff who came in are shown as visits: not late, not absent, and not counted as a working day.{% else %}Clock-ins are switched off on days off.{% endif %}</div>{% endif %}
 
-<div class="sa-stats">
-  <div class="sa-stat" style="--c:var(--green)"><small><i class="bi bi-box-arrow-in-right"></i> Clocked in</small><b>{{ clocked_in }}</b><span>{% if counts.late %}{{ counts.late }} late{% else %}none late{% endif %}</span></div>
-  {% if is_today %}
-  <div class="sa-stat" style="--c:var(--champagne)"><small><i class="bi bi-building-check"></i> On site now</small><b>{{ counts.on_site }}</b><span>clocked in, not out yet</span></div>
-  {% else %}
-  <div class="sa-stat" style="--c:var(--amber)"><small><i class="bi bi-exclamation-triangle"></i> Didn't clock out</small><b>{{ counts.no_clock_out }}</b><span>no closing scan</span></div>
-  {% endif %}
-  <div class="sa-stat" style="--c:var(--blue)"><small><i class="bi bi-box-arrow-right"></i> Clocked out</small><b>{{ counts.clocked_out }}</b><span>{% if counts.left_early %}{{ counts.left_early }} before {{ cfg.staff_ends_at|time:"g:i A" }}{% else %}closing scan recorded{% endif %}</span></div>
-  <div class="sa-stat" style="--c:var(--amber)"><small><i class="bi bi-alarm"></i> Late</small><b>{{ counts.late|default:0 }}</b><span>after {{ late_after|time:"g:i A" }}</span></div>
-  <div class="sa-stat" style="--c:#60a5fa"><small><i class="bi bi-calendar2-x"></i> On leave</small><b>{{ counts.leave|default:0 }}</b><span>approved leave</span></div>
-  <div class="sa-stat" style="--c:var(--red)"><small><i class="bi bi-person-x"></i> Absent</small><b>{{ counts.absent|default:0 }}</b><span>no scan, no leave</span></div>
-</div>
+{% include "safety/_staff_attendance_stats.html" %}
 
 <div class="sa-panel">
   <div class="sa-panel-h">
@@ -155,38 +144,7 @@
     <table class="sa-table">
       <thead><tr><th>Staff</th><th>Status</th><th>Clock in</th><th>Clock out</th><th>Time on site</th><th style="text-align:right">Scans</th></tr></thead>
       <tbody id="sa-rows">
-        {% for r in rows %}
-        <tr data-name="{{ r.staff.full_name|lower }}" data-state="{{ r.state }}"{% if r.on_site %} data-onsite="1"{% endif %}{% if r.no_clock_out %} data-noout="1"{% endif %}{% if r.left %} data-out="1"{% endif %}>
-          <td>
-            <div class="sa-person">
-              <div class="sa-av">{{ r.staff.full_name|slice:":1"|upper }}</div>
-              <div><b>{{ r.staff.full_name }}</b><small>{{ r.staff.get_role_display }}</small></div>
-            </div>
-          </td>
-          <td data-label="Status">
-            {% if r.state == 'present' %}<span class="sa-chip green"><i class="bi bi-check2"></i> Present</span>
-            {% elif r.state == 'late' %}<span class="sa-chip amber"><i class="bi bi-alarm"></i> Late</span>
-            {% elif r.state == 'leave' %}<span class="sa-chip blue"><i class="bi bi-calendar2-x"></i> {{ r.leave.get_leave_type_display }}</span>
-            {% elif r.state == 'absent' %}<span class="sa-chip red"><i class="bi bi-x-lg"></i> Absent</span>
-            {% elif r.state == 'visit' %}<span class="sa-chip blue"><i class="bi bi-cup-hot"></i> {{ r.visit_kind }} visit</span>
-            {% elif r.state == 'closed' %}<span class="sa-chip grey">Day off</span>
-            {% else %}<span class="sa-muted">—</span>{% endif %}
-          </td>
-          <td data-label="Clock in">
-            {% if r.arrived %}<span class="sa-time">{{ r.arrived|time:"g:i A" }}</span><span class="sa-meta">{{ r.method }}</span>{% else %}<span class="sa-muted">—</span>{% endif %}
-          </td>
-          <td data-label="Clock out">
-            {% if r.left %}<span class="sa-time">{{ r.left|time:"g:i A" }}</span>{% if r.left_early %}<span class="sa-meta" style="color:var(--amber)">left early</span>{% endif %}
-            {% elif r.on_site %}<span class="sa-chip gold sa-onsite">On site</span>
-            {% elif r.no_clock_out %}<span class="sa-chip amber"><i class="bi bi-exclamation-triangle"></i> Not clocked out</span>
-            {% else %}<span class="sa-muted">—</span>{% endif %}
-          </td>
-          <td data-label="Time on site">{% if r.hours %}<span class="sa-time">{{ r.hours }}</span>{% if r.on_site %}<span class="sa-meta">so far</span>{% endif %}{% else %}<span class="sa-muted">—</span>{% endif %}</td>
-          <td data-label="Scans" style="text-align:right">{% if r.scans %}{{ r.scans }}{% else %}<span class="sa-muted">0</span>{% endif %}</td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="6" class="sa-empty">No staff yet. Add staff accounts and they will appear here.</td></tr>
-        {% endfor %}
+        {% include "safety/_staff_attendance_rows.html" %}
         <tr id="sa-none" hidden><td colspan="6" class="sa-empty">No staff match this filter.</td></tr>
       </tbody>
     </table>
@@ -220,7 +178,7 @@
 
 <script>
 (function () {
-  const rows = [...document.querySelectorAll('#sa-rows tr[data-name]')];
+  let rows = [...document.querySelectorAll('#sa-rows tr[data-name]')];
   const none = document.getElementById('sa-none');
   const q = document.getElementById('sa-q');
   let filter = 'all';
@@ -255,9 +213,28 @@
   q.addEventListener('input', apply);
 
   {% if is_today %}
-  // Today's register refreshes itself so new scans appear — but never while someone is searching or filtering
+  // Today's register keeps itself up to date: every minute only today's numbers and list are fetched (not the
+  // whole page) and swapped in, keeping whatever search or filter is in use
+  const liveUrl = '{% url "safety:staff_attendance" %}?date={{ day|date:"Y-m-d" }}&live=1';
+  let busy = false;
   setInterval(() => {
-    if (document.visibilityState === 'visible' && filter === 'all' && !q.value) location.reload();
+    if (document.visibilityState !== 'visible' || busy) return;
+    busy = true;
+    fetch(liveUrl, {credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
+      .then(r => r.ok ? r.text() : Promise.reject())
+      .then(html => {
+        const box = document.createElement('div'); box.innerHTML = html;
+        const stats = box.querySelector('.sa-stats'), fresh = box.querySelector('#live-rows');
+        if (!stats || !fresh) return;
+        document.querySelector('.sa-stats').replaceWith(stats);
+        const body = document.getElementById('sa-rows');
+        [...body.children].forEach(r => { if (r !== none) r.remove(); });
+        [...fresh.children].forEach(r => body.insertBefore(r, none));
+        rows = [...body.querySelectorAll('tr[data-name]')];
+        apply();
+      })
+      .catch(() => {})
+      .finally(() => { busy = false; });
   }, 60000);
   {% endif %}
 })();

@@ -28,6 +28,7 @@ from django.db.models import Count, Q, Sum
 from django.utils import timezone
 
 from users.attendance import present_days
+from lms_project import dates as _d
 
 log = logging.getLogger(__name__)
 ZERO = Decimal('0')
@@ -251,7 +252,7 @@ def staff_in_today(tenant):
     from idcards.models import StaffClockLog
     from users.models import Staff
     today = timezone.localdate()
-    came = StaffClockLog.objects.filter(tenant=tenant, direction='IN', scanned_at__date=today).values('staff').distinct().count()
+    came = StaffClockLog.objects.filter(tenant=tenant, direction='IN', **_d.on_days('scanned_at', today)).values('staff').distinct().count()
     total = Staff.objects.filter(tenant=tenant).count()
     return {'in': came, 'total': total, 'rate': round(100 * came / total) if total else None}
 
@@ -371,7 +372,7 @@ def proprietor(request):
     def money():
         from finance.models import Expense, Payment
         start = (term.start_date if term and term.start_date else timezone.localdate() - timedelta(days=90))
-        income = Payment.objects.filter(tenant=t, status=Payment.APPROVED, created_at__date__gte=start) \
+        income = Payment.objects.filter(tenant=t, status=Payment.APPROVED, **_d.since('created_at', start)) \
             .aggregate(s=Sum('amount'))['s'] or ZERO
         spent = Expense.objects.filter(tenant=t, status__in=(Expense.APPROVED, Expense.PAID), spent_on__gte=start) \
             .aggregate(s=Sum('amount'))['s'] or ZERO

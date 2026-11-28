@@ -1168,9 +1168,9 @@ def questions_overview(request):
  
     # Fetch exams with parts, questions, and options
     if request.user.is_superuser or (staff_profile and staff_profile.role == 'ADMIN'):
-        exams_qs = Exam.objects.prefetch_related('parts__questions__options').all()
+        exams_qs = Exam.objects.select_related('subject').prefetch_related('parts__questions__options').all()
     else:
-        exams_qs = Exam.objects.prefetch_related('parts__questions__options').filter(created_by=staff_profile)
+        exams_qs = Exam.objects.select_related('subject').prefetch_related('parts__questions__options').filter(created_by=staff_profile)
  
     # Get filter parameters from GET request
     selected_exam    = request.GET.get('exam', '')
@@ -1190,7 +1190,7 @@ def questions_overview(request):
     for exam in exams_qs:
         for part in exam.parts.all():
             for question in part.questions.all():
-                correct_option = question.options.filter(is_correct=True).first()
+                correct_option = next((o for o in question.options.all() if o.is_correct), None)   # prefetched
                 
                 questions_data.append({
                     "id": question.id,
@@ -2099,7 +2099,8 @@ def exam_results_view(request):
         'exam_part__exam'
     ).prefetch_related(
         'answers',
-        'answers__selected_option'
+        'answers__selected_option',
+        'answers__question__options',          # each answer's question and its options, read together
     )
 
     # Apply filters

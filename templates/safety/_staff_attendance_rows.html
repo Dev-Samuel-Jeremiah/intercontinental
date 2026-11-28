@@ -1,0 +1,32 @@
+        {% for r in rows %}
+        <tr data-name="{{ r.staff.full_name|lower }}" data-state="{{ r.state }}"{% if r.on_site %} data-onsite="1"{% endif %}{% if r.no_clock_out %} data-noout="1"{% endif %}{% if r.left %} data-out="1"{% endif %}>
+          <td>
+            <div class="sa-person">
+              <div class="sa-av">{{ r.staff.full_name|slice:":1"|upper }}</div>
+              <div><b>{{ r.staff.full_name }}</b><small>{{ r.staff.get_role_display }}</small></div>
+            </div>
+          </td>
+          <td data-label="Status">
+            {% if r.state == 'present' %}<span class="sa-chip green"><i class="bi bi-check2"></i> Present</span>
+            {% elif r.state == 'late' %}<span class="sa-chip amber"><i class="bi bi-alarm"></i> Late</span>
+            {% elif r.state == 'leave' %}<span class="sa-chip blue"><i class="bi bi-calendar2-x"></i> {{ r.leave.get_leave_type_display }}</span>
+            {% elif r.state == 'absent' %}<span class="sa-chip red"><i class="bi bi-x-lg"></i> Absent</span>
+            {% elif r.state == 'visit' %}<span class="sa-chip blue"><i class="bi bi-cup-hot"></i> {{ r.visit_kind }} visit</span>
+            {% elif r.state == 'closed' %}<span class="sa-chip grey">Day off</span>
+            {% else %}<span class="sa-muted">—</span>{% endif %}
+          </td>
+          <td data-label="Clock in">
+            {% if r.arrived %}<span class="sa-time">{{ r.arrived|time:"g:i A" }}</span><span class="sa-meta">{{ r.method }}</span>{% else %}<span class="sa-muted">—</span>{% endif %}
+          </td>
+          <td data-label="Clock out">
+            {% if r.left %}<span class="sa-time">{{ r.left|time:"g:i A" }}</span>{% if r.left_early %}<span class="sa-meta" style="color:var(--amber)">left early</span>{% endif %}
+            {% elif r.on_site %}<span class="sa-chip gold sa-onsite">On site</span>
+            {% elif r.no_clock_out %}<span class="sa-chip amber"><i class="bi bi-exclamation-triangle"></i> Not clocked out</span>
+            {% else %}<span class="sa-muted">—</span>{% endif %}
+          </td>
+          <td data-label="Time on site">{% if r.hours %}<span class="sa-time">{{ r.hours }}</span>{% if r.on_site %}<span class="sa-meta">so far</span>{% endif %}{% else %}<span class="sa-muted">—</span>{% endif %}</td>
+          <td data-label="Scans" style="text-align:right">{% if r.scans %}{{ r.scans }}{% else %}<span class="sa-muted">0</span>{% endif %}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="sa-empty">No staff yet. Add staff accounts and they will appear here.</td></tr>
+        {% endfor %}

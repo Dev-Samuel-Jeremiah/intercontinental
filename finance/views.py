@@ -713,7 +713,7 @@ def admin_pay_on_behalf(request):
     """
     from django.db.models import Q as Qdb
     if request.method == "GET":
-        students = Student.objects.all().order_by("full_name")
+        students = Student.objects.select_related("class_assigned").order_by("full_name")
         # Get selected student
         sel_id  = request.GET.get("student_id")
         student = None; wallet = None; fees = []; items = []
@@ -912,18 +912,25 @@ def admin_billing_report(request):
         if class_id:
             students_qs = students_qs.filter(class_assigned_id=class_id)
 
-        for student in students_qs.order_by("class_assigned__name", "full_name"):
-            student_fees = fee_qs.filter(
-                Qb(school_class=student.class_assigned) | Qb(school_class__isnull=True)
-            )
+        # Read once and grouped here (the fees, every payment against them, each family's wallet)
+        all_fees = list(fee_qs)
+        students_list = list(students_qs.order_by("class_assigned__name", "full_name"))
+        payments_of = {}
+        for fp in FeePayment.objects.filter(student__in=students_list, fee_structure__in=all_fees) \
+                .select_related("fee_structure"):
+            payments_of.setdefault(fp.student_id, []).append(fp)
+        from finance.services.wallets import family_wallets
+        wallet_of = family_wallets(students_list)
+        for student in students_list:
+            student_fees = [f for f in all_fees
+                            if f.school_class_id is None or f.school_class_id == student.class_assigned_id]
             total_fee = sum(f.amount for f in student_fees)
             if total_fee == 0:
                 continue
 
-            # Get all fee payment records for this student
-            fee_payments = FeePayment.objects.filter(
-                student=student, fee_structure__in=student_fees
-            ).select_related("fee_structure")
+            # All fee payment records for this student
+            fee_ids = {f.id for f in student_fees}
+            fee_payments = [fp for fp in payments_of.get(student.pk, []) if fp.fee_structure_id in fee_ids]
 
             paid_map = {fp.fee_structure_id: fp for fp in fee_payments}
             amount_paid = sum(
@@ -954,8 +961,7 @@ def admin_billing_report(request):
                 "balance":        balance,
                 "status":         overall_status,
                 "fee_details":    fee_details,
-                "wallet_balance": _get_family_wallet_for_student(student).balance
-                                  if student.parent_email or True else Decimal("0"),
+                "wallet_balance": wallet_of[student.pk].balance,
             })
 
     # Excel export

@@ -11,6 +11,7 @@ from django.utils.html import escape
 from users.models import Staff
 
 from .models import TaskAssignment, TaskEntry, Task
+from lms_project import dates as _d
 
 ALLOWED_EXT = ('.pdf', '.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.jpg', '.jpeg', '.png', '.webp', '.txt')
 MAX_FILE_MB = 10
@@ -268,7 +269,7 @@ def desk_numbers(user):
     month_start = today.replace(day=1)
     mine = assignments_for(user)
     open_ = mine.exclude(status=TaskAssignment.DONE)
-    done_month = mine.filter(status=TaskAssignment.DONE, done_at__date__gte=month_start)
+    done_month = mine.filter(status=TaskAssignment.DONE, **_d.since('done_at', month_start))
     finished = list(mine.filter(status=TaskAssignment.DONE).select_related('task').only('done_at', 'task__due_date'))
     on_time = sum(1 for a in finished if a.on_time)
     return {

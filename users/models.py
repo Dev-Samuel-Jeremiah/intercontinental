@@ -137,23 +137,34 @@ class User(AbstractUser):
             return staff.full_name
         return self.get_full_name() or self.username
 
+    # The sidebar asks "user.staff…" dozens of times on every page: each profile is looked up once per user
+    # object (a request loads its own), and forgotten when the profile is saved or the user is reloaded.
+    def _profile(self, kind, related):
+        from tenants.middleware import get_current_tenant
+        tenant = get_current_tenant()
+        found = self.__dict__.setdefault('_profiles', {})
+        key = (kind, getattr(tenant, 'pk', None))
+        if key not in found:
+            qs = getattr(self, related)
+            found[key] = qs.filter(tenant=tenant).first() if tenant else qs.first()
+        return found[key]
+
+    def forget_profiles(self):
+        self.__dict__.pop('_profiles', None)
+
+    def refresh_from_db(self, *args, **kwargs):
+        self.forget_profiles()
+        return super().refresh_from_db(*args, **kwargs)
+
     @property
     def staff(self):
         """Return this user's Staff profile for the current tenant."""
-        from tenants.middleware import get_current_tenant
-        tenant = get_current_tenant()
-        if tenant:
-            return self.staff_profiles.filter(tenant=tenant).first()
-        return self.staff_profiles.first()
+        return self._profile('staff', 'staff_profiles')
 
     @property
     def student(self):
         """Return this user's Student profile for the current tenant."""
-        from tenants.middleware import get_current_tenant
-        tenant = get_current_tenant()
-        if tenant:
-            return self.student_profiles.filter(tenant=tenant).first()
-        return self.student_profiles.first()
+        return self._profile('student', 'student_profiles')
 
 
 class AccountProfile(models.Model):
@@ -167,6 +178,13 @@ class AccountProfile(models.Model):
 
     def __str__(self):
         return f'Profile of {self.user}'
+
+
+def _forget_profiles(profile):
+    """A staff or student profile changed: the user object it hangs on looks it up again next time."""
+    user = profile._state.fields_cache.get('user') if profile.user_id else None
+    if user is not None:
+        user.forget_profiles()
 
 
 class CurrentStaffManager(TenantManager):
@@ -223,7 +241,12 @@ class Staff(TenantModelMixin, models.Model):
         old_role = (Staff.everyone.filter(pk=self.pk).values_list('role', flat=True).first()
                     if self.pk else None)
         super().save(*args, **kwargs)
+        _forget_profiles(self)
         self.sync_admin_account(old_role)
+
+    def delete(self, *args, **kwargs):
+        _forget_profiles(self)
+        return super().delete(*args, **kwargs)
 
     def sync_admin_account(self, old_role=None):
         """The Administrator role IS an administrator account: everything in the portal that is for
@@ -341,6 +364,8 @@ class Student(TenantModelMixin, models.Model):
         self.full_name = upper_name(self.full_name)
         self.parent_name = upper_name(self.parent_name)
         super().save(*args, **kwargs)
+        _forget_profiles(self)
+
     def generate_term_password(self):
         from users.passwords import generate_term_password
         sp = generate_term_password()

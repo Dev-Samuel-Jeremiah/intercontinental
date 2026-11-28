@@ -18,6 +18,7 @@ from users.models import Student, Staff, Class
 from .models import IDCard, GateScanLog, StaffClockLog, ReceptionStation
 from .services import record_gate_scan, record_staff_clock, get_or_create_student_card, get_or_create_staff_card
 from .utils import qr_png_bytes, placeholder_png_bytes
+from lms_project import dates as _d
 
 logger = logging.getLogger(__name__)
 
@@ -272,9 +273,9 @@ def gate_scan_log(request):
     if class_id:
         logs = logs.filter(student__class_assigned_id=class_id)
     if date_str:
-        logs = logs.filter(scanned_at__date=date_str)
+        logs = logs.filter(**_d.on_days('scanned_at', date_str))
     else:
-        logs = logs.filter(scanned_at__date=timezone.localdate())
+        logs = logs.filter(**_d.on_days('scanned_at', timezone.localdate()))
     if direction in ('IN', 'OUT'):
         logs = logs.filter(direction=direction)
 
@@ -486,7 +487,7 @@ def staff_attendance_log(request):
         face = StaffFace.objects.filter(pk=request.POST.get('face')).select_related('staff').first()
         if face:
             name = face.staff.full_name
-            face.photo.delete(save=False)
+            selfies.delete_photo(face.photo)
             face.delete()
             messages.success(request, f"{name}'s face was reset. Their next clock-in selfie becomes their face.")
         return redirect(reverse('idcards:staff_attendance_log') + '#faces')
@@ -508,7 +509,7 @@ def staff_attendance_log(request):
         day = _date.fromisoformat(date_str) if date_str else timezone.localdate()
     except ValueError:
         day = timezone.localdate()
-    logs = logs.filter(scanned_at__date=day)
+    logs = logs.filter(**_d.on_days('scanned_at', day))
 
     paginator = Paginator(logs, 50)
     page_obj = paginator.get_page(request.GET.get('page'))
@@ -518,7 +519,7 @@ def staff_attendance_log(request):
         'selected_date': day.isoformat(),
         'cfg': settings_for(tenant),
         'flags': phones.suspicious(tenant, day - timedelta(days=30), day),
-        'refused': AuditEvent.objects.filter(tenant=tenant, action='CLOCK_REFUSED', at__date=day).order_by('-at')[:50],
+        'refused': AuditEvent.objects.filter(tenant=tenant, action='CLOCK_REFUSED', **_d.on_days('at', day)).order_by('-at')[:50],
         'phones': StaffClockDevice.objects.filter(tenant=tenant).select_related('staff').order_by('staff__full_name'),
         'attempts': ClockAttempt.objects.filter(tenant=tenant, status=ClockAttempt.PENDING).select_related('staff')[:50],
         'faces_list': StaffFace.objects.filter(tenant=tenant).select_related('staff').order_by('staff__full_name'),
@@ -541,11 +542,16 @@ def clock_photo(request, kind, pk):
     f = getattr(obj, field)
     if not f:
         raise Http404
+    handle = None
+    if request.GET.get('s') == 't':                  # the small copy shown in lists
+        from safety.clock_selfie import thumbnail
+        handle = thumbnail(f)
     try:
-        handle = f.open('rb')
+        handle = handle or f.open('rb')
     except (FileNotFoundError, OSError):
         raise Http404
     from django.http import FileResponse
     response = FileResponse(handle, content_type='image/jpeg')
-    response['Cache-Control'] = 'private, max-age=600'
+    # A photo never changes under its link (?v= is its file), so the browser keeps it instead of asking again
+    response['Cache-Control'] = 'private, max-age=2592000, immutable' if request.GET.get('v') else 'private, max-age=600'
     return response

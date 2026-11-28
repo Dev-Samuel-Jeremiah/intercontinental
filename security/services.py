@@ -22,6 +22,7 @@ from django.utils.html import escape
 from .models import (AuditEvent, Breach, BreachAction, Consent, DataPurpose, DataRequest, KnownDevice,
                      LoginFailure, PasswordHistory, PrivacyNotice, RetentionRule, Role, RoleAssignment,
                      SecuritySettings, TwoFactor, UserSession, VulnerabilityReport)
+from lms_project import dates as _d
 
 log = logging.getLogger(__name__)
 
@@ -186,9 +187,9 @@ def audit_feed(tenant, q='', category='', user_id='', since=None, until=None, li
     if user_id:
         ev = ev.filter(user_id=user_id)
     if since:
-        ev = ev.filter(at__date__gte=since)
+        ev = ev.filter(**_d.since('at', since))
     if until:
-        ev = ev.filter(at__date__lte=until)
+        ev = ev.filter(**_d.until('at', until))
     if q:
         ev = ev.filter(Q(summary__icontains=q) | Q(username__icontains=q) | Q(object_type__icontains=q))
     for e in ev[:limit]:
@@ -202,9 +203,9 @@ def audit_feed(tenant, q='', category='', user_id='', since=None, until=None, li
             if user_id:
                 fl = fl.filter(performed_by_id=user_id)
             if since:
-                fl = fl.filter(created_at__date__gte=since)
+                fl = fl.filter(**_d.since('created_at', since))
             if until:
-                fl = fl.filter(created_at__date__lte=until)
+                fl = fl.filter(**_d.until('created_at', until))
             if q:
                 fl = fl.filter(description__icontains=q)
             for e in fl[:limit]:
@@ -218,9 +219,9 @@ def audit_feed(tenant, q='', category='', user_id='', since=None, until=None, li
         if user_id:
             sc = sc.filter(changed_by_id=user_id)
         if since:
-            sc = sc.filter(changed_at__date__gte=since)
+            sc = sc.filter(**_d.since('changed_at', since))
         if until:
-            sc = sc.filter(changed_at__date__lte=until)
+            sc = sc.filter(**_d.until('changed_at', until))
         if q:
             sc = sc.filter(Q(student__full_name__icontains=q) | Q(label__icontains=q))
         for c in sc[:limit]:
@@ -1242,8 +1243,11 @@ def run_retention(tenant):
 def admins_without_2fa(tenant):
     from users.models import User
     out = []
-    for u in User.objects.filter(tenant=tenant, is_active=True).filter(Q(is_superuser=True) | Q(is_staff_user=True)):
-        if is_admin(u, tenant) and not two_factor_for(u):
+    # Only the administrators themselves (super admins and the Administrator role) — not every member of staff
+    admins = User.objects.filter(tenant=tenant, is_active=True).filter(
+        Q(is_superuser=True) | Q(staff_profiles__tenant=tenant, staff_profiles__role='ADMIN')).distinct()
+    for u in admins:
+        if not two_factor_for(u):
             out.append(u)
     return out
 
