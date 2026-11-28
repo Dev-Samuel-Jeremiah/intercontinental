@@ -113,7 +113,13 @@ def my_class(request, class_id):
 def class_dashboard(request, class_id=None):
     classes = Class.objects.filter(tenant=request.tenant, form_teachers=request.me) if not request.admin else \
         Class.objects.filter(tenant=request.tenant)
-    cls = get_object_or_404(classes, pk=class_id) if class_id else classes.order_by('name').first()
+    from . import my_class as mc
+    if class_id:
+        cls = get_object_or_404(classes, pk=class_id)
+        if not request.admin:
+            request.session[mc.SESSION_KEY] = cls.pk            # My Class follows the class opened here
+    else:
+        cls = (None if request.admin else mc.current(request)) or classes.order_by('name').first()
     if not cls:
         return _deny(request, 'You are not the form teacher of any class.')
     return render(request, 'teaching/class_dashboard.html', {'d': svc.class_dashboard(cls),

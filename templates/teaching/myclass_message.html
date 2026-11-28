@@ -1,0 +1,26 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Message {{ cls.name }} parents{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">My class · {{ cls.name }}</div>
+  <h1 class="fin-title">Message <em>parents</em></h1>
+  <p class="fin-sub">A notice to every parent in {{ cls.name }}: it shows on their notification bell and pops up on phones with the school's app. Tick the box to send it to the students too.</p>
+</div><div><a class="fin-btn" href="{% url 'teaching:class_dashboard' %}"><i class="bi bi-arrow-left"></i> My class</a></div></div>
+<div class="fin-grid">
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-megaphone"></i> New message</h3></div><div class="panel-b">
+    <form method="post" class="fin-form">{% csrf_token %}
+      <div><label>Title</label><input name="title" maxlength="160" required placeholder="e.g. Excursion on Friday"></div>
+      <div><label>Message</label><textarea name="body" rows="5" maxlength="300" placeholder="e.g. Please send ₦2,000 and a packed lunch by Thursday."></textarea><span class="hint">Up to 300 characters.</span></div>
+      <label style="display:flex;gap:.5rem;align-items:center;text-transform:none;letter-spacing:0;font-size:.86rem;margin:0"><input type="checkbox" name="students" value="1" style="width:auto"> Send to the students of {{ cls.name }} too</label>
+      <button class="fin-btn fin-btn-gold" type="submit" onclick="return confirm('Send this message to the parents of {{ cls.name|escapejs }}?')"><i class="bi bi-send"></i> Send</button>
+    </form>
+  </div></div>
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-clock-history"></i> Sent by you</h3></div><div class="panel-b">
+    {% for n in sent %}<div style="padding:.6rem 0;border-bottom:1px solid var(--rim)"><b>{{ n.title }}</b>
+      <div class="hint">{{ n.created_at|date:"j M Y, g:i A" }} · to {% if n.audience == 'CLASS_STU' %}students{% else %}parents{% endif %}</div>
+      {% if n.body %}<div style="font-size:.86rem;color:var(--slate2);margin-top:.2rem">{{ n.body }}</div>{% endif %}</div>
+    {% empty %}<p class="empty" style="margin:0">Nothing sent yet.</p>{% endfor %}
+  </div></div>
+</div>
+{% endblock %}

@@ -517,3 +517,52 @@ class ExtraLessonEnrolment(TenantModelMixin, models.Model):
     class Meta:
         unique_together = ('group', 'student')
         ordering = ['student__full_name']
+
+
+# ---------------------------------------------------------------------------
+# Class QR codes and lessons taught (scanned in and out by the teacher)
+# ---------------------------------------------------------------------------
+
+def _scan_token():
+    import secrets
+    return secrets.token_urlsafe(9)
+
+
+class ClassScanCode(TenantModelMixin, models.Model):
+    """The QR code on a classroom door: teachers scan it to start and end a lesson in that class."""
+    school_class = models.OneToOneField(Class, on_delete=models.CASCADE, related_name='scan_code')
+    token = models.CharField(max_length=24, unique=True, default=_scan_token)
+    created_at = models.DateTimeField(auto_now_add=True)
+    objects = TenantManager()
+
+    def __str__(self):
+        return f'Lesson QR — {self.school_class}'
+
+
+class LessonCheckIn(TenantModelMixin, models.Model):
+    """A lesson as it happened: who taught which subject in which class, from when to when (QR scans)."""
+    school_class = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='lessons_taught')
+    subject = models.ForeignKey(Subject, on_delete=models.CASCADE, related_name='lessons_taught')
+    teacher = models.ForeignKey(Staff, on_delete=models.CASCADE, related_name='lessons_taught')
+    started_at = models.DateTimeField(db_index=True)
+    ended_at = models.DateTimeField(null=True, blank=True)
+    topic = models.CharField(max_length=200, blank=True, help_text='What the lesson is about')
+    covered = models.CharField(max_length=255, blank=True, help_text='What was covered (given when ending)')
+    ended_how = models.CharField(max_length=10, blank=True, choices=[
+        ('SCAN', 'Scanned out'), ('NEXT', 'Next lesson started'), ('TAKEN', 'Another teacher started'),
+        ('AUTO', 'Closed automatically')])
+    device = models.CharField(max_length=120, blank=True)
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['-started_at']
+        indexes = [models.Index(fields=['tenant', 'started_at']), models.Index(fields=['tenant', 'ended_at'])]
+
+    def __str__(self):
+        return f'{self.subject} in {self.school_class} by {self.teacher} at {self.started_at:%Y-%m-%d %H:%M}'
+
+    @property
+    def minutes(self):
+        if not self.ended_at:
+            return None
+        return max(0, int((self.ended_at - self.started_at).total_seconds() // 60))

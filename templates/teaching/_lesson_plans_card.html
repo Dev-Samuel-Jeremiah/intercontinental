@@ -1,0 +1,14 @@
+{% if show %}
+<div class="db-card c7" id="lesson-plans"><div class="db-card-h"><h3><i class="bi bi-journal-richtext"></i> Lesson plans — week {{ week }}</h3>
+  <a href="{% url 'curriculum:notes' %}">{{ done }} of {{ total }} sent · All →</a></div>
+  {% for r in rows %}{% with n=r.note %}
+  <div class="db-row" style="flex-wrap:wrap">
+    <span class="ico {% if not n %}red{% elif n.status == 'APPROVED' %}green{% elif n.status == 'RETURNED' %}red{% elif n.status == 'SUBMITTED' %}blue{% else %}amber{% endif %}"><i class="bi bi-{% if n.status == 'APPROVED' %}check2-circle{% elif n.status == 'SUBMITTED' %}hourglass-split{% elif n %}pencil{% else %}journal-plus{% endif %}"></i></span>
+    <div class="t" style="flex:1;min-width:10rem"><b>{{ r.cls.name }} · {{ r.subject.name }}</b>
+      <span>{% if not n %}Not written yet{% elif n.status == 'DRAFT' %}Draft — not sent{% elif n.status == 'SUBMITTED' %}Waiting for your HOD{% elif n.status == 'APPROVED' %}Approved{% else %}Sent back — please correct{% endif %}{% if n.qa_total is not None %} · QA {{ n.qa_total }}/15{% endif %}{% if not n and r.topic %} · {{ r.topic.topic }}{% endif %}</span></div>
+    {% if not n %}<a class="db-btn pri" style="padding:.45rem .8rem;font-size:.8rem" href="{% url 'curriculum:note_new' %}?kind=PLAN&amp;subject={{ r.subject.pk }}&amp;class={{ r.cls.pk }}&amp;week={{ week }}{% if r.topic %}&amp;topic={{ r.topic.pk }}{% endif %}"><i class="bi bi-magic"></i> Write</a>
+    {% elif n.status == 'DRAFT' or n.status == 'RETURNED' %}<a class="db-btn" style="padding:.45rem .8rem;font-size:.8rem" href="{% url 'curriculum:note_edit' n.pk %}"><i class="bi bi-pencil"></i> Continue</a>
+    {% else %}<a class="db-btn" style="padding:.45rem .8rem;font-size:.8rem" href="{% url 'curriculum:note' n.pk %}"><i class="bi bi-eye"></i> View</a>{% endif %}
+  </div>{% endwith %}{% endfor %}
+</div>
+{% endif %}

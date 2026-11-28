@@ -1,0 +1,30 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Class QR codes{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .lq-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:1rem}
+  .lq-card{border-radius:16px;border:1px solid var(--rim);background:linear-gradient(180deg,rgba(255,255,255,.04),rgba(255,255,255,.015));padding:1rem;text-align:center}
+  .lq-card img{width:150px;height:150px;background:#fff;border-radius:10px;padding:6px}
+  .lq-card b{display:block;margin:.5rem 0 .2rem;color:var(--white)}
+  .lq-acts{display:flex;gap:.35rem;justify-content:center;flex-wrap:wrap;margin-top:.5rem}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Timetable · lessons</div>
+  <h1 class="fin-title">Class <em>QR codes</em></h1>
+  <p class="fin-sub">Print each class's code and put it by the door. Teachers scan it with their phone when a lesson starts — choosing the subject — and again when it ends. Quality assurance is told and can follow every lesson on the Lesson Tracker.</p>
+</div><div style="display:flex;gap:.5rem;flex-wrap:wrap">
+  <a class="fin-btn fin-btn-gold" href="?print=1" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Print all posters</a>
+  <a class="fin-btn" href="{% url 'timetable:lesson_board' %}"><i class="bi bi-broadcast"></i> Lesson tracker</a>
+</div></div>
+<div class="lq-grid">
+  {% for r in rows %}<div class="lq-card" id="c{{ r.cls.pk }}">
+    <img src="{% url 'timetable:lesson_qr_image' r.code.token %}" alt="QR code for {{ r.cls.name }}" loading="lazy">
+    <b>{{ r.cls.name }}</b>
+    <div class="lq-acts">
+      <a class="fin-btn fin-btn-sm" href="?print=1&class={{ r.cls.pk }}" target="_blank" rel="noopener"><i class="bi bi-printer"></i> Poster</a>
+      <form method="post" onsubmit="return confirm('Give {{ r.cls.name|escapejs }} a new code? The printed poster stops working.')">{% csrf_token %}<input type="hidden" name="action" value="renew"><input type="hidden" name="class" value="{{ r.cls.pk }}"><button class="fin-btn fin-btn-sm" title="New code"><i class="bi bi-arrow-repeat"></i> New code</button></form>
+    </div>
+  </div>{% empty %}<div class="panel"><div class="panel-b empty">No classes yet.</div></div>{% endfor %}
+</div>
+{% endblock %}

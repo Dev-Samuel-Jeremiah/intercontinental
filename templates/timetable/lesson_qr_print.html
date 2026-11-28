@@ -1,0 +1,28 @@
+<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Class QR posters</title>
+<style>
+  @page { size: A4; margin: 12mm; }
+  body { margin: 0; font-family: Arial, Helvetica, sans-serif; color: #0a1f44; background: #e9edf3; }
+  .poster { width: 186mm; height: 268mm; margin: 10px auto; background: #fff; box-sizing: border-box; padding: 14mm; text-align: center;
+            border: 3px solid #0a1f44; border-radius: 6mm; page-break-after: always; display: flex; flex-direction: column; align-items: center; justify-content: space-between; }
+  .poster:last-child { page-break-after: auto; }
+  .school { font-size: 16pt; font-weight: bold; letter-spacing: .5pt; }
+  .logo { height: 22mm; }
+  .cls { font-size: 44pt; font-weight: 900; margin: 4mm 0 0; line-height: 1.05; }
+  .tag { display: inline-block; background: #f4d21f; color: #0a1f44; font-weight: 800; padding: 2mm 6mm; border-radius: 20mm; font-size: 14pt; letter-spacing: 1pt; }
+  .qr { width: 120mm; height: 120mm; }
+  .how { font-size: 13pt; line-height: 1.5; color: #1f2d4a; }
+  .how b { color: #0a1f44; }
+  .bar { text-align: center; margin: 12px; } .bar button { padding: 10px 22px; border-radius: 10px; border: 0; background: #0a1f44; color: #fff; font-size: 12pt; cursor: pointer; }
+  @media print { body { background: #fff; } .poster { margin: 0 auto; } .bar { display: none; } }
+</style></head><body>
+<div class="bar"><button onclick="window.print()">Print</button></div>
+{% for r in rows %}
+<div class="poster">
+  <div>{% if school.logo %}<img class="logo" src="{{ school.logo.url }}" alt=""><br>{% endif %}<span class="school">{{ school.name|upper }}</span></div>
+  <div><span class="tag">LESSON CHECK-IN</span><div class="cls">{{ r.cls.name }}</div></div>
+  <img class="qr" src="{% url 'timetable:lesson_qr_image' r.code.token %}" alt="QR code">
+  <div class="how"><b>Teachers:</b> scan this code with your phone camera <b>when your lesson starts</b> and choose the subject.<br>Scan it again <b>when the lesson ends</b>.</div>
+</div>
+{% endfor %}
+</body></html>

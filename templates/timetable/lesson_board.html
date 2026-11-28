@@ -1,0 +1,53 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Lesson tracker{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .lb-now{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.7rem}
+  .lb-live{padding:.85rem 1rem;border-radius:14px;border:1px solid rgba(34,197,94,.45);background:rgba(34,197,94,.07)}
+  .lb-live b{display:block;color:var(--white)}
+  .lb-live small{display:block;color:var(--slate2);font-size:.76rem}
+  .lb-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#22c55e;margin-right:.35rem;animation:lbp 1.4s infinite}
+  @keyframes lbp{50%{opacity:.3}}
+  .lb-bar{display:flex;gap:.5rem;flex-wrap:wrap;align-items:end;margin-bottom:1rem}
+  .lb-bar .fin-form{display:flex;gap:.5rem;flex-wrap:wrap;align-items:end;flex:1}
+  .lb-bar .fin-form > div{min-width:150px}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Quality assurance</div>
+  <h1 class="fin-title">Lesson <em>tracker</em></h1>
+  <p class="fin-sub">Lessons as they happen: teachers scan the class QR code at the start and end of each lesson. {% if is_today %}This page shows today live.{% endif %}</p>
+</div><div style="display:flex;gap:.5rem;flex-wrap:wrap">
+  <a class="fin-btn" href="{% url 'timetable:lesson_qr' %}"><i class="bi bi-qr-code"></i> Class QR codes</a>
+  <a class="fin-btn" href="{% url 'timetable:lesson_learn' %}"><i class="bi bi-magic"></i> Learn timetable</a>
+</div></div>
+
+{% if is_today %}<div class="panel" style="margin-bottom:1rem"><div class="panel-h"><h3><span class="lb-dot"></span> Teaching now</h3><span class="hint">{{ now|length }} class{{ now|length|pluralize:"es" }}</span></div><div class="panel-b">
+  <div class="lb-now">{% for l in now %}<div class="lb-live"><b>{{ l.school_class.name }} · {{ l.subject.name }}</b><small>{{ l.teacher.full_name }} · since {{ l.started_at|date:"g:i A" }}{% if l.topic %} · {{ l.topic }}{% endif %}</small></div>
+  {% empty %}<p class="empty" style="margin:0">No lesson in progress right now.</p>{% endfor %}</div>
+</div></div>{% endif %}
+
+<div class="panel"><div class="panel-b">
+  <div class="lb-bar"><form method="get" class="fin-form">
+    <div><label>Day</label><input type="date" name="date" value="{{ day|date:'Y-m-d' }}" onchange="this.form.submit()"></div>
+    <div><label>Class</label><select name="class" onchange="this.form.submit()"><option value="">All classes</option>{% for c in classes %}<option value="{{ c.pk }}"{% if cls and cls.pk == c.pk %} selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div><label>Teacher</label><select name="teacher" onchange="this.form.submit()"><option value="">All teachers</option>{% for t in teachers %}<option value="{{ t.pk }}"{% if teacher and teacher.pk == t.pk %} selected{% endif %}>{{ t.full_name }}</option>{% endfor %}</select></div>
+  </form>
+  <a class="fin-btn fin-btn-sm" href="?{{ query }}&format=xlsx"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+  <a class="fin-btn fin-btn-sm" href="?{{ query }}&format=csv"><i class="bi bi-filetype-csv"></i> CSV</a></div>
+  <div class="fin-stats" style="margin-bottom:1rem">
+    <div class="fin-stat"><small>Lessons</small><b>{{ rows|length }}</b></div>
+    <div class="fin-stat"><small>Time taught (ended lessons)</small><b>{{ taught }}</b></div>
+    {% if no_lessons %}<div class="fin-stat"><small>Classes with no lesson</small><b style="color:#f87171">{{ no_lessons|length }}</b></div>{% endif %}
+  </div>
+  <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Time</th><th>Class</th><th>Subject</th><th>Teacher</th><th class="num">Min</th><th>Topic / covered</th><th></th></tr></thead><tbody>
+  {% for r in rows %}<tr><td style="white-space:nowrap">{{ r.started_at|date:"g:i" }}–{% if r.ended_at %}{{ r.ended_at|date:"g:i A" }}{% else %}<span class="chip green">now</span>{% endif %}</td>
+    <td class="name">{{ r.school_class.name }}</td><td>{{ r.subject.name }}</td><td>{{ r.teacher.full_name }}</td>
+    <td class="num">{{ r.minutes|default:"" }}</td><td>{{ r.topic }}{% if r.covered %}<div class="hint">{{ r.covered }}</div>{% endif %}</td>
+    <td>{% if r.ended_how == 'AUTO' %}<span class="chip amber" title="Not scanned out; closed automatically">not ended</span>{% elif r.ended_how == 'TAKEN' %}<span class="chip">next teacher came</span>{% endif %}</td></tr>
+  {% empty %}<tr><td colspan="7" class="empty">No lessons scanned{% if is_today %} yet today{% endif %}.</td></tr>{% endfor %}
+  </tbody></table></div>
+  {% if no_lessons %}<p class="hint" style="margin:.8rem 0 0"><b>No lesson scanned in:</b> {% for c in no_lessons %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+</div></div>
+{% if is_today %}<script>setTimeout(function(){ location.reload(); }, 60000);</script>{% endif %}
+{% endblock %}

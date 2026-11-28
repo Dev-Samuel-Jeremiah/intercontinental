@@ -1,0 +1,50 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ cls.name }} — lesson{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .ls{max-width:560px;margin:0 auto}
+  .ls-class{text-align:center;padding:1.2rem 1rem;border-radius:20px;background:linear-gradient(160deg,#16306a,#0d1f47);border:1px solid var(--rim2);margin-bottom:1rem}
+  .ls-class small{display:block;font-size:.72rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-ink-lt, var(--champagne-lt));font-weight:700}
+  .ls-class b{display:block;font-family:var(--serif);font-size:2.2rem;color:var(--white);line-height:1.1;margin-top:.2rem}
+  .ls-live{display:flex;gap:.8rem;align-items:center;padding:1rem 1.1rem;border-radius:16px;border:1px solid rgba(34,197,94,.45);background:rgba(34,197,94,.08);margin-bottom:1rem}
+  .ls-live .dot{width:12px;height:12px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 6px rgba(34,197,94,.18);flex-shrink:0}
+  .ls-warn{padding:.8rem 1rem;border-radius:14px;border:1px solid rgba(251,191,36,.45);background:rgba(251,191,36,.08);color:#fcd34d;font-size:.86rem;margin-bottom:1rem}
+  .ls .fin-form select,.ls .fin-form input,.ls .fin-form textarea{font-size:1rem;padding:.85rem .9rem}
+  .ls-big{width:100%;justify-content:center;padding:1rem;font-size:1.05rem}
+  .ls-today{font-size:.84rem}
+  .ls-today div{display:flex;justify-content:space-between;gap:.6rem;padding:.45rem 0;border-bottom:1px solid var(--rim)}
+</style>
+<div class="ls">
+  <div class="ls-class"><small>Lesson check-in</small><b>{{ cls.name }}</b></div>
+
+  {% if here %}
+  <div class="ls-live"><span class="dot"></span><div><b style="color:var(--white)">{{ mine.subject.name }} in progress</b><div class="hint">Started {{ mine.started_at|date:"g:i A" }}{% if mine.topic %} · {{ mine.topic }}{% endif %}</div></div></div>
+  <div class="panel"><div class="panel-b">
+    <form method="post" class="fin-form">{% csrf_token %}<input type="hidden" name="action" value="end">
+      <div><label>What did you cover? <span class="hint">(optional)</span></label><input name="covered" maxlength="255" placeholder="e.g. Adding fractions — exercise 3 set as homework" value="{{ mine.topic }}"></div>
+      <button class="fin-btn fin-btn-gold ls-big" type="submit"><i class="bi bi-stop-circle"></i> End lesson</button>
+    </form>
+  </div></div>
+  {% else %}
+  {% if mine %}<div class="ls-warn"><i class="bi bi-info-circle"></i> You are still marked as teaching <b>{{ mine.subject.name }}</b> in <b>{{ mine.school_class.name }}</b> since {{ mine.started_at|date:"g:i A" }}. Starting here ends that lesson.</div>{% endif %}
+  {% if other %}<div class="ls-warn"><i class="bi bi-person-exclamation"></i> <b>{{ other.teacher.full_name }}</b> is still marked as teaching {{ other.subject.name }} here since {{ other.started_at|date:"g:i A" }}. Starting your lesson ends theirs.</div>{% endif %}
+  <div class="panel"><div class="panel-b">
+    <form method="post" class="fin-form">{% csrf_token %}<input type="hidden" name="action" value="start">
+      <div><label>Subject you are teaching</label>
+        <select name="subject" required>
+          {% if not first %}<option value="">Choose the subject…</option>{% endif %}
+          {% if mine_subjects %}<optgroup label="Your subjects in {{ cls.name }}">{% for s in mine_subjects %}<option value="{{ s.pk }}"{% if first and first.pk == s.pk %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</optgroup>{% endif %}
+          {% if other_subjects %}<optgroup label="Other subjects in {{ cls.name }}">{% for s in other_subjects %}<option value="{{ s.pk }}">{{ s.name }}</option>{% endfor %}</optgroup>{% endif %}
+        </select></div>
+      <div><label>Topic <span class="hint">(optional)</span></label><input name="topic" maxlength="200" value="{{ topic }}" placeholder="e.g. Fractions"></div>
+      <button class="fin-btn fin-btn-gold ls-big" type="submit"><i class="bi bi-play-circle"></i> Start lesson</button>
+    </form>
+  </div></div>
+  {% endif %}
+
+  {% if today %}<div class="panel" style="margin-top:1rem"><div class="panel-h"><h3><i class="bi bi-clock-history"></i> Today in {{ cls.name }}</h3></div><div class="panel-b ls-today">
+    {% for l in today %}<div><span><b style="color:var(--white)">{{ l.subject.name }}</b> · {{ l.teacher.full_name }}</span><span class="hint">{{ l.started_at|date:"g:i" }}–{% if l.ended_at %}{{ l.ended_at|date:"g:i A" }}{% else %}now{% endif %}</span></div>{% endfor %}
+  </div></div>{% endif %}
+</div>
+{% endblock %}

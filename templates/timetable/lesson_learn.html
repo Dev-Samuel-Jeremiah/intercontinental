@@ -1,0 +1,43 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Learn the timetable{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .ll-bar{height:12px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:.5rem 0}
+  .ll-bar i{display:block;height:100%;background:linear-gradient(90deg,#f4d21f,#22c55e);border-radius:99px}
+  .ll-steps{margin:0;padding-left:1.2rem;color:var(--slate2);font-size:.88rem;line-height:1.7}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Timetable</div>
+  <h1 class="fin-title">Learn the timetable <em>from lessons</em></h1>
+  <p class="fin-sub">After about a month of teachers scanning the class QR codes, the system knows each class's week. It drafts a timetable you can edit and publish.</p>
+</div><div><a class="fin-btn" href="{% url 'timetable:lesson_board' %}"><i class="bi bi-broadcast"></i> Lesson tracker</a></div></div>
+<div class="fin-grid">
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-database"></i> What has been learned (last {{ weeks }} weeks)</h3></div><div class="panel-b">
+    <div class="fin-stats">
+      <div class="fin-stat"><small>Lessons scanned</small><b>{{ r.lessons }}</b></div>
+      <div class="fin-stat"><small>School days</small><b>{{ r.days }}</b></div>
+      <div class="fin-stat"><small>Classes</small><b>{{ r.classes }}</b></div>
+      <div class="fin-stat"><small>Teachers</small><b>{{ r.teachers }}</b></div>
+    </div>
+    <div><b>{% if r.ready %}Ready{% else %}Still learning{% endif %}</b> — {{ r.days }} of about {{ ready_days }} school days{% if r.first %} ({{ r.first|date:"j M" }} – {{ r.last|date:"j M Y" }}){% endif %}</div>
+    <div class="ll-bar"><i style="width:{{ r.percent }}%"></i></div>
+    {% if can_build %}
+    <form method="post" class="fin-form" style="margin-top:1rem">{% csrf_token %}
+      <div style="max-width:220px"><label>Learn from the last</label><select name="weeks">{% for w in week_options %}<option value="{{ w }}"{% if w == weeks %} selected{% endif %}>{{ w }} weeks</option>{% endfor %}</select></div>
+      <button class="fin-btn fin-btn-gold" type="submit" {% if not r.lessons %}disabled{% endif %} onclick="return confirm('Draft a timetable from the scanned lessons? Nothing is published until you publish it.')"><i class="bi bi-magic"></i> Draft the timetable{% if not r.ready %} anyway{% endif %}</button>
+      {% if not r.ready and r.lessons %}<p class="hint" style="margin:0">With less than a month of lessons the draft will have gaps; it improves as more lessons are scanned.</p>{% endif %}
+    </form>
+    {% else %}<p class="hint">An administrator drafts the timetable from here.</p>{% endif %}
+  </div></div>
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-info-circle"></i> How it works</h3></div><div class="panel-b">
+    <ol class="ll-steps">
+      <li>Teachers scan the class QR code as each lesson starts and ends.</li>
+      <li>For each class, day and period, the subject and teacher that happened most often are chosen — with how sure it is (the share of weeks it happened).</li>
+      <li>The periods come from your timetable set-up; if you have none yet, they are worked out from when lessons actually start.</li>
+      <li>No teacher is ever put in two classes at once.</li>
+      <li>The draft opens in the timetable editor: move lessons, fix gaps, then <b>publish</b>.</li>
+    </ol>
+  </div></div>
+</div>
+{% endblock %}

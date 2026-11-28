@@ -638,6 +638,9 @@ def class_dashboard(cls):
     return {
         'cls': cls, 'students': students, 'count': len(students),
         'marked': bool(marks), 'absent': [s for s in students if marks.get(s.pk) and marks[s.pk].status == 'A'],
+        'present_n': sum(1 for s in students if marks.get(s.pk) and marks[s.pk].status == 'P'),
+        'half': [s for s in students if marks.get(s.pk) and marks[s.pk].status == 'H'],
+        'boys': sum(1 for s in students if s.gender == 'Male'), 'girls': sum(1 for s in students if s.gender == 'Female'),
         'late': [s for s in students if marks.get(s.pk) and marks[s.pk].minutes_late],
         'concerns': sorted([(s, rates[s.pk]) for s in students if s.pk in rates and rates[s.pk] < 85],
                            key=lambda x: x[1]),

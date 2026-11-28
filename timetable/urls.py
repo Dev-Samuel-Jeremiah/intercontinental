@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_edit, views_extras, views_lessons, views_more
+from . import views, views_edit, views_extras, views_lessonqr, views_lessons, views_more
 
 app_name = 'timetable'
 
@@ -51,6 +51,12 @@ urlpatterns = [
     path('admin/lessons/<int:entry_id>/move/', views_edit.move, name='move'),
     path('admin/rooms/', views_edit.rooms, name='rooms'),
     path('admin/config/<int:config_pk>/availability/', views_edit.availability, name='availability'),
+    # Class QR codes: teachers scan in and out of lessons; QA tracks them; a timetable learned from them
+    path('class-qr/', views_lessonqr.qr_codes, name='lesson_qr'),
+    path('class-qr/<str:token>.png', views_lessonqr.qr_image, name='lesson_qr_image'),
+    path('lesson/<str:token>/', views_lessonqr.scan, name='lesson_scan'),
+    path('lesson-tracker/', views_lessonqr.board, name='lesson_board'),
+    path('learn-from-lessons/', views_lessonqr.learn, name='lesson_learn'),
     path('lessons/', views_lessons.my_lessons, name='my_lessons'),
     path('lessons/overview/', views_lessons.lessons_overview, name='lessons_overview'),
     path('lessons/subjects/', views_lessons.subject_attendance, name='subject_attendance'),

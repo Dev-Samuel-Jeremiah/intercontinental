@@ -1,13 +1,38 @@
 {% extends "dashboard/base.html" %}
 {% block title %}{{ d.cls.name }} — class dashboard{% endblock %}
 {% block content %}
+<style>
+  .mc-tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.7rem;margin:0 0 1.2rem}
+  .mc-tile{display:flex;flex-direction:column;gap:.45rem;padding:.95rem 1rem;border-radius:16px;border:1px solid var(--rim2);
+    background:linear-gradient(180deg,rgba(255,255,255,.05),rgba(255,255,255,.015));text-decoration:none;color:var(--white);transition:transform .15s,border-color .15s}
+  .mc-tile:hover{transform:translateY(-2px);border-color:rgba(244,210,31,.55)}
+  .mc-tile i{font-size:1.35rem;color:var(--gold-ink-lt, var(--champagne-lt))}
+  .mc-tile b{font-size:.86rem;line-height:1.2}
+  .mc-tile small{font-size:.72rem;color:var(--slate2);line-height:1.3}
+  .mc-tile.hot{border-color:rgba(244,210,31,.6);background:rgba(244,210,31,.08)}
+</style>
 <div class="fin-head"><div>
-  <div class="fin-eyebrow">Form class</div>
+  <div class="fin-eyebrow">My class · form teacher</div>
   <h1 class="fin-title">{{ d.cls.name }}</h1>
-  <p class="fin-sub">{{ d.count }} students · today {% if d.marked %}{{ d.absent|length }} absent, {{ d.late|length }} late{% else %}<b>register not marked yet</b>{% endif %}</p>
+  <p class="fin-sub">{{ d.count }} students{% if d.boys or d.girls %} ({{ d.boys }} boys, {{ d.girls }} girls){% endif %} · today {% if d.marked %}{{ d.present_n }} present, {{ d.absent|length }} absent, {{ d.late|length }} late{% if d.half %}, {{ d.half|length }} half day{% endif %}{% else %}<b>register not marked yet</b>{% endif %}</p>
 </div>
 {% if classes|length > 1 %}<div style="display:flex;gap:.3rem;flex-wrap:wrap">{% for c in classes %}<a class="fin-btn fin-btn-sm{% if c.pk == d.cls.pk %} fin-btn-gold{% endif %}" href="{% url 'teaching:class_dashboard_for' c.pk %}">{{ c.name }}</a>{% endfor %}</div>{% endif %}</div>
+{% if d.half %}<div class="panel" style="margin-bottom:1rem"><div class="panel-b">{% for s in d.half %}<span class="chip amber" style="margin:.15rem">{{ s.full_name }} — half day</span>{% endfor %}</div></div>{% endif %}
 {% include "teaching/_nav.html" %}
+<div class="mc-tiles">
+  <a class="mc-tile{% if not d.marked %} hot{% endif %}" href="{% url 'users:mark_attendance' d.cls.pk %}"><i class="bi bi-check2-square"></i><b>Take today's register</b><small>{% if d.marked %}Marked — change it{% else %}Not marked yet{% endif %}</small></a>
+  <a class="mc-tile" href="{% url 'users:view_attendance' d.cls.pk %}"><i class="bi bi-calendar3"></i><b>Attendance history</b><small>Every day, edit a day</small></a>
+  <a class="mc-tile" href="{% url 'teaching:my_class' d.cls.pk %}"><i class="bi bi-people"></i><b>Students &amp; parents</b><small>Profiles, contacts, scores</small></a>
+  <a class="mc-tile" href="{% url 'teaching:mc_results' %}"><i class="bi bi-file-earmark-text"></i><b>Scores &amp; report cards</b><small>Every student's report</small></a>
+  <a class="mc-tile" href="{% url 'teaching:remarks' %}?class={{ d.cls.pk }}"><i class="bi bi-chat-quote"></i><b>Class teacher's remarks</b><small>For the report cards</small></a>
+  <a class="mc-tile" href="{% url 'teaching:behaviour' %}?class={{ d.cls.pk }}"><i class="bi bi-star"></i><b>Behaviour &amp; points</b><small>Stars and concerns</small></a>
+  <a class="mc-tile" href="{% url 'curriculum:homework' %}"><i class="bi bi-journal-check"></i><b>Homework</b><small>{{ d.homework|length }} due this week</small></a>
+  <a class="mc-tile" href="{% url 'timetable:index' %}?class_id={{ d.cls.pk }}"><i class="bi bi-calendar-week"></i><b>Class timetable</b><small>The week's lessons</small></a>
+  <a class="mc-tile" href="{% url 'teaching:mc_message' %}"><i class="bi bi-megaphone"></i><b>Message parents</b><small>To their phones and bell</small></a>
+  <a class="mc-tile" href="{% url 'classroom:meetings' %}"><i class="bi bi-camera-video"></i><b>Online class</b><small>Post a Google Meet link</small></a>
+  <a class="mc-tile" href="{% url 'users:class_register' %}?class={{ d.cls.pk }}"><i class="bi bi-printer"></i><b>Print class list</b><small>Register with photos</small></a>
+  <a class="mc-tile" href="{% url 'teaching:picker' %}?class={{ d.cls.pk }}"><i class="bi bi-shuffle"></i><b>Name picker</b><small>Choose a student at random</small></a>
+</div>
 <div class="fin-stats">
   <div class="fin-stat"><small>Absent today</small><b>{{ d.absent|length }}</b></div>
   <div class="fin-stat"><small>Below 85% attendance (30 days)</small><b>{{ d.concerns|length }}</b></div>
