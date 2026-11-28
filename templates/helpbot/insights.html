@@ -1,0 +1,91 @@
+{% extends "dashboard/base.html" %}
+{% load dict_filters %}
+{% block title %}Ask Me questions{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .am-q{color:var(--white);font-weight:600}
+  .am-who{font-size:.74rem;color:var(--slate)}
+  .am-tabs{display:flex;gap:.4rem;flex-wrap:wrap}
+  .am-tabs a{padding:.35rem .75rem;border-radius:99px;border:1px solid var(--rim2);font-size:.78rem;color:var(--slate2);text-decoration:none}
+  .am-tabs a.on{background:var(--champagne);border-color:var(--champagne);color:#0a1f44;font-weight:700}
+  .am-bar{height:6px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin-top:.3rem}
+  .am-bar i{display:block;height:100%;background:var(--champagne)}
+  .tbl-wrap{overflow-x:auto}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Ask Me</div>
+  <h1 class="fin-title">What people <em>ask</em></h1>
+  <p class="fin-sub">Questions asked in the Ask Me chat: what it answered, what it could not, and who asked for something their account cannot do — so you can give access or write the school’s own answer.</p>
+</div><div class="am-tabs">
+  <a href="?days=7" class="{% if days == 7 %}on{% endif %}">7 days</a><a href="?days=30" class="{% if days == 30 %}on{% endif %}">30 days</a><a href="?days=90" class="{% if days == 90 %}on{% endif %}">90 days</a><a href="?days=365" class="{% if days == 365 %}on{% endif %}">A year</a>
+</div></div>
+
+<div class="fin-stats">
+  <div class="fin-stat"><small>Questions</small><b>{{ t.n }}</b><span class="hint">from {{ t.people }} pe{{ t.people|pluralize:"rson,ople" }}</span></div>
+  <div class="fin-stat"><small>Answered</small><b>{% if t.rate is not None %}{{ t.rate }}%{% else %}—{% endif %}</b><span class="hint">{{ t.answered }} answered{% if t.ai %} · {{ t.ai }} by AI{% endif %}</span></div>
+  <div class="fin-stat"><small>No access</small><b>{{ t.refused }}</b><span class="hint">asked for something they cannot open</span></div>
+  <div class="fin-stat"><small>Not answered</small><b>{{ t.unknown }}</b><span class="hint">write an answer below</span></div>
+  <div class="fin-stat"><small>Found it helpful</small><b>{% if t.liked is not None %}{{ t.liked }}%{% else %}—{% endif %}</b><span class="hint">👍 {{ t.up }} · 👎 {{ t.down }}</span></div>
+</div>
+
+<div class="fin-grid">
+  <div>
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-bar-chart-fill"></i> Most asked about</h3></div><div class="panel-b">
+      {% for row in top %}<div style="margin-bottom:.7rem"><div style="display:flex;justify-content:space-between;gap:.5rem"><span class="am-q">{{ titles|get_item:row.guide|default:row.guide }}</span><span class="hint">{{ row.n }}</span></div><div class="am-bar"><i style="width:{% widthratio row.n top.0.n 100 %}%"></i></div></div>
+      {% empty %}<p class="empty" style="padding:1rem 0;margin:0">No questions yet.</p>{% endfor %}
+      {% if by_role %}<p class="hint" style="margin:.8rem 0 0">Asked by: {% for r in by_role %}{{ r.role|default:"—" }} ({{ r.n }}){% if not forloop.last %} · {% endif %}{% endfor %}</p>{% endif %}
+    </div></div>
+
+    <div class="panel" id="answer"><div class="panel-h"><h3><i class="bi bi-building"></i> {% if edit %}Change the school’s answer{% else %}Add the school’s own answer{% endif %}</h3>{% if edit %}<a class="fin-btn fin-btn-sm" href="?days={{ days }}#answer">New instead</a>{% endif %}</div><div class="panel-b">
+      <p class="hint" style="margin:0 0 .8rem">For questions only your school can answer — “When do we resume?”, “Which bank account do we pay into?” Ask Me gives this answer to the people you choose.</p>
+      <form method="post" class="fin-form">{% csrf_token %}
+        <input type="hidden" name="action" value="save"><input type="hidden" name="pk" value="{{ edit.pk|default:'' }}">
+        <div><label for="am-q">Question</label><input id="am-q" name="question" maxlength="200" required value="{% if edit %}{{ edit.question }}{% else %}{{ prefill }}{% endif %}" placeholder="e.g. Which account do we pay school fees into?"></div>
+        <div><label for="am-o">Other ways people ask it (one per line, optional)</label><textarea id="am-o" name="other_ways" rows="2" placeholder="bank details for fees&#10;where to pay fees">{{ edit.other_ways }}</textarea></div>
+        <div><label for="am-a">Answer — put each step on its own line</label><textarea id="am-a" name="answer" rows="5" required>{{ edit.answer }}</textarea></div>
+        <div class="row2">
+          <div><label for="am-w">Who gets this answer</label><select id="am-w" name="audience">{% for v, l in audiences %}<option value="{{ v }}" {% if edit.audience == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+          <div><label for="am-s">Status</label><select id="am-s" name="active"><option value="1" {% if not edit or edit.active %}selected{% endif %}>In use</option><option value="0" {% if edit and not edit.active %}selected{% endif %}>Not in use</option></select></div>
+        </div>
+        <div><button class="fin-btn fin-btn-gold" type="submit"><i class="bi bi-check2"></i> Save answer</button></div>
+      </form>
+    </div></div>
+
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-journal-text"></i> The school’s answers</h3><span class="hint">{{ answers|length }}</span></div><div class="panel-b" style="padding:0">
+      {% if answers %}<div class="tbl-wrap"><table class="tbl"><tbody>{% for a in answers %}<tr>
+        <td><span class="am-q">{{ a.question }}</span><div class="am-who">{{ a.get_audience_display }}{% if not a.active %} · <span class="chip amber">not in use</span>{% endif %}</div></td>
+        <td style="white-space:nowrap;text-align:right"><a class="fin-btn fin-btn-sm" href="?days={{ days }}&edit={{ a.pk }}#answer">Edit</a>
+          <form method="post" style="display:inline" onsubmit="return confirm('Delete this answer?')">{% csrf_token %}<input type="hidden" name="action" value="delete"><input type="hidden" name="pk" value="{{ a.pk }}"><button class="fin-btn fin-btn-sm fin-btn-danger" type="submit">Delete</button></form></td>
+      </tr>{% endfor %}</tbody></table></div>
+      {% else %}<p class="empty">None yet.</p>{% endif %}
+    </div></div>
+  </div>
+
+  <div>
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-question-diamond"></i> Not answered</h3><span class="hint">{{ unknown|length }}</span></div><div class="panel-b" style="padding:0">
+      {% if unknown %}<div class="tbl-wrap"><table class="tbl"><tbody>{% for q in unknown %}<tr>
+        <td><span class="am-q">{{ q.question }}</span><div class="am-who">{{ q.user.display_name|default:"—" }} · {{ q.role }} · {{ q.created_at|date:"j M, g:i A" }}</div></td>
+        <td style="text-align:right"><a class="fin-btn fin-btn-sm" href="?days={{ days }}&q={{ q.question|urlencode }}#answer">Answer it</a></td>
+      </tr>{% endfor %}</tbody></table></div>
+      {% else %}<p class="empty"><i class="bi bi-emoji-smile"></i>Ask Me answered everything.</p>{% endif %}
+    </div></div>
+
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-shield-lock"></i> Asked for something they have no access to</h3><span class="hint">{{ refused|length }}</span></div><div class="panel-b" style="padding:0">
+      {% if refused %}<div class="tbl-wrap"><table class="tbl"><tbody>{% for q in refused %}<tr>
+        <td><span class="am-q">{{ q.question }}</span><div class="am-who">{{ q.user.display_name|default:"—" }} · {{ q.role }} · {{ q.created_at|date:"j M, g:i A" }}{% if q.guide %} · {{ titles|get_item:q.guide|default:q.guide }}{% endif %}</div></td>
+      </tr>{% endfor %}</tbody></table></div>
+      <p class="hint" style="padding:.8rem 1.2rem;margin:0">If one of them should have it, give access on <a href="{% url 'security:menu_access' %}">Module Permissions</a>.</p>
+      {% else %}<p class="empty">Nobody was turned away.</p>{% endif %}
+    </div></div>
+
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-hand-thumbs-down"></i> Answers marked not helpful</h3></div><div class="panel-b" style="padding:0">
+      {% if down %}<div class="tbl-wrap"><table class="tbl"><tbody>{% for q in down %}<tr>
+        <td><span class="am-q">{{ q.question }}</span><div class="am-who">{{ q.user.display_name|default:"—" }} · {{ q.role }} · {{ q.created_at|date:"j M" }}</div></td>
+        <td style="text-align:right"><a class="fin-btn fin-btn-sm" href="?days={{ days }}&q={{ q.question|urlencode }}#answer">Write a better one</a></td>
+      </tr>{% endfor %}</tbody></table></div>
+      {% else %}<p class="empty">No thumbs down.</p>{% endif %}
+    </div></div>
+  </div>
+</div>
+{% endblock %}

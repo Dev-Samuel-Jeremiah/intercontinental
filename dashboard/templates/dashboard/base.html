@@ -932,9 +932,6 @@
           <i class="bi bi-collection-play-fill"></i><span class="ni-label">My Courses</span>
         </a>{% endif %}
         {% if user.staff %}
-        {% if 'teaching:class_dashboard' not in menu_hidden %}<a href="{% url 'teaching:class_dashboard' %}" class="nav-item" data-tooltip="My Form Class">
-          <i class="bi bi-people-fill"></i><span class="ni-label">My Form Class</span>
-        </a>{% endif %}
         {% if 'teaching:tasks' not in menu_hidden %}<a href="{% url 'teaching:tasks' %}" class="nav-item" data-tooltip="My Tasks">
           <i class="bi bi-check2-square"></i><span class="ni-label">My Tasks</span>
         </a>{% endif %}
@@ -995,6 +992,59 @@
     {% endif %}
     </div></div>
   </div>
+
+  <!-- ══ My Class (form teachers: everything for their own class) ══ -->
+  {% if my_class %}
+  <div class="nav-module single" id="mod-myclass" style="--c:#f472b6">
+    <button type="button" class="mod-hdr" onclick="toggleModule('mod-myclass')" data-tooltip="My Class" aria-expanded="false"><span class="mod-ic"><i class="bi bi-mortarboard-fill"></i></span><span class="mod-label">My Class · {{ my_class.name }}</span><i class="bi bi-chevron-right mod-chev"></i></button>
+    <div class="mod-body"><div class="mod-inner">
+    {% if 'grp-myclass' not in menu_hidden %}
+    <div class="nav-group" id="grp-myclass">
+      <div class="nav-section-hdr" onclick="toggleGroup('grp-myclass')">
+        <span class="sec-label">My Class</span>
+        <i class="bi bi-chevron-down sec-icon"></i>
+      </div>
+      <div class="group-items">
+        {% if my_form_classes|length > 1 %}<div style="display:flex;flex-wrap:wrap;gap:.3rem;padding:.3rem .6rem .5rem">{% for c in my_form_classes %}<a href="{% url 'teaching:mc_choose' c.pk %}?next={{ request.path|urlencode }}" style="font-size:.72rem;padding:.2rem .55rem;border-radius:99px;text-decoration:none;{% if c.pk == my_class.pk %}background:#f472b6;color:#1a0b2e;font-weight:700{% else %}border:1px solid rgba(255,255,255,.18);color:inherit{% endif %}">{{ c.name }}</a>{% endfor %}</div>{% endif %}
+        {% if 'teaching:class_dashboard' not in menu_hidden %}<a href="{% url 'teaching:class_dashboard' %}" class="nav-item" data-tooltip="Class Overview">
+          <i class="bi bi-grid-1x2-fill"></i><span class="ni-label">Class Overview</span>
+        </a>{% endif %}
+        {% if 'teaching:mc_register' not in menu_hidden %}<a href="{% url 'teaching:mc_register' %}" class="nav-item" data-tooltip="Take Today's Register">
+          <i class="bi bi-check2-square"></i><span class="ni-label">Take Today's Register</span>
+        </a>{% endif %}
+        {% if 'teaching:mc_attendance' not in menu_hidden %}<a href="{% url 'teaching:mc_attendance' %}" class="nav-item" data-tooltip="Class Attendance">
+          <i class="bi bi-calendar3"></i><span class="ni-label">Class Attendance</span>
+        </a>{% endif %}
+        {% if 'teaching:mc_students' not in menu_hidden %}<a href="{% url 'teaching:mc_students' %}" class="nav-item" data-tooltip="Students &amp; Parents">
+          <i class="bi bi-people-fill"></i><span class="ni-label">Students &amp; Parents</span>
+        </a>{% endif %}
+        {% if 'teaching:mc_results' not in menu_hidden %}<a href="{% url 'teaching:mc_results' %}" class="nav-item" data-tooltip="Scores &amp; Report Cards">
+          <i class="bi bi-file-earmark-text-fill"></i><span class="ni-label">Scores &amp; Report Cards</span>
+        </a>{% endif %}
+        {% if 'teaching:mc_remarks' not in menu_hidden %}<a href="{% url 'teaching:mc_remarks' %}" class="nav-item" data-tooltip="Class Teacher's Remarks">
+          <i class="bi bi-chat-quote-fill"></i><span class="ni-label">Class Teacher's Remarks</span>
+        </a>{% endif %}
+        {% if 'teaching:mc_behaviour' not in menu_hidden %}<a href="{% url 'teaching:mc_behaviour' %}" class="nav-item" data-tooltip="Behaviour &amp; Points">
+          <i class="bi bi-star-fill"></i><span class="ni-label">Behaviour &amp; Points</span>
+        </a>{% endif %}
+        {% if 'teaching:mc_homework' not in menu_hidden %}<a href="{% url 'teaching:mc_homework' %}" class="nav-item" data-tooltip="Class Homework">
+          <i class="bi bi-journal-check"></i><span class="ni-label">Class Homework</span>
+        </a>{% endif %}
+        {% if 'teaching:mc_timetable' not in menu_hidden %}<a href="{% url 'teaching:mc_timetable' %}" class="nav-item" data-tooltip="Class Timetable">
+          <i class="bi bi-calendar-week-fill"></i><span class="ni-label">Class Timetable</span>
+        </a>{% endif %}
+        {% if 'teaching:mc_message' not in menu_hidden %}<a href="{% url 'teaching:mc_message' %}" class="nav-item" data-tooltip="Message Class Parents">
+          <i class="bi bi-megaphone-fill"></i><span class="ni-label">Message Class Parents</span>
+        </a>{% endif %}
+        {% if 'teaching:mc_print' not in menu_hidden %}<a href="{% url 'teaching:mc_print' %}" class="nav-item" data-tooltip="Print Class List">
+          <i class="bi bi-printer-fill"></i><span class="ni-label">Print Class List</span>
+        </a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+    </div></div>
+  </div>
+  {% endif %}
 
   <!-- ══ Academics ══ -->
   <div class="nav-module" id="mod-academics" style="--c:#34d399">
@@ -1081,6 +1131,9 @@
         </a>{% endif %}
         {% if 'curriculum:scheme_upload' not in menu_hidden %}<a href="{% url 'curriculum:scheme_upload' %}" class="nav-item" data-tooltip="Upload Schemes of Work">
           <i class="bi bi-cloud-arrow-up-fill"></i><span class="ni-label">Upload Schemes of Work</span>
+        </a>{% endif %}
+        {% if 'timetable:lesson_board' not in menu_hidden %}<a href="{% url 'timetable:lesson_board' %}" class="nav-item" data-tooltip="Lesson Tracker">
+          <i class="bi bi-broadcast"></i><span class="ni-label">Lesson Tracker</span>
         </a>{% endif %}
         {% if 'quality:planning' not in menu_hidden %}<a href="{% url 'quality:planning' %}" class="nav-item" data-tooltip="Lesson Plans &amp; Notes Tracker">
           <i class="bi bi-journal-check"></i><span class="ni-label">Lesson Plans &amp; Notes Tracker</span>
@@ -1258,6 +1311,14 @@
           <i class="bi bi-grid-3x3-gap-fill"></i><span class="ni-label">Manage Timetable</span>
         </a>{% endif %}
         {% endif %}
+        {% if user.is_superuser or user.staff.role == 'QA' or user.staff.is_leader %}
+        {% if 'timetable:lesson_qr' not in menu_hidden %}<a href="{% url 'timetable:lesson_qr' %}" class="nav-item" data-tooltip="Class QR Codes">
+          <i class="bi bi-qr-code"></i><span class="ni-label">Class QR Codes</span>
+        </a>{% endif %}
+        {% if 'timetable:lesson_learn' not in menu_hidden %}<a href="{% url 'timetable:lesson_learn' %}" class="nav-item" data-tooltip="Learn Timetable from Lessons">
+          <i class="bi bi-magic"></i><span class="ni-label">Learn Timetable from Lessons</span>
+        </a>{% endif %}
+        {% endif %}
         {% if user.is_superuser or user.staff.role == 'ADMIN' %}
         {% if 'curriculum:calendar' not in menu_hidden %}<a href="{% url 'curriculum:calendar' %}" class="nav-item" data-tooltip="Calendar">
           <i class="bi bi-calendar3"></i><span class="ni-label">School Calendar</span>
@@ -1310,6 +1371,9 @@
         {% if 'curriculum:allocation' not in menu_hidden %}<a href="{% url 'curriculum:allocation' %}" class="nav-item" data-tooltip="Who Teaches What">
           <i class="bi bi-grid-3x3"></i><span class="ni-label">Who Teaches What</span>
         </a>{% endif %}
+        {% if user.is_superuser %}{% if 'curriculum:teacher_classes' not in menu_hidden %}<a href="{% url 'curriculum:teacher_classes' %}" class="nav-item" data-tooltip="Teachers &amp; Classes">
+          <i class="bi bi-person-video3"></i><span class="ni-label">Teachers &amp; Classes</span>
+        </a>{% endif %}{% endif %}
         {% endif %}
         {% if user.is_superuser %}
         {% if 'users:assign_subjects' not in menu_hidden %}<a href="{% url 'users:assign_subjects' %}" class="nav-item" data-tooltip="Assign Subjects to Classes">
@@ -2207,7 +2271,9 @@
           <i class="bi bi-shield-exclamation"></i><span class="ni-label">Posts Held for Safety</span>
         </a>{% endif %}
         {% if user.is_superuser or user.staff.role == 'ADMIN' %}
-        
+        {% if 'helpbot:insights' not in menu_hidden %}<a href="{% url 'helpbot:insights' %}" class="nav-item" data-tooltip="Ask Me Questions">
+          <i class="bi bi-chat-dots-fill"></i><span class="ni-label">Ask Me Questions</span>
+        </a>{% endif %}
         {% endif %}
       </div>
     </div>
@@ -2910,6 +2976,7 @@
 })();
 </script>
 
+{% block askme %}{% if user.is_authenticated %}{% include "helpbot/_widget.html" %}{% endif %}{% endblock %}
 {% block extra_js %}{% endblock %}
 {% include "partials/_phone_fit.html" %}
 <script>

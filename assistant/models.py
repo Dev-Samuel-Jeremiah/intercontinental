@@ -27,6 +27,7 @@ FEATURES = [
     ('tutor', 'Course tutor'),
     ('safety', 'Content safety checks'),
     ('exam_solutions', 'Worked solutions in exam review'),
+    ('helpbot', 'Ask Me help chat'),
 ]
 
 

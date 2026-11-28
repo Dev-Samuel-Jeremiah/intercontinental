@@ -44,6 +44,7 @@ urlpatterns = [
     path('school-ai/', include('schoolai.urls', namespace='schoolai')),
     path('curriculum/', include('curriculum.urls', namespace='curriculum')),
     path('assistant/', include('assistant.urls', namespace='assistant')),
+    path('ask-me/', include('helpbot.urls', namespace='helpbot')),
     path('analytics/', include('analytics.urls', namespace='analytics')),
     path('hr/', include('hr.urls', namespace='hr')),
     path('tasks/', include('taskdesk.urls', namespace='taskdesk')),
