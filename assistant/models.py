@@ -28,6 +28,8 @@ FEATURES = [
     ('safety', 'Content safety checks'),
     ('exam_solutions', 'Worked solutions in exam review'),
     ('helpbot', 'Ask Me help chat'),
+    ('progress_comments', '2-weekly learner progress comments'),
+    ('qa_report', 'HOD and quality assurance reports'),
 ]
 
 

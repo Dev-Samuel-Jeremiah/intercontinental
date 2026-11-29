@@ -140,3 +140,38 @@ def report_attachment(request, pk):
         return FileResponse(r.attachment.open('rb'), as_attachment=True, filename=r.attachment_name or None)
     except (FileNotFoundError, OSError):
         raise Http404
+
+
+@login_required
+def report_ai(request):
+    """A draft of the report written by AI from the period's figures (and, for QA, the HODs' reports)."""
+    from datetime import date
+    from django.http import JsonResponse
+    from assistant.providers import AIError
+    from . import ai
+    role = rp.role_of(request.user)
+    me = svc.staff_of(request.user)
+    if request.method != 'POST' or not role or me is None:
+        return JsonResponse({'ok': False, 'message': 'Heads of department and quality assurance can use this.'}, status=403)
+    try:
+        start = date.fromisoformat(request.POST.get('period_start') or '')
+        end = date.fromisoformat(request.POST.get('period_end') or '')
+    except ValueError:
+        return JsonResponse({'ok': False, 'message': 'Give the period (from and to) first.'}, status=400)
+    if role == 'QA':
+        facts = rp.figures(request.tenant, start, end)
+        ids = [int(x) for x in request.POST.getlist('sources') if str(x).isdigit()]
+        hod_reports = list(QualityReport.objects.filter(kind=QualityReport.HOD, status=QualityReport.SENT,
+                                                        tenant=request.tenant)
+                           .filter(pk__in=ids) if ids else
+                           QualityReport.objects.filter(kind=QualityReport.HOD, status=QualityReport.SENT,
+                                                        tenant=request.tenant, period_end__gte=start,
+                                                        period_start__lte=end).select_related('author')[:12])
+    else:
+        facts, hod_reports = ai.department_facts(me, start, end), []
+    try:
+        draft = ai.draft_report(request.tenant, request.user, role, start, end, facts, hod_reports,
+                                request.POST.get('notes') or '')
+    except AIError as problem:
+        return JsonResponse({'ok': False, 'message': str(problem)}, status=400)
+    return JsonResponse({'ok': True, **draft, 'used': len(hod_reports)})

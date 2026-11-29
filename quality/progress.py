@@ -19,6 +19,7 @@ from users.models import ENROLLED_STATUSES, Class, Staff, StaffSubjectClass, Stu
 from .models import RATINGS, OpenDayReport, ProgressEntry, ProgressReport
 
 POINTS = {'EXCELLENT': 4, 'GOOD': 3, 'FAIR': 2, 'SUPPORT': 1}
+COUNTED = (ProgressReport.APPROVED,)          # open day uses the reports the heads of department approved
 LABELS = dict(RATINGS)
 
 
@@ -100,8 +101,11 @@ def previous_entries(staff, school_class, subject, term, n):
 
 
 @transaction.atomic
-def save(report, data, submit=False):
-    """Save every learner's line from the posted form (rating_<id>, progress_<id>, conduct_<id>, target_<id>)."""
+def save(report, data, submit=False, user=None):
+    """Save every learner's line from the posted form (rating_<id>, progress_<id>, conduct_<id>, target_<id>).
+    Submitting sends it to the head of department (or, with none, straight to quality assurance)."""
+    if report.status == ProgressReport.APPROVED:
+        raise ProgressError('Your head of department has approved this report; it can no longer be changed.')
     students = learners(report.school_class)
     missing = []
     for s in students:
@@ -118,9 +122,131 @@ def save(report, data, submit=False):
         if missing:
             raise ProgressError(f'Rate every learner before submitting — {len(missing)} not rated yet '
                                 f'({", ".join(missing[:4])}{"…" if len(missing) > 4 else ""}). Your work is saved.')
-        report.status, report.submitted_at = ProgressReport.SUBMITTED, timezone.now()
+        report.submitted_at = timezone.now()
+        report.hod = hod_for(report)
+        report.hod_comment = ''
+        if report.hod is None:                     # no head of department for this subject: straight to QA
+            report.status, report.forwarded_at = ProgressReport.APPROVED, timezone.now()
+        else:
+            report.status = ProgressReport.SUBMITTED
     report.save()
+    if submit:
+        _tell_submitted(report, user)
     return report
+
+
+# ── Heads of department ─────────────────────────────────────────────────────
+
+def hod_for(report):
+    """The head of department of the report's subject (not the teacher themselves), or None."""
+    if report.subject_id is None:
+        return None
+    from curriculum.models import Department
+    d = (Department.objects.filter(subjects=report.subject_id, hod__isnull=False)
+         .exclude(hod_id=report.teacher_id).select_related('hod').first())
+    return d.hod if d else None
+
+
+def hod_subject_ids(staff):
+    from curriculum.models import Department
+    return set(Department.objects.filter(hod=staff).values_list('subjects', flat=True)) - {None}
+
+
+def may_review(user, report):
+    from users.views_profile import can_manage
+    from . import services as svc
+    me = svc.staff_of(user)
+    if me is not None and report.teacher_id == me.pk:
+        return False
+    if me is not None and (report.hod_id == me.pk or (report.subject_id and report.subject_id in hod_subject_ids(me))):
+        return True
+    return can_manage(user)
+
+
+def hod_queue(staff):
+    from django.db.models import Q
+    subjects = hod_subject_ids(staff)
+    qs = (ProgressReport.objects.filter(Q(hod=staff) | Q(subject_id__in=subjects))
+          .exclude(teacher=staff).select_related('teacher', 'school_class', 'subject', 'term'))
+    return (list(qs.filter(status=ProgressReport.SUBMITTED).order_by('submitted_at')),
+            list(qs.filter(status__in=(ProgressReport.APPROVED, ProgressReport.RETURNED), reviewed_at__isnull=False)
+                 .order_by('-reviewed_at')[:20]))
+
+
+def sectional_heads(tenant):
+    """Who a head of department can send an approved report to: the heads of the school's sections."""
+    order = {r: i for i, r in enumerate(Staff.LEADERSHIP_ROLES)}
+    return sorted(Staff.objects.filter(tenant=tenant, role__in=Staff.LEADERSHIP_ROLES, user__is_active=True),
+                  key=lambda s: (order.get(s.role, 9), s.full_name))
+
+
+@transaction.atomic
+def review(report, user, approve, comment='', recipients=()):
+    """Approve (and send to the chosen sectional heads and quality assurance) or send back to the teacher."""
+    from . import services as svc
+    if report.status != ProgressReport.SUBMITTED:
+        raise ProgressError('This report is not waiting for review.')
+    if not may_review(user, report):
+        raise ProgressError("Only the subject's head of department can review this report.")
+    comment = (comment or '').strip()
+    report.reviewed_at = timezone.now()
+    report.hod = report.hod or svc.staff_of(user)
+    report.hod_comment = comment[:2000]
+    if approve:
+        report.status, report.forwarded_at = ProgressReport.APPROVED, timezone.now()
+        report.save()
+        heads = [s for s in sectional_heads(report.tenant) if s.pk in set(recipients)]
+        report.forwarded_to.set(heads)
+        _tell_forwarded(report, user)
+    else:
+        if not comment:
+            raise ProgressError('Say what the teacher should correct.')
+        report.status = ProgressReport.RETURNED
+        report.save()
+        _tell(report.teacher, f'{report.label}: progress report sent back',
+              comment[:200], report, user)
+    return report
+
+
+def inbox(user):
+    """Approved reports for this person: quality assurance and administrators see all; a sectional head sees
+    those sent to them."""
+    from . import services as svc
+    qs = (ProgressReport.objects.filter(status=ProgressReport.APPROVED)
+          .select_related('teacher', 'school_class', 'subject', 'term', 'hod').order_by('-forwarded_at'))
+    if svc.is_qa(user) and (getattr(user, 'is_superuser', False) or getattr(svc.staff_of(user), 'role', '') in ('QA', 'ADMIN')):
+        return qs
+    me = svc.staff_of(user)
+    return qs.filter(forwarded_to=me) if me is not None else qs.none()
+
+
+def _tell(staff, title, body, report, actor):
+    from django.urls import reverse
+    from . import services as svc
+    if staff is not None and staff.user_id:
+        svc.tell(staff.user, title, body, reverse('quality:progress_view', args=[report.pk]), actor)
+
+
+def _tell_submitted(report, actor):
+    from .reports import qa_officers
+    if report.status == ProgressReport.SUBMITTED:
+        _tell(report.hod, f'Progress report to review: {report.label}',
+              f'{report.teacher.full_name} · fortnight {report.fortnight}', report, actor)
+    else:
+        for qa in qa_officers(report.tenant):
+            _tell(qa, f'Progress report received: {report.label}',
+                  f'{report.teacher.full_name} · fortnight {report.fortnight}', report, actor)
+
+
+def _tell_forwarded(report, actor):
+    from .reports import qa_officers
+    _tell(report.teacher, f'{report.label}: progress report approved', report.hod_comment[:200] or
+          'Your head of department approved it.', report, actor)
+    people = {s.pk: s for s in list(report.forwarded_to.all()) + list(qa_officers(report.tenant))}
+    for person in people.values():
+        _tell(person, f'Progress report approved: {report.label}',
+              f'{report.teacher.full_name} · fortnight {report.fortnight} · approved by '
+              f'{report.hod.full_name if report.hod else "the HOD"}', report, actor)
 
 
 # ── Quality assurance: who has submitted ────────────────────────────────────
@@ -134,9 +260,10 @@ def tracker(tenant, term, n):
     for t in teachers:
         for c, s in pairs_for(t):
             r = reports.get((t.pk, c.pk, s.pk if s else None))
-            rows.append({'teacher': t, 'cls': c, 'subject': s, 'report': r,
-                         'state': 'done' if r and r.status == ProgressReport.SUBMITTED else 'started' if r else 'missing'})
-    counts = {k: sum(1 for r in rows if r['state'] == k) for k in ('done', 'started', 'missing')}
+            state = ('done' if r.status == ProgressReport.APPROVED else 'hod' if r.status == ProgressReport.SUBMITTED
+                     else 'started') if r else 'missing'
+            rows.append({'teacher': t, 'cls': c, 'subject': s, 'report': r, 'state': state})
+    counts = {k: sum(1 for r in rows if r['state'] == k) for k in ('done', 'hod', 'started', 'missing')}
     counts['total'] = len(rows)
     counts['rate'] = round(100 * counts['done'] / len(rows)) if rows else None
     return rows, counts
@@ -155,7 +282,7 @@ def trend(points):
 
 def learner_record(student, term):
     """Everything the teachers wrote about a learner this term, by subject, and the overall picture."""
-    entries = (ProgressEntry.objects.filter(student=student, report__term=term, report__status=ProgressReport.SUBMITTED)
+    entries = (ProgressEntry.objects.filter(student=student, report__term=term, report__status__in=COUNTED)
                .select_related('report__subject', 'report__teacher').order_by('report__fortnight'))
     by_subject = OrderedDict()
     points_by_fortnight = defaultdict(list)
@@ -187,7 +314,7 @@ def class_overview(school_class, term):
     students = learners(school_class)
     points = defaultdict(list)
     for sid, rating in (ProgressEntry.objects.filter(student__in=students, report__term=term,
-                                                     report__status=ProgressReport.SUBMITTED)
+                                                     report__status__in=COUNTED)
                         .exclude(rating='').values_list('student_id', 'rating')):
         points[sid].append(POINTS[rating])
     reports = {r.student_id: r for r in OpenDayReport.objects.filter(student__in=students, term=term)}

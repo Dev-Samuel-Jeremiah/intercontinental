@@ -27,7 +27,7 @@ PNG = (b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR\x00\x00\x00\x01\x00\x00\x00\x01\x08
        b'\x00\x00\x0cIDATx\x9cc\xf8\x0f\x00\x00\x01\x01\x00\x05\x18\xd8N\x00\x00\x00\x00IEND\xaeB`\x82')
 
 
-class QAMoreTests(TenantTestCase):
+class _Setup(TenantTestCase):
 
     def setUp(self):
         super().setUp()
@@ -62,6 +62,9 @@ class QAMoreTests(TenantTestCase):
         c = Client()
         c.force_login(user)
         return getattr(c, method)(path, data or {}, HTTP_HOST=self.h, **kw)
+
+
+class QAMoreTests(_Setup):
 
     # ── 1. Video and differentiation ─────────────────────────────────────────
     def test_no_chalkboard_and_video_and_differentiation_are_observed(self):
@@ -211,9 +214,18 @@ class QAMoreTests(TenantTestCase):
             f'progress_{self.ada.pk}': 'Adds fractions confidently', f'rating_{self.ben.pk}': 'SUPPORT',
             f'target_{self.ben.pk}': 'Practise times tables', 'submit': '1'})
         report.refresh_from_db()
-        self.assertEqual((report.status, report.entries.count()), (ProgressReport.SUBMITTED, 2))
+        self.assertEqual((report.status, report.entries.count(), report.hod), (ProgressReport.SUBMITTED, 2, self.hod))
+        self.assertTrue(Notification.objects.filter(recipient=self.u_hod, title__startswith='Progress report to review').exists())
         page = self.as_user(self.u_qa, 'get', f'/quality/progress/tracker/?f={n}')
-        self.assertContains(page, 'TOLU ADE')
+        self.assertContains(page, 'With the HOD')
+        # The HOD approves it and sends it to the principal; quality assurance always gets it
+        self.assertContains(self.as_user(self.u_hod, 'get', '/quality/progress/review/'), 'TOLU ADE')
+        self.as_user(self.u_hod, 'post', f'/quality/progress/{report.pk}/', {'action': 'approve', 'heads': [self.head.pk],
+                                                                               'comment': 'Well done'})
+        report.refresh_from_db()
+        self.assertEqual((report.status, list(report.forwarded_to.all())), (ProgressReport.APPROVED, [self.head]))
+        self.assertContains(self.as_user(self.u_head, 'get', '/quality/progress/received/'), 'JSS 1')
+        self.assertContains(self.as_user(self.u_qa, 'get', '/quality/progress/print/'), 'Adds fractions confidently')
         self.as_user(self.u_qa, 'post', f'/quality/open-day/{self.ada.pk}/', {'term': self.term.pk,
                                                                             'summary': 'A strong term.', 'share': '1'})
         set_current_tenant(self.school)
@@ -223,3 +235,61 @@ class QAMoreTests(TenantTestCase):
         self.assertContains(printed, 'Adds fractions confidently')
         self.assertContains(printed, 'A strong term.')
         self.assertEqual(self.as_user(self.u_tolu, 'get', '/quality/open-day/').status_code, 302)   # QA only
+
+
+class QAMoreAITests(_Setup):
+    """AI help: progress comments for the teacher, report drafts for the HOD and quality assurance; and sending back."""
+
+    def test_ai_suggests_progress_comments(self):
+        from unittest import mock
+        reply = {'learners': [{'id': self.ada.pk, 'rating': 'GOOD', 'progress': 'Reads fluently', 'conduct': 'Polite',
+                               'target': 'Practise spelling'}, {'id': 9999, 'rating': 'GOOD'}]}
+        with mock.patch('quality.ai.complete', return_value=__import__('assistant.providers', fromlist=['AIResult'])
+                        .AIResult(text='{}', provider='groq', model='x', data=reply)) as ai:
+            r = self.as_user(self.u_tolu, 'post', '/quality/progress/suggest/',
+                             {'class': self.jss1.pk, 'subject': self.maths.pk, f'rating_{self.ben.pk}': 'SUPPORT'})
+        d = r.json()
+        self.assertTrue(d['ok'])
+        self.assertEqual(d['learners'][str(self.ada.pk)]['progress'], 'Reads fluently')
+        self.assertNotIn('9999', d['learners'])                       # only this class's learners
+        self.assertEqual(ai.call_args.args[1], 'progress_comments')
+        self.assertIn('ADA', ai.call_args.args[3].upper())
+        other = make_teacher(self.school, username='nosy', full_name='NOSY TEACHER')
+        r = self.as_user(other, 'post', '/quality/progress/suggest/', {'class': self.jss1.pk, 'subject': self.maths.pk})
+        self.assertEqual(r.status_code, 403)
+
+    def test_ai_drafts_hod_and_qa_reports(self):
+        from unittest import mock
+        from assistant.providers import AIResult
+        today = timezone.localdate()
+        draft = {'summary': 'Twelve plans reviewed this fortnight.', 'findings': '- Video use improved',
+                 'actions': '- Support new teachers'}
+        with mock.patch('quality.ai.complete', return_value=AIResult(text='{}', provider='groq', model='x', data=draft)) as ai:
+            r = self.as_user(self.u_hod, 'post', '/quality/reports/draft-with-ai/', {
+                'period_start': (today - timedelta(days=13)).isoformat(), 'period_end': today.isoformat(),
+                'notes': 'Lab projector broken'})
+        self.assertEqual(r.json()['summary'], 'Twelve plans reviewed this fortnight.')
+        prompt = ai.call_args.args[3]
+        self.assertIn('Lab projector broken', prompt)
+        self.assertIn('Teachers in the department', prompt)
+        self.assertEqual(self.as_user(self.u_tolu, 'post', '/quality/reports/draft-with-ai/', {}).status_code, 403)
+
+    def test_hod_sends_a_report_back(self):
+        n = pg.current_fortnight(self.term)
+        report = pg.report_for(self.tolu, self.jss1, self.maths, self.term, n, create=True)
+        from django.http import QueryDict
+        data = QueryDict(mutable=True)
+        data.update({f'rating_{self.ada.pk}': 'GOOD', f'rating_{self.ben.pk}': 'FAIR'})
+        pg.save(report, data, submit=True, user=self.u_tolu)
+        r = self.as_user(self.u_hod, 'post', f'/quality/progress/{report.pk}/', {'action': 'return', 'comment': ''})
+        report.refresh_from_db()
+        self.assertEqual(report.status, ProgressReport.SUBMITTED)      # a comment is needed to send it back
+        self.as_user(self.u_hod, 'post', f'/quality/progress/{report.pk}/', {'action': 'return',
+                                                                             'comment': 'Add next steps'})
+        report.refresh_from_db()
+        self.assertEqual(report.status, ProgressReport.RETURNED)
+        page = self.as_user(self.u_tolu, 'get', f'/quality/progress/write/?class={self.jss1.pk}&subject={self.maths.pk}&f={n}')
+        self.assertContains(page, 'Add next steps')
+        # Another teacher cannot open it
+        nosy = make_teacher(self.school, username='nosy', full_name='NOSY TEACHER')
+        self.assertEqual(self.as_user(nosy, 'get', f'/quality/progress/{report.pk}/').status_code, 404)

@@ -17,10 +17,21 @@
 <div class="fin-head"><div>
   <div class="fin-eyebrow">Fortnight {{ n }} · {{ starts|date:"j M" }} – {{ ends|date:"j M Y" }}</div>
   <h1 class="fin-title">{{ cls.name }} <em>{{ subject.name|default:"form class" }}</em></h1>
-  <p class="fin-sub">For each learner: a rating, a line on their progress, their attitude, and the next step. {% if report.status == 'SUBMITTED' %}<span class="chip green">Submitted {{ report.submitted_at|date:"j M, g:i A" }}</span>{% endif %}</p>
+  <p class="fin-sub">For each learner: a rating, a line on their progress, their attitude, and the next step. It goes to your head of department, who sends it on to the sectional heads and quality assurance.</p>
+  {% if report.status == 'SUBMITTED' %}<p style="margin:.5rem 0 0"><span class="chip gold"><i class="bi bi-hourglass-split"></i> With {{ report.hod.full_name|default:"your head of department" }} since {{ report.submitted_at|date:"j M, g:i A" }}</span> <span class="hint">You can still correct it — save and submit again.</span></p>
+  {% elif report.status == 'RETURNED' %}<div style="margin:.6rem 0 0;padding:.7rem .9rem;border-radius:12px;border:1px solid var(--amber-border);background:var(--amber-dim)"><b><i class="bi bi-arrow-return-left"></i> Sent back by {{ report.hod.full_name|default:"your HOD" }}:</b> {{ report.hod_comment }}</div>
+  {% elif report.status == 'APPROVED' %}<p style="margin:.5rem 0 0"><span class="chip green"><i class="bi bi-check2-all"></i> Approved {{ report.forwarded_at|date:"j M" }}{% if report.hod %} by {{ report.hod.full_name }}{% endif %}</span> <a href="{% url 'quality:progress_view' report.pk %}" style="color:var(--gold-ink-lt,var(--champagne-lt))">open</a></p>{% endif %}
 </div>{% if has_prev and not report %}<a class="fin-btn" href="?class={{ cls.pk }}{% if subject %}&amp;subject={{ subject.pk }}{% endif %}&amp;term={{ term.pk }}&amp;f={{ n }}&amp;copy=1"><i class="bi bi-files"></i> Start from last fortnight</a>{% endif %}</div>
 <form method="post">{% csrf_token %}
   <input type="hidden" name="class" value="{{ cls.pk }}">{% if subject %}<input type="hidden" name="subject" value="{{ subject.pk }}">{% endif %}<input type="hidden" name="term" value="{{ term.pk }}"><input type="hidden" name="f" value="{{ n }}">
+  {% if rows and not locked %}
+  <div class="panel" style="border-color:var(--champagne-border)"><div class="panel-b" style="display:flex;gap:.7rem;flex-wrap:wrap;align-items:center">
+    <div style="flex:1 1 260px"><b style="color:var(--gold-ink-lt,var(--champagne-lt))"><i class="bi bi-stars"></i> Write with AI</b><div class="hint">Suggestions for every learner from their scores, attendance and last report — they fill the empty boxes only. Choose ratings first if you like; read and change before submitting.</div></div>
+    <input id="aiFocus" maxlength="300" placeholder="Optional: what you taught these two weeks" style="flex:1 1 220px;padding:.55rem .7rem;border-radius:9px;background:rgba(0,0,0,.28);border:1px solid var(--rim2);color:var(--white);font:inherit;font-size:.85rem">
+    <button type="button" class="fin-btn fin-btn-gold" id="aiBtn"><i class="bi bi-magic"></i> Suggest comments</button>
+    <span class="hint" id="aiMsg" role="status"></span>
+  </div></div>
+  {% endif %}
   {% if rows %}
   <div class="pw-head"><span>Learner</span><span>Rating</span><span>Progress</span><span>Attitude</span><span>Next step</span></div>
   <div class="pw">{% for r in rows %}<div class="pw-row">
@@ -31,11 +42,37 @@
     <div><input name="target_{{ r.s.pk }}" maxlength="200" value="{{ r.e.target|default:'' }}" placeholder="e.g. Practise times tables daily" aria-label="Next step"></div>
   </div>{% endfor %}</div>
   <div class="panel" style="margin-top:1rem"><div class="panel-b fin-form"><div><label for="pnote">About the class as a whole <span class="hint">(optional)</span></label><textarea id="pnote" name="note" rows="2">{{ report.note|default:'' }}</textarea></div></div></div>
-  <div class="pw-bar">
+  {% if not locked %}<div class="pw-bar">
     <button class="fin-btn" type="submit" name="save" value="1"><i class="bi bi-save"></i> Save</button>
-    <button class="fin-btn fin-btn-gold" type="submit" name="submit" value="1"><i class="bi bi-send"></i> Submit to quality assurance</button>
+    <button class="fin-btn fin-btn-gold" type="submit" name="submit" value="1"><i class="bi bi-send"></i> Submit to my head of department</button>
     <span class="hint">Every learner needs a rating to submit.</span>
-  </div>
+  </div>{% endif %}
   {% else %}<p class="empty">No learners in {{ cls.name }}.</p>{% endif %}
 </form>
+<script>
+(function () {   // AI suggestions fill the empty boxes; nothing is saved until the teacher saves
+  var btn = document.getElementById('aiBtn'); if (!btn) return;
+  var msg = document.getElementById('aiMsg'), form = btn.closest('form');
+  btn.addEventListener('click', function () {
+    var data = new FormData(form); data.set('focus', document.getElementById('aiFocus').value);
+    btn.disabled = true; msg.textContent = 'Writing suggestions… this can take a minute for a big class.';
+    fetch('{% url "quality:progress_ai" %}', {method: 'POST', body: data, credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) { msg.textContent = d.message || 'The AI could not help just now.'; return; }
+        var filled = 0;
+        Object.keys(d.learners).forEach(function (id) {
+          var x = d.learners[id];
+          [['rating', x.rating], ['progress', x.progress], ['conduct', x.conduct], ['target', x.target]].forEach(function (p) {
+            var el = form.querySelector('[name="' + p[0] + '_' + id + '"]');
+            if (el && !el.value && p[1]) { el.value = p[1]; el.style.borderColor = 'var(--champagne)'; filled++; }
+          });
+        });
+        msg.textContent = filled ? 'Done — the suggestions are outlined in gold. Read and change them, then save.' : 'Every box already had something; nothing was changed.';
+      })
+      .catch(function () { msg.textContent = 'Could not reach the school just now. Try again.'; })
+      .then(function () { btn.disabled = false; });
+  });
+})();
+</script>
 {% endblock %}

@@ -1,0 +1,24 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Progress reports to review{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Head of department</div>
+  <h1 class="fin-title">Progress reports <em>to review</em></h1>
+  <p class="fin-sub">Your teachers' 2-weekly learner progress reports. Open each one: send it back with a comment, or approve it — it then goes to the sectional heads you choose and to quality assurance for printing.</p>
+</div></div>
+<div class="panel"><div class="panel-h"><h3><i class="bi bi-inbox"></i> Waiting for you</h3><span class="hint">{{ waiting|length }}</span></div><div class="panel-b" style="padding:0">
+  {% if waiting %}<table class="tbl"><thead><tr><th>Teacher</th><th>Class</th><th>Fortnight</th><th>Sent</th><th></th></tr></thead><tbody>
+  {% for r in waiting %}<tr><td class="name">{{ r.teacher.full_name }}</td><td>{{ r.school_class.name }} <span class="hint">· {{ r.subject.name|default:"form class" }}</span></td>
+    <td>{{ r.fortnight }} <span class="hint">· {{ r.starts|date:"j M" }} – {{ r.ends|date:"j M" }}</span></td><td>{{ r.submitted_at|date:"j M, g:i A" }}</td>
+    <td style="text-align:right"><a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'quality:progress_view' r.pk %}">Review</a></td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="empty"><i class="bi bi-check2-circle"></i>Nothing waiting. Reports your teachers submit appear here.</p>{% endif %}
+</div></div>
+{% if done %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-clock-history"></i> Reviewed recently</h3></div><div class="panel-b" style="padding:0">
+  <table class="tbl"><tbody>{% for r in done %}<tr><td class="name">{{ r.teacher.full_name }}</td><td>{{ r.school_class.name }} <span class="hint">· {{ r.subject.name|default:"form class" }} · fortnight {{ r.fortnight }}</span></td>
+    <td>{% if r.status == 'APPROVED' %}<span class="chip green">Approved {{ r.reviewed_at|date:"j M" }}</span>{% else %}<span class="chip amber">Sent back {{ r.reviewed_at|date:"j M" }}</span>{% endif %}</td>
+    <td style="text-align:right"><a class="fin-btn fin-btn-sm" href="{% url 'quality:progress_view' r.pk %}">Open</a></td></tr>{% endfor %}</tbody></table>
+</div></div>{% endif %}
+{% endblock %}

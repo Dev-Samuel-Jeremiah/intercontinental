@@ -7,8 +7,23 @@
 <div class="fin-head"><div>
   <div class="fin-eyebrow">{{ r.term }} · fortnight {{ r.fortnight }} · {{ r.starts|date:"j M" }} – {{ r.ends|date:"j M Y" }}</div>
   <h1 class="fin-title">{{ r.school_class.name }} <em>{{ r.subject.name|default:"form class" }}</em></h1>
-  <p class="fin-sub">{{ r.teacher.full_name }} · {% if r.status == 'SUBMITTED' %}submitted {{ r.submitted_at|date:"j M Y, g:i A" }}{% else %}not submitted yet{% endif %}</p>
+  <p class="fin-sub">{{ r.teacher.full_name }} · {% if r.status == 'APPROVED' %}approved {{ r.forwarded_at|date:"j M Y" }}{% if r.hod %} by {{ r.hod.full_name }}{% endif %}{% if sent_to %} · sent to {{ sent_to|join:", " }} and quality assurance{% endif %}{% elif r.status == 'SUBMITTED' %}with {{ r.hod.full_name|default:"the head of department" }} since {{ r.submitted_at|date:"j M, g:i A" }}{% elif r.status == 'RETURNED' %}sent back to the teacher{% else %}not submitted yet{% endif %}</p>
 </div><button class="fin-btn fin-btn-sm" onclick="window.print()"><i class="bi bi-printer"></i> Print</button></div>
+{% if reviewer %}
+<form method="post" class="panel" style="border-color:var(--champagne-border)">{% csrf_token %}
+  <div class="panel-h"><h3><i class="bi bi-clipboard-check"></i> Your review</h3></div>
+  <div class="panel-b fin-form">
+    <div><label for="hc">Comment <span class="hint">(needed to send it back)</span></label><textarea id="hc" name="comment" rows="2" placeholder="e.g. Good. Add next steps for the learners rated Fair."></textarea></div>
+    <div><label>Send the approved report to <span class="hint">(quality assurance always gets it)</span></label>
+      {% for h in heads %}<label style="display:flex;gap:.5rem;align-items:center;font-weight:400;margin:.2rem 0"><input type="checkbox" name="heads" value="{{ h.pk }}" style="width:auto" checked> {{ h.full_name }} <span class="hint">· {{ h.get_role_display }}</span></label>
+      {% empty %}<p class="hint" style="margin:0">No sectional heads have accounts yet — it goes to quality assurance.</p>{% endfor %}</div>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+      <button class="fin-btn fin-btn-gold" type="submit" name="action" value="approve"><i class="bi bi-check2-all"></i> Approve and send</button>
+      <button class="fin-btn" type="submit" name="action" value="return"><i class="bi bi-arrow-return-left"></i> Send back to the teacher</button>
+    </div>
+  </div>
+</form>
+{% elif r.hod_comment %}<div class="panel"><div class="panel-b"><b>{{ r.hod.full_name|default:"HOD" }}:</b> {{ r.hod_comment }}</div></div>{% endif %}
 {% if r.note %}<div class="panel"><div class="panel-b">{{ r.note|linebreaksbr }}</div></div>{% endif %}
 <div class="panel"><div class="panel-b" style="padding:0"><table class="tbl"><thead><tr><th>Learner</th><th>Rating</th><th>Progress</th><th>Attitude</th><th>Next step</th></tr></thead><tbody>
   {% for e in entries %}<tr><td class="name">{{ e.student.full_name }}</td><td>{% if e.rating %}<span class="chip {% if e.rating == 'EXCELLENT' or e.rating == 'GOOD' %}green{% elif e.rating == 'FAIR' %}amber{% else %}red{% endif %}">{{ e.get_rating_display }}</span>{% else %}—{% endif %}</td><td>{{ e.progress }}</td><td>{{ e.conduct }}</td><td>{{ e.target }}</td></tr>

@@ -280,8 +280,8 @@ GUIDES = [
                'compile reports'],
           who=('hod', 'qa', 'leader', 'admin'), owner=QA_OFFICE,
           steps=['Open [[quality:reports]].',
-                 'Heads of department: click **Write my report to QA**, fill in what was done, strengths and concerns '
-                 'and next steps, and **Send report** — it goes to quality assurance.',
+                 'Heads of department: click **Write my report to QA** — **Write the draft** (AI) writes it from your '
+                 'department\'s figures and your own notes; read and change it, then **Send report**.',
                  'Quality assurance: tick the HODs\' reports and click **Compile the ticked into a QA report** — the '
                  'draft includes the school\'s quality figures. Add your findings, choose the principal / head of '
                  'school, and send.',
@@ -293,9 +293,25 @@ GUIDES = [
           steps=['Open [[quality:progress]]. Your classes and subjects (and your form class) are listed for this '
                  'fortnight.',
                  'Click **Write**, rate each learner (Excellent, Good, Fair, Needs support) and write a line on their '
-                 'progress, attitude and next step. **Start from last fortnight** copies the last report to edit.',
-                 'Click **Submit to quality assurance** when every learner is rated — you can still correct it.'],
-          tips=['Quality assurance uses these to prepare each learner\'s report for parents on open day.']),
+                 'progress, attitude and next step. **Suggest comments** (AI) fills the empty boxes from each '
+                 'learner\'s scores, attendance and last report — read and change them. **Start from last fortnight** '
+                 'copies the last report to edit.',
+                 'Click **Submit to my head of department** when every learner is rated. If your HOD sends it back, '
+                 'their comment shows at the top — correct it and submit again.'],
+          tips=['Once your HOD approves it, it goes to the sectional heads and quality assurance for printing.']),
+    Guide('review_progress', 'Review teachers\' progress reports (HOD)', ['quality:progress_review'],
+          ask=['review progress report', 'approve progress report', 'send progress report to sectional head',
+               'progress reports from teachers'],
+          who=('hod', 'admin'), owner=QA_OFFICE,
+          steps=['Open [[quality:progress_review]] — reports your teachers submitted are waiting there.',
+                 'Click **Review**, read every learner\'s line.',
+                 'Either write what to correct and click **Send back to the teacher**, or tick the sectional heads '
+                 'it should go to and click **Approve and send** — quality assurance always gets it for printing.']),
+    Guide('progress_received', 'Read and print approved progress reports', ['quality:progress_inbox'],
+          ask=['progress reports received', 'print progress reports', 'sectional head progress report'],
+          who=('leader', 'qa', 'admin'), owner=QA_OFFICE,
+          steps=['Open [[quality:progress_inbox]].', 'Choose the fortnight and class, then open a report or click '
+                 '**Print these** to print them all, one page per class.']),
     Guide('open_day_reports', 'Prepare open day reports for parents (QA)', ['quality:open_day'],
           ask=['open day report', 'report for parents open day', 'parents report', 'compile progress'],
           who=('qa', 'admin', 'leader'), owner=QA_OFFICE,
@@ -643,7 +659,7 @@ STARTERS = {
     'leader': ['approve_results', 'lesson_tracker', 'staff_attendance', 'teacher_classes'],
     'account': ['fee_desk', 'record_payment', 'debtors', 'fee_structures'],
     'qa': ['review_lesson_plans', 'observe_lesson', 'open_day_reports', 'qa_reports'],
-    'hod': ['qa_reports', 'review_lesson_plans', 'book_inspection'],
+    'hod': ['review_progress', 'qa_reports', 'review_lesson_plans', 'book_inspection'],
     'form_teacher': ['take_register', 'class_remarks', 'message_class_parents'],
     'teacher': ['enter_scores', 'write_lesson_plan', 'progress_reports', 'teacher_kpis', 'start_lesson_qr'],
     'staff': ['clock_in', 'request_leave', 'change_password'],

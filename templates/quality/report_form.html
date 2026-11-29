@@ -11,6 +11,13 @@
 </div></div>
 <form method="post" enctype="multipart/form-data" class="fin-grid" style="grid-template-columns:minmax(0,1.6fr) minmax(0,1fr)">{% csrf_token %}
   <div class="panel"><div class="panel-b fin-form">
+    <div style="padding:.8rem .9rem;border-radius:12px;border:1px solid var(--champagne-border);background:var(--champagne-dim)">
+      <b style="color:var(--gold-ink-lt,var(--champagne-lt))"><i class="bi bi-stars"></i> Draft with AI</b>
+      <div class="hint" style="margin:.2rem 0 .5rem">{% if r.kind == 'QA' %}Writes the report from the school's quality figures for the period and the heads of department's reports{% if r.pk and r.sources.exists %} compiled here{% endif %}.{% else %}Writes your report from your department's figures for the period (plans, observations, book checks, progress reports).{% endif %} Add your own points below and they are used too. You read and change it before sending.</div>
+      <textarea id="aiNotes" rows="2" placeholder="Optional: your own points, e.g. the science lab still has no projector; Mrs Okafor's video use improved"></textarea>
+      <div style="display:flex;gap:.5rem;align-items:center;margin-top:.5rem;flex-wrap:wrap"><button type="button" class="fin-btn fin-btn-gold" id="aiDraft"><i class="bi bi-magic"></i> Write the draft</button><span class="hint" id="aiDraftMsg" role="status"></span></div>
+      {% if r.pk %}{% for src in r.sources.all %}<input type="hidden" class="ai-src" value="{{ src.pk }}">{% endfor %}{% endif %}
+    </div>
     <div><label for="rt">Title <span class="hint">(optional — made for you)</span></label><input id="rt" name="title" maxlength="160" value="{% if posted %}{{ posted.title }}{% else %}{{ r.title }}{% endif %}"></div>
     <div class="row2"><div><label for="rs">From</label><input id="rs" type="date" name="period_start" required value="{% if posted %}{{ posted.period_start }}{% else %}{{ start|date:'Y-m-d' }}{% endif %}"></div>
       <div><label for="re">To</label><input id="re" type="date" name="period_end" required value="{% if posted %}{{ posted.period_end }}{% else %}{{ end|date:'Y-m-d' }}{% endif %}"></div></div>
@@ -34,4 +41,29 @@
     </div></div>
   </div>
 </form>
+<script>
+(function () {   // the AI writes the three boxes; the author reads, changes and sends
+  var btn = document.getElementById('aiDraft'); if (!btn) return;
+  var msg = document.getElementById('aiDraftMsg');
+  btn.addEventListener('click', function () {
+    var sum = document.getElementById('rsum'), fin = document.getElementById('rf'), act = document.getElementById('ra');
+    if ((sum.value.trim() || fin.value.trim() || act.value.trim()) && !confirm('Replace what is in the report with the AI draft?')) return;
+    var data = new FormData();
+    data.set('csrfmiddlewaretoken', document.querySelector('[name=csrfmiddlewaretoken]').value);
+    data.set('period_start', document.getElementById('rs').value); data.set('period_end', document.getElementById('re').value);
+    data.set('notes', document.getElementById('aiNotes').value);
+    document.querySelectorAll('.ai-src').forEach(function (x) { data.append('sources', x.value); });
+    btn.disabled = true; msg.textContent = 'Writing… about half a minute.';
+    fetch('{% url "quality:report_ai" %}', {method: 'POST', body: data, credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok) { msg.textContent = d.message || 'The AI could not help just now.'; return; }
+        sum.value = d.summary; fin.value = d.findings; act.value = d.actions;
+        msg.textContent = 'Draft written' + (d.used ? ' (from ' + d.used + ' HOD report' + (d.used === 1 ? '' : 's') + ')' : '') + '. Read and change it, then save or send.';
+      })
+      .catch(function () { msg.textContent = 'Could not reach the school just now. Try again.'; })
+      .then(function () { btn.disabled = false; });
+  });
+})();
+</script>
 {% endblock %}

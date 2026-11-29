@@ -1,0 +1,27 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Progress reports received{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+{% include "quality/_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">{% if is_qa %}Quality assurance{% else %}Sectional head{% endif %}</div>
+  <h1 class="fin-title">Progress reports <em>received</em></h1>
+  <p class="fin-sub">2-weekly learner progress reports approved by the heads of department{% if not is_qa %} and sent to you{% endif %}. Open one to read or print it{% if is_qa %}, or print a whole fortnight at once{% endif %}.</p>
+</div>
+<form method="get" style="display:flex;gap:.5rem;flex-wrap:wrap">
+  <select name="f" onchange="this.form.submit()" class="fin-btn" aria-label="Fortnight"><option value="">All fortnights</option>{% for i, a, b in spans %}<option value="{{ i }}" {% if f == i %}selected{% endif %}>Fortnight {{ i }} · {{ a|date:"j M" }}</option>{% endfor %}</select>
+  <select name="class" onchange="this.form.submit()" class="fin-btn" aria-label="Class"><option value="">All classes</option>{% for c in classes %}<option value="{{ c.pk }}" {% if cls and c.pk == cls.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+</form></div>
+{% if is_qa %}{% include "quality/_nav.html" %}{% endif %}
+<div class="panel"><div class="panel-h"><h3><i class="bi bi-inbox"></i> Approved reports</h3>
+  {% if items %}<a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'quality:progress_print' %}?{% if f %}f={{ f }}&amp;{% endif %}{% if cls %}class={{ cls.pk }}{% endif %}" target="_blank"><i class="bi bi-printer"></i> Print these {{ items|length }}</a>{% endif %}</div>
+  <div class="panel-b" style="padding:0">
+  {% if items %}<table class="tbl"><thead><tr><th>Class</th><th>Teacher</th><th>Fortnight</th><th>Approved by</th><th></th></tr></thead><tbody>
+  {% for r in items %}<tr><td class="name">{{ r.school_class.name }}<div class="hint">{{ r.subject.name|default:"Form class" }}</div></td><td>{{ r.teacher.full_name }}</td>
+    <td>{{ r.fortnight }} <span class="hint">· {{ r.starts|date:"j M" }} – {{ r.ends|date:"j M" }}</span></td>
+    <td>{{ r.hod.full_name|default:"—" }}<div class="hint">{{ r.forwarded_at|date:"j M, g:i A" }}</div></td>
+    <td style="text-align:right"><a class="fin-btn fin-btn-sm" href="{% url 'quality:progress_view' r.pk %}">Open</a></td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="empty"><i class="bi bi-inbox"></i>No approved progress reports{% if f %} for fortnight {{ f }}{% endif %} yet.</p>{% endif %}
+</div></div>
+{% endblock %}

@@ -15,7 +15,7 @@
 <div class="fin-head"><div>
   <div class="fin-eyebrow">My work · {{ term }}</div>
   <h1 class="fin-title">Learner <em>progress</em></h1>
-  <p class="fin-sub">Every two weeks, record how each learner is doing in each class you teach. Quality assurance uses these reports to prepare each learner's report for parents on open day.</p>
+  <p class="fin-sub">Every two weeks, record how each learner is doing in each class you teach. Each report goes to your head of department, then to the sectional heads and quality assurance, who prepare each learner's report for parents on open day.</p>
 </div></div>
 {% if not term %}<div class="panel"><div class="panel-b"><p class="empty"><i class="bi bi-calendar-x"></i>There is no current term yet. When the administrator sets the term (Academic Terms), your fortnights appear here.</p></div></div>{% else %}
 <div class="pg-weeks">{% for i, a, b in spans %}<a href="?term={{ term.pk }}&amp;f={{ i }}" class="{% if i == n %}on{% endif %}" title="{{ a|date:'j M' }} – {{ b|date:'j M' }}">Fortnight {{ i }}{% if i == current %} · now{% endif %}</a>{% endfor %}</div>
@@ -23,9 +23,9 @@
   {% if rows %}<table class="tbl"><thead><tr><th>Class</th><th>This fortnight</th><th>Earlier fortnights</th><th></th></tr></thead><tbody>
   {% for r in rows %}<tr>
     <td class="name">{{ r.cls.name }}<div class="hint">{{ r.subject.name|default:"Form class — the whole class" }}</div></td>
-    <td>{% if r.report.status == 'SUBMITTED' %}<span class="chip green"><i class="bi bi-check2"></i> Submitted {{ r.report.submitted_at|date:"j M" }}</span>{% elif r.report %}<span class="chip amber">Started — not submitted</span>{% else %}<span class="chip red">Not started</span>{% endif %}</td>
-    <td><div class="pg-dots">{% for i, rep in r.history %}{% if rep %}<a href="{% url 'quality:progress_view' rep.pk %}" class="{% if rep.status == 'SUBMITTED' %}done{% else %}started{% endif %}" title="Fortnight {{ i }}">{{ i }}</a>{% else %}<span title="Fortnight {{ i }}: not written">{{ i }}</span>{% endif %}{% endfor %}</div></td>
-    <td style="text-align:right"><a class="fin-btn fin-btn-sm{% if not r.report or r.report.status != 'SUBMITTED' %} fin-btn-gold{% endif %}" href="{% url 'quality:progress_write' %}?class={{ r.cls.pk }}{% if r.subject %}&amp;subject={{ r.subject.pk }}{% endif %}&amp;term={{ term.pk }}&amp;f={{ n }}">{% if r.report.status == 'SUBMITTED' %}Correct{% elif r.report %}Continue{% else %}Write{% endif %}</a></td>
+    <td>{% if r.report.status == 'APPROVED' %}<span class="chip green"><i class="bi bi-check2-all"></i> Approved {{ r.report.forwarded_at|date:"j M" }}</span>{% elif r.report.status == 'SUBMITTED' %}<span class="chip gold"><i class="bi bi-hourglass-split"></i> With your HOD</span>{% elif r.report.status == 'RETURNED' %}<span class="chip amber" title="{{ r.report.hod_comment }}"><i class="bi bi-arrow-return-left"></i> Sent back — open to see why</span>{% elif r.report %}<span class="chip amber">Started — not submitted</span>{% else %}<span class="chip red">Not started</span>{% endif %}</td>
+    <td><div class="pg-dots">{% for i, rep in r.history %}{% if rep %}<a href="{% url 'quality:progress_view' rep.pk %}" class="{% if rep.status == 'APPROVED' %}done{% else %}started{% endif %}" title="Fortnight {{ i }}">{{ i }}</a>{% else %}<span title="Fortnight {{ i }}: not written">{{ i }}</span>{% endif %}{% endfor %}</div></td>
+    <td style="text-align:right"><a class="fin-btn fin-btn-sm{% if not r.report or r.report.status == 'DRAFT' or r.report.status == 'RETURNED' %} fin-btn-gold{% endif %}" href="{% url 'quality:progress_write' %}?class={{ r.cls.pk }}{% if r.subject %}&amp;subject={{ r.subject.pk }}{% endif %}&amp;term={{ term.pk }}&amp;f={{ n }}">{% if r.report.status == 'APPROVED' %}Open{% elif r.report.status == 'SUBMITTED' %}Correct{% elif r.report %}Continue{% else %}Write{% endif %}</a></td>
   </tr>{% endfor %}</tbody></table>
   {% else %}<p class="empty"><i class="bi bi-people"></i>You have no classes yet. When the administrator gives you classes and subjects (or a form class), they appear here.</p>{% endif %}
 </div></div>

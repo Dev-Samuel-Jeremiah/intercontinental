@@ -335,8 +335,9 @@ RATINGS = [('EXCELLENT', 'Excellent'), ('GOOD', 'Good'), ('FAIR', 'Fair'), ('SUP
 
 
 class ProgressReport(TenantModelMixin, models.Model):
-    DRAFT, SUBMITTED = 'DRAFT', 'SUBMITTED'
-    STATUSES = [(DRAFT, 'Draft'), (SUBMITTED, 'Submitted')]
+    """Teacher → head of department (approves or sends back) → sectional heads and quality assurance (print)."""
+    DRAFT, SUBMITTED, RETURNED, APPROVED = 'DRAFT', 'SUBMITTED', 'RETURNED', 'APPROVED'
+    STATUSES = [(DRAFT, 'Draft'), (SUBMITTED, 'With the HOD'), (RETURNED, 'Sent back'), (APPROVED, 'Approved')]
     teacher = models.ForeignKey('users.Staff', on_delete=models.CASCADE, related_name='progress_reports')
     school_class = models.ForeignKey('users.Class', on_delete=models.CASCADE, related_name='+')
     subject = models.ForeignKey('users.Subject', on_delete=models.CASCADE, null=True, blank=True, related_name='+',
@@ -348,6 +349,13 @@ class ProgressReport(TenantModelMixin, models.Model):
     note = models.TextField(blank=True, help_text='About the class as a whole')
     status = models.CharField(max_length=9, choices=STATUSES, default=DRAFT)
     submitted_at = models.DateTimeField(null=True, blank=True)
+    hod = models.ForeignKey('users.Staff', on_delete=models.SET_NULL, null=True, blank=True, related_name='+',
+                            help_text='The head of department who reviews it')
+    hod_comment = models.TextField(blank=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    forwarded_at = models.DateTimeField(null=True, blank=True)
+    forwarded_to = models.ManyToManyField('users.Staff', blank=True, related_name='progress_reports_received',
+                                          help_text='Sectional heads it was sent to (quality assurance always sees it)')
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
