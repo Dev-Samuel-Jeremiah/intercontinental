@@ -151,7 +151,7 @@ class ObservationTests(Base):
     def test_record_and_average(self):
         data = {**self.data, 'score_0': 4, 'score_1': 2}
         obs = sf.record_observation(self.staff['Absent'], self.admin, data, self.criteria)
-        self.assertEqual(len(obs.scores), 10)
+        self.assertEqual(len(obs.scores), 11)          # video and differentiation in, chalkboard out
         self.assertEqual(obs.average, 3.0)
         self.assertEqual(obs.percent, 75)
         self.assertFalse(obs.shared)
@@ -198,7 +198,7 @@ class ObservationTests(Base):
         self.assertTrue(obs.shared)
         self._post('/curriculum/observations/', {'action': 'rubric', 'criteria': 'One\nTwo\nThree'})
         self.assertEqual(ObservationTemplate.objects.get().criteria_list, ['One', 'Two', 'Three'])
-        self.assertEqual(len(LessonObservation.objects.get().scores), 10)   # past ones keep their criteria
+        self.assertEqual(len(LessonObservation.objects.get().scores), 11)   # past ones keep their criteria
 
 
 class ClubTests(Base):
