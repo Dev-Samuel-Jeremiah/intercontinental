@@ -144,7 +144,7 @@ class ObservationTests(Base):
     def setUp(self):
         super().setUp()
         self.criteria = ObservationTemplate(tenant=self.school).criteria_list
-        self.data = {'subject': self.maths.id, 'school_class': self.jss1.id, 'topic': 'Fractions',
+        self.data = {'subject': self.maths.id, 'school_class': self.jss1.id, 'topic': 'Fractions', 'video_shown': 'yes',
                      'strengths': 'Clear', 'improvements': 'More questions',
                      **{f'score_{i}': 3 for i in range(len(self.criteria))}}
 
