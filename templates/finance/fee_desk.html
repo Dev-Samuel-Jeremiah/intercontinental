@@ -59,6 +59,8 @@
   <select name="class" onchange="this.form.submit()" aria-label="Class" style="min-width:150px"><option value="">All classes</option>{% for c in classes %}<option value="{{ c.pk }}" {% if cls and c.pk == cls.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
 </form></div>
 
+{% if fee_scope == 'all' %}<div class="panel" style="border-color:var(--amber-border)"><div class="panel-b" style="display:flex;gap:.6rem;align-items:center"><i class="bi bi-info-circle" style="color:var(--amber)"></i><span>No fee is set for {{ term|default:"this term" }}, so <b>every active fee</b> is counted — the same fees parents see as unpaid in their wallet. To show one term's fees only, set the term on each fee under <a href="{% url 'finance:manage_fees' %}" style="color:var(--gold-ink-lt,var(--champagne-lt))">Fee Structures</a>.</span></div></div>
+{% elif fee_scope == 'none' %}<div class="panel" style="border-color:var(--red-border)"><div class="panel-b" style="display:flex;gap:.6rem;align-items:center"><i class="bi bi-exclamation-triangle" style="color:var(--red)"></i><span>No active fees are set up yet, so nothing is owed. Add the school's fees under <a href="{% url 'finance:manage_fees' %}" style="color:var(--gold-ink-lt,var(--champagne-lt))">Fee Structures</a>.</span></div></div>{% endif %}
 {% if not cls %}
   <div class="fin-stats">
     <div class="fin-stat"><small>Fees due this term</small><b>₦{{ school.expected|floatformat:"0g" }}</b><span class="hint">{{ school.students }} students</span></div>

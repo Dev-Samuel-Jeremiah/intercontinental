@@ -212,8 +212,6 @@ else:
                              'PRAGMA foreign_keys=ON;'
                              'PRAGMA cache_size=-20000;'),
         },
-        # Tests: a file, so `manage.py test --keepdb` reuses it instead of building every table again each run
-        'TEST': {'NAME': str(BASE_DIR / 'test_db.sqlite3')},
     }}
 
 # ── Cache ───────────────────────────────────────────────────────────────────

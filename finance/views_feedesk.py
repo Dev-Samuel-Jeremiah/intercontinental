@@ -57,15 +57,17 @@ def fee_desk(request):
            'terms': Term.objects.filter(session=session).order_by('start_date', 'id') if session else Term.objects.none(),
            'can_move_money': _can_move_money(request.user), 'methods': desk.METHODS,
            'open': request.GET.get('open') or ''}
+    fees, scope = desk.fees_and_scope(session, term)
+    ctx['fee_scope'] = scope
     if cls is None:
-        tiles = desk.class_overview(classes, session, term)
+        tiles = desk.class_overview(classes, session, term, fees=fees)
         school = {'expected': sum(t['expected'] for t in tiles), 'paid': sum(t['paid'] for t in tiles),
                   'balance': sum(t['balance'] for t in tiles), 'owing': sum(t['owing'] for t in tiles),
                   'students': sum(t['students'] for t in tiles)}
         school['rate'] = round(100 * school['paid'] / school['expected']) if school['expected'] else None
         return render(request, 'finance/fee_desk.html', {**ctx, 'tiles': tiles, 'school': school})
     students = Student.objects.filter(class_assigned=cls, status__in=ENROLLED_STATUSES).order_by('full_name')
-    rows = desk.standings(students, session, term)
+    rows = desk.standings(students, session, term, fees=fees)
     if request.GET.get('format') in ('xlsx', 'csv'):
         from analytics.export import respond
         head = ['Student', 'Admission no.', 'Parent', 'Parent phone', 'Fees due (₦)', 'Paid (₦)', 'Balance (₦)',
@@ -85,12 +87,13 @@ def fee_desk_student(request, pk):
     """The window that opens for one student."""
     student = get_object_or_404(Student.objects.select_related('class_assigned'), pk=pk)
     session, term = _period(request)
-    standing = desk.standings([student], session, term)[0]
+    fees, _scope = desk.fees_and_scope(session, term)
+    standing = desk.standings([student], session, term, fees=fees)[0]
     siblings = []
     if student.parent_email:
         others = list(Student.objects.filter(parent_email=student.parent_email, status__in=ENROLLED_STATUSES)
                       .exclude(pk=student.pk).select_related('class_assigned'))
-        siblings = desk.standings(others, session, term)
+        siblings = desk.standings(others, session, term, fees=fees)
     return render(request, 'finance/_fee_desk_student.html', {
         'r': standing, 'session': session, 'term': term, 'siblings': siblings,
         'activity': desk.recent_activity(standing), 'methods': desk.METHODS,
@@ -117,20 +120,20 @@ def fee_desk_act(request):
                                    request.POST.get('method') or 'CASH', request.POST.get('reference') or '')
             text = f'₦{txn.amount:,.2f} received into the family wallet.'
             if request.POST.get('apply'):
-                standing = desk.standings([student], session, term)[0]
+                standing = desk.standings([student], session, term, fees=desk.fees_and_scope(session, term)[0])[0]
                 if standing.balance > 0:
                     pay_txn, done = desk.pay_from_wallet(standing, request.user, amount=txn.amount)
                     text += f' ₦{pay_txn.amount:,.2f} paid towards: ' + ', '.join(f.name for f, _ in done) + '.'
             messages.success(request, text)
         elif action == 'pay':
-            standing = desk.standings([student], session, term)[0]
+            standing = desk.standings([student], session, term, fees=desk.fees_and_scope(session, term)[0])[0]
             fee_id = int(request.POST['fee']) if str(request.POST.get('fee') or '').isdigit() else None
             txn, done = desk.pay_from_wallet(standing, request.user, amount=request.POST.get('amount') or None,
                                              fee_id=fee_id)
             messages.success(request, f'₦{txn.amount:,.2f} paid from the family wallet for {student.full_name}: '
                                       + ', '.join(f'{f.name} ₦{a:,.0f}' for f, a in done) + '.')
         elif action == 'remind':
-            standing = desk.standings([student], session, term)[0]
+            standing = desk.standings([student], session, term, fees=desk.fees_and_scope(session, term)[0])[0]
             used = desk.remind(standing, request.user)
             messages.success(request, f"{student.full_name}'s parents were reminded" +
                              (f' by {", ".join(used)}.' if used else ' (noted; no phone, email or app account to '
@@ -169,7 +172,7 @@ def fee_desk_bulk(request):
             return _back(request)
         paid, total = 0, 0
         for s in students:                                # one at a time: brothers and sisters share a wallet
-            standing = desk.standings([s], session, term)[0]
+            standing = desk.standings([s], session, term, fees=desk.fees_and_scope(session, term)[0])[0]
             if standing.balance > 0 and standing.wallet_balance > 0:
                 try:
                     txn, _done = desk.pay_from_wallet(standing, request.user)
@@ -180,7 +183,7 @@ def fee_desk_bulk(request):
                          if paid else 'None of the students ticked had money in their family wallet to pay with.')
     elif action == 'remind':
         sent = 0
-        for standing in desk.standings(students, session, term):
+        for standing in desk.standings(students, session, term, fees=desk.fees_and_scope(session, term)[0]):
             if standing.balance > 0:
                 try:
                     desk.remind(standing, request.user)

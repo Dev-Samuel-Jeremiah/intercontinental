@@ -6,8 +6,9 @@ from finance.models import Wallet
 from users.models import Student
 
 
-def family_wallets(students):
-    """{student id: the family's wallet} in a few queries (a wallet is made for a family that has none yet)."""
+def family_wallets(students, create=True):
+    """{student id: the family's wallet} in a few queries. A family with no wallet yet gets one (create=True) or
+    is left out (create=False: just looking, e.g. the fee desk's class tiles)."""
     students = list(students)
     emails = {s.parent_email for s in students if s.parent_email}
     oldest = {}
@@ -16,6 +17,7 @@ def family_wallets(students):
             oldest.setdefault(email, sid)
     owner = {s.pk: oldest.get(s.parent_email, s.pk) if s.parent_email else s.pk for s in students}
     wallets = {w.student_id: w for w in Wallet.objects.filter(student_id__in=set(owner.values()))}
-    for sid in set(owner.values()) - set(wallets):
-        wallets[sid], _ = Wallet.objects.get_or_create(student_id=sid)
-    return {s.pk: wallets[owner[s.pk]] for s in students}
+    if create:
+        for sid in set(owner.values()) - set(wallets):
+            wallets[sid], _ = Wallet.objects.get_or_create(student_id=sid)
+    return {s.pk: wallets[owner[s.pk]] for s in students if owner[s.pk] in wallets}

@@ -109,24 +109,35 @@ class Standing:
 
 def fees_for(session, term):
     """The active fee structures for this term and session (and those for every term / session)."""
-    qs = FeeStructure.objects.filter(is_active=True)
+    return fees_and_scope(session, term)[0]
+
+
+def fees_and_scope(session, term):
+    """(fees, 'term' | 'all' | 'none'). When no active fee is set for the term, every active fee counts — the same
+    fees parents see as unpaid in their wallet — so the desk never shows ₦0 for a school that bills differently."""
+    order = (F('due_date').asc(nulls_last=True), '-is_compulsory', 'category', 'name')   # earliest due first
+    active = FeeStructure.objects.filter(is_active=True)
+    qs = active
     if term is not None:
         qs = qs.filter(Q(term=term) | Q(term__isnull=True))
     if session is not None:
         qs = qs.filter(Q(session=session) | Q(session__isnull=True))
-    # Fees with a due date first (earliest first) — the same on every database — then the rest
-    return list(qs.order_by(F('due_date').asc(nulls_last=True), '-is_compulsory', 'category', 'name'))
+    fees = list(qs.order_by(*order))
+    if fees:
+        return fees, 'term'
+    fees = list(active.order_by(*order))
+    return fees, ('all' if fees else 'none')
 
 
-def standings(students, session, term):
+def standings(students, session, term, fees=None, create_wallets=True):
     """[Standing] for these students, in a handful of queries whatever their number."""
     students = list(students)
     if not students:
         return []
-    fees = fees_for(session, term)
+    fees = fees_for(session, term) if fees is None else fees
     payments = {(p.student_id, p.fee_structure_id): p
                 for p in FeePayment.objects.filter(student__in=students, fee_structure__in=fees)}
-    wallets = family_wallets(students)
+    wallets = family_wallets(students, create=create_wallets)
     plans, next_inst = {}, {}
     for plan in PaymentPlan.objects.filter(student__in=students, status=PaymentPlan.ACTIVE).order_by('-id'):
         plans.setdefault(plan.student_id, plan)
@@ -177,13 +188,12 @@ def summary(rows):
     return totals
 
 
-def class_overview(classes, session, term):
-    """Per class: students, owed, collected, rate and how many owe — for the class tiles."""
+def class_overview(classes, session, term, fees=None):
+    """Per class: students, owed, collected, rate and how many owe — for the class tiles (only reads)."""
     from users.models import ENROLLED_STATUSES, Student
-    students = list(Student.objects.filter(status__in=ENROLLED_STATUSES, class_assigned__in=classes)
-                    .select_related('class_assigned'))
+    students = list(Student.objects.filter(status__in=ENROLLED_STATUSES, class_assigned__in=classes))
     by_class = defaultdict(list)
-    for r in standings(students, session, term):
+    for r in standings(students, session, term, fees=fees, create_wallets=False):
         by_class[r.student.class_assigned_id].append(r)
     out = []
     for c in classes:
