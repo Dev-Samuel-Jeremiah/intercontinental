@@ -216,15 +216,28 @@ def _money(raw):
     return amount.quantize(Decimal('0.01'))
 
 
+PAYMENT_METHOD = {'CASH': 'CASH', 'TRANSFER': 'BANK_TRANSFER', 'POS': 'POS', 'CHEQUE': 'CHEQUE'}
+
+
 def fund_wallet(student, user, amount, method='CASH', reference=''):
-    """Money received for the family (cash, transfer, POS…) goes into the family wallet. Returns the transaction."""
+    """Money received for the family (cash, transfer, POS…) goes into the family wallet. It is recorded as an
+    approved payment too, so it counts in "collected today", the collection reports and the books. Returns the
+    wallet transaction."""
+    from finance.models import Payment
     from finance.views import _gen_ref, _get_family_wallet_for_student
     amount = _money(amount)
     label = dict(METHODS).get(method, 'Payment')
     wallet = _get_family_wallet_for_student(student)
-    note = f'{label} received at the fee desk for {student.full_name}' + (f' (ref {reference.strip()[:60]})'
-                                                                          if reference and reference.strip() else '')
-    return wallet.credit(amount, note, ref=_gen_ref('DESK'), performed_by=user, category='TOPUP')
+    ref = (reference or '').strip()[:60]
+    note = f'{label} received at the fee desk for {student.full_name}' + (f' (ref {ref})' if ref else '')
+    with db_transaction.atomic():
+        payment = Payment.objects.create(
+            tenant_id=wallet.tenant_id, wallet=wallet, amount=amount, reference=_gen_ref('PMT'),
+            method=PAYMENT_METHOD.get(method, 'CASH'), status=Payment.APPROVED, description=note[:300],
+            approved_by=user, approved_at=timezone.now(), created_by=user)
+        # The fee desk pays the fees itself (pay_from_wallet), so the payment is not split over the fees here
+        return wallet.credit(amount, note, ref=_gen_ref('DESK'), performed_by=user, category='TOPUP',
+                             related_payment=payment)
 
 
 def pay_from_wallet(standing, user, amount=None, fee_id=None):

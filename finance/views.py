@@ -1030,13 +1030,16 @@ def manage_fees(request):
             try: amount = Decimal(str(request.POST.get("amount","0")))
             except InvalidOperation:
                 messages.error(request,"Invalid amount."); return redirect("finance:manage_fees")
+            # The term chosen also sets its session (the form sends the term only)
+            from academics.models import Term as _T
+            chosen_term = _T.objects.filter(pk=request.POST.get("term_id") or 0).first()
             FeeStructure.objects.create(
                 name=request.POST.get("name","").strip(),
                 description=request.POST.get("description","").strip(),
                 amount=amount,
                 category=request.POST.get("category","FEE"),
-                term_id=request.POST.get("term_id") or None,
-                session_id=request.POST.get("session_id") or None,
+                term=chosen_term,
+                session_id=(chosen_term.session_id if chosen_term else None) or request.POST.get("session_id") or None,
                 school_class_id=request.POST.get("school_class") or None,
                 is_compulsory=request.POST.get("is_compulsory") == "on",
                 due_date=request.POST.get("due_date") or None)
@@ -1050,7 +1053,7 @@ def manage_fees(request):
     return render(request,"finance/manage_fees.html", dict(
         fees=FeeStructure.objects.filter(is_active=True).select_related("school_class","term","session"),
         classes=Class.objects.all().order_by("name"),
-        terms=T.objects.all().order_by("-id"),
+        terms=T.objects.select_related("session").order_by("-start_date", "-id")[:9],
         sessions=AcademicSession.objects.all().order_by("-name"),
         category_choices=Transaction.CATEGORY_CHOICES))
 

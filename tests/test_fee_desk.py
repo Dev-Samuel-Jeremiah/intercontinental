@@ -98,6 +98,9 @@ class FeeDeskTests(TenantTestCase):
         set_current_tenant(self.school)
         r = self.rows()['BEN EZE']
         self.assertEqual((r.state, r.balance, r.wallet_balance), ('cleared', D('0'), D('5000')))   # ₦5,000 left over
+        from finance.models import Payment                  # counted as collected, like any approved payment
+        p = Payment.objects.get(status=Payment.APPROVED, amount=D('70000'))
+        self.assertEqual((p.method, p.approved_by), ('CASH', self.bursar))
 
     def test_remind_and_follow_up(self):
         self.client.force_login(self.bursar)
@@ -129,3 +132,22 @@ class FeeDeskTests(TenantTestCase):
         self.assertFalse(FeePayment.objects.filter(student=self.ada).exists())
         self.client.force_login(make_teacher(self.school, username='plain', full_name='PLAIN TEACHER'))
         self.assertEqual(self.client.get('/finance/admin/fee-desk/', HTTP_HOST=self.h).status_code, 403)
+
+
+class FeeStructureTermTests(FeeDeskTests):
+    """Fee Structures: the term chosen on the form is saved with the fee (and its session)."""
+
+    def test_the_chosen_term_is_saved(self):
+        from academics.models import AcademicSession, Term
+        set_current_tenant(self.school)
+        session = AcademicSession.objects.create(tenant=self.school, name='2026/2027', is_active=True)
+        term = Term.objects.create(tenant=self.school, session=session, name='1st Term', is_active=True,
+                                   start_date=timezone.localdate() - timedelta(days=30))
+        self.client.force_login(self.admin)
+        page = self.client.get('/finance/admin/fees/', HTTP_HOST=self.h)
+        self.assertContains(page, f'<option value="{term.pk}" selected>')
+        self.client.post('/finance/admin/fees/', {'action': 'add', 'name': 'Sports levy', 'amount': '3000',
+                                                  'category': 'FEE', 'term_id': term.pk}, HTTP_HOST=self.h)
+        set_current_tenant(self.school)
+        fee = FeeStructure.objects.get(name='Sports levy')
+        self.assertEqual((fee.term, fee.session), (term, session))
