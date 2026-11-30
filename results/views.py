@@ -383,7 +383,7 @@ def term_results(request):
 
     classes  = Class.objects.all()
     students = Student.objects.all()
-    terms    = Term.objects.all()
+    terms    = Term.objects.select_related('session').order_by('-session__name', 'start_date', 'name')
     sessions = AcademicSession.objects.all().order_by('-name')
 
     # Defaults — fall back to active session / term
@@ -407,6 +407,7 @@ def term_results(request):
     assessment_dict       = {}
     ratings               = [5, 4, 3, 2, 1]
     resumption_date_next_term = None
+    prev_student = next_student = student_place = None
 
     selected_class_name   = None
     selected_student_name = None
@@ -419,7 +420,6 @@ def term_results(request):
     if selected_session:
         session = get_object_or_404(AcademicSession, id=selected_session)
         selected_session_name = session.name
-        results = results.filter(session=session)
 
     # ── term filter ─────────────────────────────────────────────────────────
     if selected_term:
@@ -427,10 +427,25 @@ def term_results(request):
         selected_term_name        = term.name
         school_days_open          = term.number_of_school_days or 0
         resumption_date_next_term = term.resumption_date_next_term
-        results = results.filter(term=term)
-        # If no explicit session chosen, derive from the term's session
-        if not selected_session and term.session_id:
+        # A term belongs to one session: ticks and remarks are saved (and read) under the term's own session,
+        # whatever the session box says, so a mismatched pair can never hide or misfile them.
+        if term.session_id:
             session = term.session
+            selected_session_name = session.name
+        results = results.filter(term=term)
+    else:
+        # No term chosen: the current term, or (for another session) that session's current or latest term,
+        # so a report card always shows, and saves to, one term
+        if selected_session and (term is None or term.session_id != session.pk):
+            term = (Term.objects.filter(session=session, is_active=True).first()
+                    or Term.objects.filter(session=session).order_by('-start_date').first())
+        if term is not None:
+            if term.session_id:
+                session = term.session
+            selected_term_name        = term.name
+            school_days_open          = term.number_of_school_days or 0
+            resumption_date_next_term = term.resumption_date_next_term
+            results = results.filter(term=term)
 
     # ── class filter ────────────────────────────────────────────────────────
     if selected_class:
@@ -497,6 +512,17 @@ def term_results(request):
             if total_obtainable else 0
         )
 
+        # Previous / next learner in the class, to move through the class without the filter
+        if student.class_assigned_id:
+            ids = list(Student.objects.filter(class_assigned_id=student.class_assigned_id,
+                                              status__in=ENROLLED_STATUSES)
+                       .order_by('full_name').values_list('id', flat=True))
+            if student.id in ids:
+                i = ids.index(student.id)
+                prev_student = ids[i - 1] if i > 0 else None
+                next_student = ids[i + 1] if i + 1 < len(ids) else None
+                student_place = (i + 1, len(ids))
+
         # Skills & behaviour
         skills = Skill.objects.all().order_by('category')
         assessment_dict = {
@@ -542,6 +568,10 @@ def term_results(request):
         'ratings':               ratings,
         'resumption_date_next_term': resumption_date_next_term,
         'result_settings':       _get_result_settings(request.tenant),
+        'prev_student':          prev_student,
+        'next_student':          next_student,
+        'student_place':         student_place,
+        'active_term_id':        (get_active_term() or Term()).pk,
     }
     return render(request, 'results/term_results.html', context)
 
@@ -581,7 +611,7 @@ def manual_score_entry(request):
     active_session = get_active_session()
     scheme   = AssessmentScheme.for_tenant(getattr(request, 'tenant', None))
     classes  = Class.objects.all().order_by('name')
-    terms    = Term.objects.all()
+    terms    = Term.objects.select_related('session').order_by('-session__name', 'start_date', 'name')
     subjects = Subject.objects.all()
 
     selected_class   = request.POST.get('class')   or request.GET.get('class')
@@ -613,6 +643,10 @@ def manual_score_entry(request):
             return redirect('teaching:my_classes')
 
     rows = []
+    term_obj = Term.objects.select_related('session').filter(pk=selected_term).first() \
+        if str(selected_term or '').isdigit() else None
+    if term_obj and term_obj.session_id:
+        active_session = term_obj.session          # the sheet is the chosen term's, in that term's session
 
     if selected_class and selected_subject and selected_term:
         students = Student.objects.filter(
@@ -664,7 +698,10 @@ def manual_score_entry(request):
 
         # Check every score before saving any, so a typo can't half-save a class.
         pending, problems = [], []
-        for tr in TermResult.objects.filter(id__in=tr_ids).select_related('student'):
+        # Only this sheet's rows (this class, subject and term): a score can never land on another sheet
+        for tr in TermResult.objects.filter(id__in=tr_ids, class_assigned_id=selected_class,
+                                            subject_id=selected_subject, term_id=selected_term
+                                            ).select_related('student'):
             not_offering = f'not_offering_{tr.id}' in request.POST
             tr.is_not_offering = not_offering
             if not not_offering:
@@ -740,6 +777,9 @@ def manual_score_entry(request):
         'selected_class':   selected_class,
         'selected_subject': selected_subject,
         'selected_term':    selected_term,
+        'sheet_class':      next((c for c in classes if str(c.pk) == str(selected_class)), None),
+        'sheet_subject':    next((x for x in subjects if str(x.pk) == str(selected_subject)), None),
+        'sheet_term':       term_obj,
         'scheme':           scheme,
         'lock':             lock_for(Term.objects.filter(pk=selected_term).first()) if selected_term else None,
         'now':              timezone.now(),
@@ -1417,6 +1457,25 @@ def teacher_score_view(request):
 # AJAX: Save remarks and skills
 # ---------------------------------------------------------------------------
 
+def _report_keys(student_id, term_id, session_id):
+    """(student id, term id, session id) for a report-card save, checked: the learner and the term exist in this
+    school, and the session is always the term's own (a term belongs to one session). None when they don't."""
+    try:
+        student_id, term_id = int(student_id), int(term_id)
+    except (TypeError, ValueError):
+        return None
+    term = Term.objects.filter(pk=term_id).only('id', 'session_id').first()
+    if term is None or not Student.objects.filter(pk=student_id).exists():
+        return None
+    if term.session_id:
+        return student_id, term_id, term.session_id
+    try:
+        session_id = int(session_id)
+    except (TypeError, ValueError):
+        return None
+    return (student_id, term_id, session_id) if AcademicSession.objects.filter(pk=session_id).exists() else None
+
+
 @login_required
 def save_teacher_remark(request):
     """Auto-save class teacher remark. Uses csrf_exempt so the JS
@@ -1439,11 +1498,15 @@ def save_teacher_remark(request):
             status=400,
         )
 
+    keys = _report_keys(student_id, term_id, session_id)
+    if keys is None:
+        return JsonResponse({'status': 'invalid', 'detail': 'Unknown learner or term.'}, status=400)
+    student_id, term_id, session_id = keys
     try:
         obj, _ = TeacherRemark.objects.get_or_create(
-            student_id=int(student_id),
-            term_id=int(term_id),
-            session_id=int(session_id),
+            student_id=student_id,
+            term_id=term_id,
+            session_id=session_id,
             defaults={'remark': remark_text},
         )
         if obj.remark != remark_text:
@@ -1466,8 +1529,10 @@ def save_hos_remark(request):
     session_id  = request.POST.get('session_id')
     remark_text = request.POST.get('remark', '').strip()
 
-    if not all([student_id, term_id, session_id]):
+    keys = _report_keys(student_id, term_id, session_id)
+    if keys is None:
         return JsonResponse({'status': 'invalid'}, status=400)
+    student_id, term_id, session_id = keys
 
     with transaction.atomic():
         obj, created = HosRemark.objects.get_or_create(
@@ -1497,8 +1562,10 @@ def save_subject_remark(request):
     session_id  = request.POST.get('session_id')
     remark_text = request.POST.get('remark', '').strip()
 
-    if not all([student_id, subject_id, term_id, session_id]):
+    keys = _report_keys(student_id, term_id, session_id)
+    if keys is None or not str(subject_id or '').isdigit() or not Subject.objects.filter(pk=subject_id).exists():
         return JsonResponse({'status': 'invalid'}, status=400)
+    student_id, term_id, session_id = keys
 
     obj, _ = SubjectTeacherRemark.objects.get_or_create(
         student_id=student_id,
@@ -1525,18 +1592,23 @@ def save_skill_assessment(request):
     except (json.JSONDecodeError, ValueError):
         return JsonResponse({'status': 'invalid'}, status=400)
 
-    required = ('student', 'skill', 'term', 'session', 'score')
-    if not all(k in data for k in required):
-        return JsonResponse({'status': 'missing fields'}, status=400)
+    if not isinstance(data, dict):
+        return JsonResponse({'status': 'invalid'}, status=400)
+    keys = _report_keys(data.get('student'), data.get('term'), data.get('session'))
+    skill_id = str(data.get('skill') or '')
+    if keys is None or not skill_id.isdigit() or not Skill.objects.filter(pk=skill_id).exists():
+        return JsonResponse({'status': 'invalid', 'detail': 'Unknown learner, term or skill.'}, status=400)
+    student_id, term_id, session_id = keys
+    where = dict(student_id=student_id, skill_id=int(skill_id), term_id=term_id, session_id=session_id)
 
-    SkillAssessment.objects.update_or_create(
-        student_id=data['student'],
-        skill_id=data['skill'],
-        term_id=data['term'],
-        session_id=data['session'],
-        defaults={'score': data['score']},
-    )
-    return JsonResponse({'status': 'saved'})
+    score = str(data.get('score') if data.get('score') is not None else '').strip()
+    if score in ('', '0'):                          # the tick was taken off: no rating for this skill
+        SkillAssessment.objects.filter(**where).delete()
+        return JsonResponse({'status': 'saved', 'score': None})
+    if score not in ('1', '2', '3', '4', '5'):
+        return JsonResponse({'status': 'invalid', 'detail': 'A rating is 1 to 5.'}, status=400)
+    SkillAssessment.objects.update_or_create(**where, defaults={'score': int(score)})
+    return JsonResponse({'status': 'saved', 'score': int(score)})
 
 
 # ---------------------------------------------------------------------------

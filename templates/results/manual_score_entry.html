@@ -693,7 +693,7 @@ table td.tl { text-align: left; padding-left: 18px; }
       <div class="filter-grid">
         <div class="fg">
           <label><i class="bi bi-building"></i> Class</label>
-          <select name="class" class="{% if selected_class %}act{% endif %}" onchange="this.form.submit()">
+          <select name="class" class="{% if selected_class %}act{% endif %}" onchange="sheetChange(this)">
             <option value="">— Class —</option>
             {% for cls in classes %}
             <option value="{{ cls.id }}" {% if cls.id|stringformat:"s" == selected_class %}selected{% endif %}>{{ cls.name }}</option>
@@ -702,7 +702,7 @@ table td.tl { text-align: left; padding-left: 18px; }
         </div>
         <div class="fg">
           <label><i class="bi bi-book"></i> Subject</label>
-          <select name="subject" class="{% if selected_subject %}act{% endif %}">
+          <select name="subject" class="{% if selected_subject %}act{% endif %}" onchange="sheetChange(this)">
             <option value="">— Subject —</option>
             {% for sub in subjects %}
             <option value="{{ sub.id }}" {% if sub.id|stringformat:"s" == selected_subject %}selected{% endif %}>{{ sub.name }}</option>
@@ -711,10 +711,10 @@ table td.tl { text-align: left; padding-left: 18px; }
         </div>
         <div class="fg">
           <label><i class="bi bi-bookmark-fill"></i> Term</label>
-          <select name="term" class="{% if selected_term %}act{% endif %}">
+          <select name="term" class="{% if selected_term %}act{% endif %}" onchange="sheetChange(this)">
             <option value="">— Term —</option>
             {% for t in terms %}
-            <option value="{{ t.id }}" {% if t.id|stringformat:"s" == selected_term %}selected{% endif %}>{{ t.name }}</option>
+            <option value="{{ t.id }}" {% if t.id|stringformat:"s" == selected_term %}selected{% endif %}>{{ t.name }}{% if t.session %} · {{ t.session.name }}{% endif %}{% if t.is_active %} (current){% endif %}</option>
             {% endfor %}
           </select>
         </div>
@@ -797,8 +797,8 @@ table td.tl { text-align: left; padding-left: 18px; }
           <i class="bi bi-table"></i>
         </div>
         <h3>
-          Score Sheet
-          <span class="session-pill">{{ active_session.name }}</span>
+          Score Sheet{% if sheet_subject %}: {{ sheet_subject.name }}{% endif %}{% if sheet_class %} · {{ sheet_class.name }}{% endif %}
+          <span class="session-pill">{% if sheet_term %}{{ sheet_term.name }} · {% endif %}{{ active_session.name }}</span>
         </h3>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -867,7 +867,7 @@ table td.tl { text-align: left; padding-left: 18px; }
               {% else %}
                 {% for c in scheme.columns %}<td>
                   <input type="number" name="{{ c.key }}_{{ tr.id }}" id="{{ c.key }}_{{ tr.id }}"
-                         class="si"{% if c.max > 30 %} style="width:72px;"{% endif %} value="{{ tr|score:c.field|floatformat:'-1' }}"
+                         class="si" data-col="{{ c.key }}" autocomplete="off" inputmode="decimal"{% if c.max > 30 %} style="width:72px;"{% endif %} value="{{ tr|score:c.field|floatformat:'-1' }}"
                          min="0" max="{{ c.max }}" step="0.5" oninput="recalc('{{ tr.id }}')"
                          title="{{ c.label }} — out of {{ c.max }}">
                 </td>{% endfor %}
@@ -1042,6 +1042,33 @@ function confirmSave() {
   const all = document.querySelectorAll('input[name^="not_offering_"]').length;
   return confirm(`Save scores for ${all - off} offering student(s) and mark ${off} as Not Offering?`);
 }
+
+/* Changing the class, subject or term opens that sheet at once, so the scores typed are always for the
+   sheet whose name is showing (and unsaved scores are not lost without a warning). */
+function sheetChange(sel) {
+  if (changed && !confirm('You have scores that are not saved yet. Leave this sheet without saving them?')) {
+    sel.value = sel.dataset.was || ''; return;
+  }
+  changed = false;
+  if (sel.name === 'class') { const sub = sel.form.querySelector('select[name="subject"]'); if (sub) sub.value = ''; }
+  sel.style.opacity = '.6'; sel.form.submit();
+}
+document.querySelectorAll('#filterForm select').forEach(s => { s.dataset.was = s.value; });
+
+/* Spreadsheet keys: Enter / ↓ go to the next learner's box in the same column, ↑ to the one above,
+   instead of submitting the sheet or nudging the score up or down by 0.5. The mouse wheel never changes a score. */
+document.addEventListener('keydown', e => {
+  const box = e.target;
+  if (!box.classList || !box.classList.contains('si')) return;
+  if (!['Enter', 'ArrowDown', 'ArrowUp'].includes(e.key)) return;
+  e.preventDefault();
+  const col = [...document.querySelectorAll(`.si[data-col="${box.dataset.col}"]`)].filter(b => !b.disabled && b.offsetParent);
+  const next = col[col.indexOf(box) + (e.key === 'ArrowUp' ? -1 : 1)];
+  if (next) { next.focus(); next.select(); }
+});
+document.addEventListener('wheel', e => {
+  if (e.target.classList && e.target.classList.contains('si') && document.activeElement === e.target) e.target.blur();
+}, {passive: true});
 
 let changed = false;
 document.querySelectorAll('.si').forEach(i => i.addEventListener('input', () => { changed = true; }));

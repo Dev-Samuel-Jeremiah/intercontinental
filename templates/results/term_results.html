@@ -516,6 +516,17 @@ body {
   background: rgba(10,31,68,.06);
   border-color: var(--paper-gold); border-radius: 4px;
 }
+.editing-bar{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:20;margin:0 0 .8rem;padding:.6rem .9rem;border-radius:12px;border:1px solid rgba(244,210,31,.35);background:var(--navy-2,#0f2a55);color:#fff;font-size:.88rem;box-shadow:0 6px 18px rgba(0,0,0,.18)}
+.editing-who{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;min-width:0}
+.editing-who b{color:#ffe066}
+.editing-state{font-size:.78rem;padding:.12rem .55rem;border-radius:999px;background:rgba(255,255,255,.1)}
+.editing-state:empty{display:none}
+.editing-state.ok{color:#86efac}.editing-state.busy{color:#fde68a}.editing-state.bad{color:#fff;background:#b91c1c}
+.editing-nav{display:flex;gap:.5rem;align-items:center}
+.editing-nav .btn{font-size:.8rem;padding:.35rem .75rem;color:#fff}
+.editing-place{font-size:.78rem;opacity:.75}
+.sb-status{margin-left:.35rem;font-size:.72rem}
+@media print{.editing-bar,.sb-status{display:none!important}}
 .save-status {
   display: none; font-size: .68rem; font-weight: 600; margin-left: .3rem;
 }
@@ -839,7 +850,7 @@ body {
 
           <div class="form-group">
             <label class="form-label"><i class="bi bi-person-circle"></i> Student</label>
-            <select name="student" class="custom-select">
+            <select name="student" class="custom-select" onchange="filterNow(this)">
               <option value="">— All Students —</option>
               {% for student in students %}
                 <option value="{{ student.id }}" {% if student.id|stringformat:"s" == selected_student %}selected{% endif %}>
@@ -851,11 +862,11 @@ body {
 
           <div class="form-group">
             <label class="form-label"><i class="bi bi-calendar-range"></i> Term</label>
-            <select name="term" class="custom-select">
+            <select name="term" class="custom-select" onchange="filterNow(this)">
               <option value="">— All Terms —</option>
               {% for term in terms %}
-                <option value="{{ term.id }}" {% if term.id|stringformat:"s" == selected_term %}selected{% endif %}>
-                  {{ term.name }}
+                <option value="{{ term.id }}" {% if term.id == active_term_id %}data-active="1"{% endif %} {% if term.id|stringformat:"s" == selected_term %}selected{% endif %}>
+                  {{ term.name }}{% if term.session %} · {{ term.session.name }}{% endif %}{% if term.id == active_term_id %} (current){% endif %}
                 </option>
               {% endfor %}
             </select>
@@ -863,7 +874,7 @@ body {
 
           <div class="form-group">
             <label class="form-label"><i class="bi bi-calendar3"></i> Session</label>
-            <select name="session" class="custom-select">
+            <select name="session" class="custom-select" onchange="filterNow(this)">
               <option value="">— All Sessions —</option>
               {% for session in sessions %}
                 <option value="{{ session.id }}" {% if session.id|stringformat:"s" == selected_session %}selected{% endif %}>
@@ -922,6 +933,18 @@ body {
     <p style="margin:0;opacity:.7;font-size:.88rem">Pick the class, the student, the term and the session above, then press <b>Apply Filters</b>.</p>
   </div>
   {% else %}
+  <div class="editing-bar" id="editingBar">
+    <div class="editing-who">
+      <i class="bi bi-pencil-square"></i>
+      <span>Ticks and remarks save to <b>{{ student.full_name }}</b>{% if student.class_assigned %} · {{ student.class_assigned.name }}{% endif %} · {{ term.name }} {{ session.name }}</span>
+      <span class="editing-state" id="saveState" aria-live="polite"></span>
+    </div>
+    <div class="editing-nav">
+      {% if prev_student %}<a class="btn btn-ghost" href="?class={{ selected_class|default:student.class_assigned_id }}&student={{ prev_student }}&term={{ term.id }}&session={{ session.id }}" data-nav><i class="bi bi-chevron-left"></i> Previous</a>{% endif %}
+      {% if student_place %}<span class="editing-place">{{ student_place.0 }} of {{ student_place.1 }}</span>{% endif %}
+      {% if next_student %}<a class="btn btn-ghost" href="?class={{ selected_class|default:student.class_assigned_id }}&student={{ next_student }}&term={{ term.id }}&session={{ session.id }}" data-nav>Next learner <i class="bi bi-chevron-right"></i></a>{% endif %}
+    </div>
+  </div>
   <div class="report-card-outer">
 
     <!-- Dark topbar -->
@@ -1083,7 +1106,7 @@ body {
                   data-subject="{{ tr.subject.id }}"
                   data-term="{{ term.id }}"
                   data-session="{{ session.id }}"
-                  rows="1"
+                  rows="1" autocomplete="off"
                 >{{ tr.remark }}</textarea>
                 <span class="save-status subject-save-status"></span>
               </td>
@@ -1156,7 +1179,7 @@ body {
                     data-term="{{ term.id }}"
                     data-session="{{ session.id }}"
                     data-value="{{ rate }}"
-                    data-group="skill_{{ skill.id }}"
+                    data-group="skill_{{ skill.id }}" autocomplete="off"
                     {% if assessment_dict|get_item:skill.id == rate %}checked{% endif %}
                   >
                 </span>
@@ -1185,7 +1208,7 @@ body {
                     data-term="{{ term.id }}"
                     data-session="{{ session.id }}"
                     data-value="{{ rate }}"
-                    data-group="skill_{{ skill.id }}"
+                    data-group="skill_{{ skill.id }}" autocomplete="off"
                     {% if assessment_dict|get_item:skill.id == rate %}checked{% endif %}
                   >
                 </span>
@@ -1308,7 +1331,7 @@ body {
             data-student="{{ student.id }}"
             data-term="{{ term.id }}"
             data-session="{{ session.id }}"
-            rows="3"
+            rows="3" autocomplete="off"
             oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';"
           >{{ class_teacher_remark }}</textarea>
           <span id="saveStatus" class="save-status"></span>
@@ -1322,7 +1345,7 @@ body {
             data-student="{{ student.id }}"
             data-term="{{ term.id }}"
             data-session="{{ session.id }}"
-            rows="3"
+            rows="3" autocomplete="off"
             oninput="this.style.height='auto';this.style.height=this.scrollHeight+'px';"
           >{{ hos_remark }}</textarea>
           <span id="hosStatus" class="save-status"></span>
@@ -1362,87 +1385,121 @@ body {
 
 <!-- ══════════════ SCRIPTS ══════════════ -->
 <script>
-/* ── Teacher Remark autosave ── */
-(function(){
-  const field = document.getElementById("teacherRemark");
-  const status = document.getElementById("saveStatus");
-  if (!field) return;
-  let timer, lastVal = field.value;
-  function show(msg, color){ status.style.display="inline"; status.style.color=color; status.textContent=msg; setTimeout(()=>status.style.display="none",1500); }
-  field.addEventListener("keyup", function(){
-    clearTimeout(timer);
-    if (field.value === lastVal) return;
-    timer = setTimeout(()=>{
-      fetch("{% url 'results:save_teacher_remark' %}",{
-        method:"POST",
-        headers:{"X-CSRFToken":"{{ csrf_token }}","Content-Type":"application/x-www-form-urlencoded"},
-        body:new URLSearchParams({student_id:field.dataset.student,term_id:field.dataset.term,session_id:field.dataset.session,remark:field.value})
-      }).then(r=>{if(!r.ok)throw new Error();lastVal=field.value;show("Saved","#166534");}).catch(()=>show("Failed","#991b1b"));
-    }, 800);
-  });
+/* ── Report-card autosave ──────────────────────────────────────────────────
+   Every tick and remark is saved to the learner, term and session written on the field itself, shows
+   Saving… / Saved / Not saved, retries, and anything still waiting is sent before the page changes. */
+const SaveQ=(function(){
+  const CSRF="{{ csrf_token }}";
+  const state=document.getElementById("saveState");
+  const pending=new Map();           // key -> {url, body, json, el, timer}
+  const failed=new Set();            // keys whose last save did not go through
+  let busy=0;
+  function paint(){
+    if(!state) return;
+    if(failed.size){ state.textContent="Not saved — check your connection, it will retry"; state.className="editing-state bad"; }
+    else if(busy||pending.size){ state.textContent="Saving…"; state.className="editing-state busy"; }
+    else { state.textContent="All changes saved"; state.className="editing-state ok"; }
+  }
+  function mark(el,txt,color){
+    const s=el&&el.statusEl; if(!s) return;
+    s.style.display="inline"; s.style.color=color; s.textContent=txt;
+    clearTimeout(s._t); if(txt==="✓"||txt==="Saved") s._t=setTimeout(()=>{s.style.display="none";},1500);
+  }
+  function send(key,job,attempt){
+    busy++; paint(); mark(job.el,"…","#92400e");
+    const opts={method:"POST",keepalive:true,headers:{"X-CSRFToken":CSRF}};
+    if(job.json){ opts.headers["Content-Type"]="application/json"; opts.body=JSON.stringify(job.body); }
+    else { opts.headers["Content-Type"]="application/x-www-form-urlencoded"; opts.body=new URLSearchParams(job.body); }
+    return fetch(job.url,opts).then(r=>r.json().catch(()=>({})).then(d=>{
+      if(!r.ok||!d||!(d.status==="saved"||d.status==="success")) throw new Error(d&&d.detail||("HTTP "+r.status));
+      if(job.ok) job.ok(d);
+      failed.delete(key);
+      mark(job.el,job.el&&job.el.dataset.short?"✓":"Saved","#166534");
+    })).catch(err=>{
+      failed.add(key);
+      mark(job.el,"Not saved","#991b1b");
+      if(attempt<4) setTimeout(()=>{ if(!pending.has(key)) send(key,job,attempt+1); else failed.delete(key); },1500*(attempt+1));
+      else if(job.fail) job.fail(err);
+    }).finally(()=>{busy--; paint();});
+  }
+  function queue(key,job,delay){
+    const old=pending.get(key); if(old) clearTimeout(old.timer);
+    job.timer=setTimeout(()=>{ pending.delete(key); send(key,job,0); },delay);
+    pending.set(key,job); paint();
+  }
+  function flush(){ pending.forEach((job,key)=>{ clearTimeout(job.timer); pending.delete(key); send(key,job,9); }); }
+  window.addEventListener("pagehide",flush);
+  document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="hidden") flush(); });
+  window.addEventListener("beforeunload",e=>{ if(pending.size||busy){ flush(); } });
+  return {queue,flush,busy:()=>busy+pending.size};
 })();
 
-/* ── HOS Remark autosave ── */
-(function(){
-  const field = document.getElementById("hosRemark");
-  const status = document.getElementById("hosStatus");
-  if (!field) return;
-  let timer, controller, lastVal = field.value;
-  function getCookie(name){ let v=null; if(document.cookie){ for(let c of document.cookie.split(';')){ c=c.trim(); if(c.startsWith(name+'=')){ v=decodeURIComponent(c.substring(name.length+1)); break; } } } return v; }
-  function show(msg,color){ status.style.display="inline"; status.style.color=color; status.textContent=msg; setTimeout(()=>status.style.display="none",1500); }
-  field.addEventListener("input",function(){
-    clearTimeout(timer);
-    if(field.value===lastVal) return;
-    timer=setTimeout(()=>{
-      if(controller) controller.abort();
-      controller=new AbortController();
-      show("Saving…","#92400e");
-      fetch("{% url 'results:save_hos_remark' %}",{
-        method:"POST",
-        headers:{"X-CSRFToken":getCookie("csrftoken"),"Content-Type":"application/x-www-form-urlencoded"},
-        body:new URLSearchParams({student_id:field.dataset.student,term_id:field.dataset.term,session_id:field.dataset.session,remark:field.value}),
-        signal:controller.signal
-      }).then(r=>{if(!r.ok)throw new Error();return r.json();})
-      .then(d=>{if(d.status==="success"){lastVal=field.value;show("Saved","#166534");}else throw new Error();})
-      .catch(e=>{if(e.name!=="AbortError")show("Failed","#991b1b");});
-    },800);
-  });
-})();
-
-/* ── Subject Remarks autosave ── */
-document.querySelectorAll(".subject-remark").forEach(field=>{
-  const status=field.nextElementSibling;
-  field.addEventListener("keyup",function(){
-    clearTimeout(this.saveTimer);
-    this.saveTimer=setTimeout(()=>{
-      fetch("{% url 'results:save_subject_remark' %}",{
-        method:"POST",
-        headers:{"X-CSRFToken":"{{ csrf_token }}","Content-Type":"application/x-www-form-urlencoded"},
-        body:new URLSearchParams({student_id:this.dataset.student,subject_id:this.dataset.subject,term_id:this.dataset.term,session_id:this.dataset.session,remark:this.value})
-      }).then(()=>{
-        status.style.display="inline";status.style.color="#166534";status.textContent="✓";
-        setTimeout(()=>status.style.display="none",1200);
-      }).catch(()=>{status.style.display="inline";status.style.color="#991b1b";status.textContent="✗";});
-    },700);
-  });
+function autosaveRemark(field,url,extra,statusEl){
+  if(!field) return;
+  field.statusEl=statusEl;
+  let last=field.value;
+  const fire=(delay)=>{
+    if(field.value===last) return;
+    const body=Object.assign({student_id:field.dataset.student,term_id:field.dataset.term,
+                              session_id:field.dataset.session,remark:field.value},extra||{});
+    const value=field.value;
+    SaveQ.queue(url+"|"+(extra&&extra.subject_id||"")+"|"+field.dataset.student,
+                {url,body,el:field,ok:()=>{last=value;}},delay);
+  };
+  field.addEventListener("input",()=>fire(700));       // typing, pasting, voice and phone keyboards
+  field.addEventListener("blur",()=>fire(0));          // leaving the box saves at once
+}
+autosaveRemark(document.getElementById("teacherRemark"),"{% url 'results:save_teacher_remark' %}",null,document.getElementById("saveStatus"));
+autosaveRemark(document.getElementById("hosRemark"),"{% url 'results:save_hos_remark' %}",null,document.getElementById("hosStatus"));
+document.querySelectorAll(".subject-remark").forEach(f=>{
+  f.dataset.short="1";
+  autosaveRemark(f,"{% url 'results:save_subject_remark' %}",{subject_id:f.dataset.subject},f.nextElementSibling);
 });
 
-/* ── Skill Checkboxes ── */
-document.addEventListener("change",function(e){
-  if(e.target.type==="checkbox"&&e.target.dataset.group){
-    const g=e.target.dataset.group;
-    document.querySelectorAll(`input[type="checkbox"][data-group="${g}"]`).forEach(cb=>{if(cb!==e.target)cb.checked=false;});
-    fetch("{% url 'results:save_skill_assessment' %}",{
-      method:"POST",
-      headers:{"Content-Type":"application/json","X-CSRFToken":"{{ csrf_token }}"},
-      body:JSON.stringify({student:e.target.dataset.student,skill:e.target.dataset.skill,term:e.target.dataset.term,session:e.target.dataset.session,score:e.target.dataset.value})
-    });
+/* ── Skills & behaviour: one rating per row; tick again to take it off ── */
+document.querySelectorAll('input[type="checkbox"][data-group]').forEach(cb=>{
+  const row=cb.closest(".sb-row");
+  if(row && !row.querySelector(".sb-status")){
+    const s=document.createElement("span"); s.className="sb-status save-status"; row.querySelector(".sb-name").appendChild(s);
   }
 });
+document.addEventListener("change",function(e){
+  const cb=e.target;
+  if(cb.type!=="checkbox"||!cb.dataset.group) return;
+  const boxes=[...document.querySelectorAll(`input[type="checkbox"][data-group="${cb.dataset.group}"]`)];
+  const before=boxes.find(b=>b!==cb&&b.dataset.saved==="1")||(cb.dataset.saved==="1"?cb:null);
+  boxes.forEach(b=>{ if(b!==cb) b.checked=false; });
+  const row=cb.closest(".sb-row");
+  const el={statusEl:row&&row.querySelector(".sb-status"),dataset:{short:"1"}};
+  const score=cb.checked?cb.dataset.value:"";
+  SaveQ.queue("skill|"+cb.dataset.skill+"|"+cb.dataset.student,{
+    url:"{% url 'results:save_skill_assessment' %}", json:true, el,
+    body:{student:cb.dataset.student,skill:cb.dataset.skill,term:cb.dataset.term,session:cb.dataset.session,score},
+    ok:()=>{ boxes.forEach(b=>{ b.dataset.saved=(b.checked?"1":""); }); },
+    fail:()=>{ boxes.forEach(b=>{ b.checked=(b===before); }); }        // show what is really saved
+  },150);
+});
+document.querySelectorAll('input[type="checkbox"][data-group]:checked').forEach(b=>{ b.dataset.saved="1"; });
 
 /* ── Filter helpers ── */
-function handleClassChange(select){ document.getElementById('classFilterGroup').style.opacity='.6'; document.getElementById('filterForm').submit(); }
-function loadCurrentTerm(){ const s=document.querySelector('select[name="term"]'); if(s&&s.options.length>1){s.selectedIndex=1;s.focus();} }
+function goFilter(){ SaveQ.flush(); document.getElementById('filterForm').submit(); }
+function handleClassChange(select){
+  document.getElementById('classFilterGroup').style.opacity='.6';
+  const st=document.querySelector('#filterForm select[name="student"]'); if(st) st.value='';   // a new class: choose the learner again
+  goFilter();
+}
+/* Changing the learner, term or session opens that report card at once, so the ticks you make are always
+   for the learner whose name is showing. */
+function filterNow(select){
+  const other=select.name==='term'?'session':(select.name==='session'?'term':'');   // a term goes with its own session
+  if(other){ const o=document.querySelector(`#filterForm select[name="${other}"]`); if(o) o.value=''; }
+  select.style.opacity='.6'; goFilter();
+}
+function loadCurrentTerm(){
+  const s=document.querySelector('#filterForm select[name="term"]'); if(!s) return;
+  const opt=s.querySelector('option[data-active]'); if(!opt){ alert('No term is marked as current yet.'); return; }
+  s.value=opt.value; filterNow(s);
+}
 function removeFilter(name){ const form=document.getElementById('filterForm'); const el=form.querySelector(`[name="${name}"]`); if(el){el.value='';form.submit();} }
 
 /* ── Select visual feedback ── */
