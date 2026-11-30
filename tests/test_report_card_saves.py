@@ -161,3 +161,47 @@ class ScoreSheetTests(_Base):
         set_current_tenant(self.school)
         self.assertEqual(set(TermResult.objects.filter(term=self.old_term).values_list('session_id', flat=True)),
                          {self.old.pk})
+
+
+class OwnClassesTests(_Base):
+    """A teacher sees, and saves on, the report sheets of their own classes only; leaders see every class."""
+
+    def setUp(self):
+        super().setUp()
+        from users.models import Staff, StaffSubjectClass
+        from .factories import make_teacher
+        self.jss2 = make_class(self.school, 'JSS 2')
+        self.cy = make_student(self.school, 'A/003', full_name='CY OKON', school_class=self.jss2)
+        self.tolu = make_teacher(self.school, username='tolu', full_name='TOLU ADE')
+        set_current_tenant(self.school)
+        self.staff = Staff.objects.get(user=self.tolu)
+        StaffSubjectClass.objects.create(tenant=self.school, staff=self.staff, subject=self.maths,
+                                         school_class=self.jss1)
+        self.client.force_login(self.tolu)
+
+    def test_only_my_classes_and_learners(self):
+        page = self.client.get('/results/term/', HTTP_HOST=self.h)
+        self.assertEqual([c.name for c in page.context['classes']], ['JSS 1'])
+        self.assertEqual({s.full_name for s in page.context['students']}, {'ADA OBI', 'BEN EZE'})
+        page = self.client.get(f'/results/term/?class={self.jss2.pk}&student={self.cy.pk}', HTTP_HOST=self.h)
+        self.assertIsNone(page.context['student'])
+        self.assertNotContains(page, 'CY OKON')
+
+    def test_form_teacher_sees_the_form_class(self):
+        set_current_tenant(self.school)
+        self.jss2.form_teachers.add(self.staff)
+        page = self.client.get('/results/term/', HTTP_HOST=self.h)
+        self.assertEqual([c.name for c in page.context['classes']], ['JSS 1', 'JSS 2'])
+
+    def test_saves_for_my_learners_only(self):
+        self.assertEqual(self.skill('4').status_code, 200)
+        self.assertEqual(self.rating(), (4, self.now.pk))
+        self.assertEqual(self.skill('4', student=self.cy).status_code, 403)
+        self.assertIsNone(self.rating(self.cy))
+
+    def test_leaders_see_every_class(self):
+        from users.models import Staff
+        set_current_tenant(self.school)
+        Staff.objects.filter(pk=self.staff.pk).update(role='PRINCIPAL')
+        page = self.client.get('/results/term/', HTTP_HOST=self.h)
+        self.assertEqual({c.name for c in page.context['classes']}, {'JSS 1', 'JSS 2'})

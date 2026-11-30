@@ -59,6 +59,35 @@ def _is_staff_member(user):
     """School staff (or the school admin): the only people who may open any student's results."""
     return user.is_superuser or getattr(user, 'staff', None) is not None
 
+def _report_classes(user):
+    """Class ids whose report sheets this person works on, or None for every class. School leaders, the
+    administrator, the proprietor, quality assurance and anyone allowed to view all results see every class; other
+    staff see the classes they teach a subject in or are a form teacher of."""
+    if user.is_superuser:
+        return None
+    staff = getattr(user, 'staff', None)
+    if staff is None:
+        return set()
+    if (staff.role in ('ADMIN', 'PROPRIETOR', 'QA') + Staff.LEADERSHIP_ROLES
+            or getattr(staff, 'can_view_all_results', False)):
+        return None
+    from users.models import StaffSubjectClass
+    ids = set(StaffSubjectClass.objects.filter(staff=staff).values_list('school_class_id', flat=True))
+    ids.update(staff.form_classes.values_list('pk', flat=True))
+    return ids
+
+
+def _may_write_report(user, student_id):
+    """May this person save ticks and remarks on this learner's report sheet? With the score permission, or for
+    a learner in one of their own classes."""
+    if _can_enter_scores(user):
+        return True
+    own = _report_classes(user)
+    if own is None:
+        return False
+    return Student.objects.filter(pk=student_id, class_assigned_id__in=own).exists()
+
+
 def _own_teaching_pairs(request):
     """(class id, subject id) pairs the signed-in teacher is assigned to teach."""
     staff = getattr(request.user, 'staff', None)
@@ -383,6 +412,17 @@ def term_results(request):
 
     classes  = Class.objects.all()
     students = Student.objects.all()
+    own_classes = _report_classes(request.user)
+    if own_classes is not None:                  # a teacher: only their own classes and learners
+        classes  = classes.filter(pk__in=own_classes)
+        students = students.filter(class_assigned_id__in=own_classes)
+        if selected_class and (not str(selected_class).isdigit() or int(selected_class) not in own_classes):
+            selected_class = None
+        if selected_student and not students.filter(pk=selected_student if str(selected_student).isdigit() else 0).exists():
+            if str(selected_student).strip():
+                messages.error(request, 'You can open the report sheets of learners in your own classes only.')
+            selected_student = None
+    classes  = classes.order_by('name')
     terms    = Term.objects.select_related('session').order_by('-session__name', 'start_date', 'name')
     sessions = AcademicSession.objects.all().order_by('-name')
 
@@ -572,6 +612,7 @@ def term_results(request):
         'next_student':          next_student,
         'student_place':         student_place,
         'active_term_id':        (get_active_term() or Term()).pk,
+        'no_own_classes':        own_classes is not None and not own_classes,
     }
     return render(request, 'results/term_results.html', context)
 
@@ -1484,10 +1525,9 @@ def save_teacher_remark(request):
         return JsonResponse({'status': 'method_not_allowed'}, status=405)
 
     # 🔐 PERMISSION CHECK
-    if not _can_enter_scores(request.user):
-        return JsonResponse({'status': 'unauthorized', 'detail': 'No permission to enter scores.'}, status=403)
-
     student_id  = request.POST.get('student_id', '').strip()
+    if not student_id.isdigit() or not _may_write_report(request.user, student_id):
+        return JsonResponse({'status': 'unauthorized', 'detail': 'No permission to enter scores.'}, status=403)
     term_id     = request.POST.get('term_id', '').strip()
     session_id  = request.POST.get('session_id', '').strip()
     remark_text = request.POST.get('remark', '').strip()
@@ -1553,10 +1593,9 @@ def save_hos_remark(request):
 def save_subject_remark(request):
     """Auto-save subject teacher remark."""
     # 🔐 PERMISSION CHECK
-    if not _can_enter_scores(request.user):
-        return JsonResponse({'status': 'unauthorized', 'detail': 'No permission to enter scores.'}, status=403)
-
     student_id  = request.POST.get('student_id')
+    if not str(student_id or '').isdigit() or not _may_write_report(request.user, student_id):
+        return JsonResponse({'status': 'unauthorized', 'detail': 'No permission to enter scores.'}, status=403)
     subject_id  = request.POST.get('subject_id')
     term_id     = request.POST.get('term_id')
     session_id  = request.POST.get('session_id')
@@ -1584,9 +1623,6 @@ def save_subject_remark(request):
 def save_skill_assessment(request):
     """Auto-save a skill/behaviour rating."""
     # 🔐 PERMISSION CHECK
-    if not _can_enter_scores(request.user):
-        return JsonResponse({'status': 'unauthorized', 'detail': 'No permission to enter scores.'}, status=403)
-
     try:
         data = json.loads(request.body)
     except (json.JSONDecodeError, ValueError):
@@ -1594,6 +1630,8 @@ def save_skill_assessment(request):
 
     if not isinstance(data, dict):
         return JsonResponse({'status': 'invalid'}, status=400)
+    if not str(data.get('student') or '').isdigit() or not _may_write_report(request.user, data['student']):
+        return JsonResponse({'status': 'unauthorized', 'detail': 'No permission to enter scores.'}, status=403)
     keys = _report_keys(data.get('student'), data.get('term'), data.get('session'))
     skill_id = str(data.get('skill') or '')
     if keys is None or not skill_id.isdigit() or not Skill.objects.filter(pk=skill_id).exists():
