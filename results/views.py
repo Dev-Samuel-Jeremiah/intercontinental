@@ -97,10 +97,17 @@ def _own_teaching_pairs(request):
     return teaching_pairs(staff)
 
 
+def _every_score_sheet(user):
+    """Enter Scores (and CBT scores, sheet download/upload) for every class and subject: the score permission held by
+    the administrator, the proprietor, quality assurance, the school heads or staff allowed to view all results.
+    Every other teacher works on the classes and subjects assigned to them, even with the score permission."""
+    return bool(_can_enter_scores(user)) and _report_classes(user) is None
+
+
 def can_enter_for(user, class_id, subject_id):
-    """May this person enter scores for this class and subject? Yes with the score permission, and yes for a
-    teacher assigned to teach that subject in that class."""
-    if _can_enter_scores(user):
+    """May this person enter scores for this class and subject? Yes for the people who work on every sheet, and
+    for a teacher assigned to teach that subject in that class."""
+    if _every_score_sheet(user):
         return True
     staff = getattr(user, 'staff', None)
     if staff is None or not str(class_id).isdigit() or not str(subject_id).isdigit():
@@ -643,10 +650,11 @@ def manual_score_entry(request):
     """
     # 🔐 PERMISSION CHECK: everyone with the score permission, and every teacher for the classes and
     # subjects assigned to them (so a subject teacher never has to ask for access to their own class)
-    full_access = _can_enter_scores(request.user)
+    full_access = _every_score_sheet(request.user)
     own_pairs = _own_teaching_pairs(request)
     if not full_access and not own_pairs:
-        messages.error(request, "You do not have permission to enter scores.")
+        messages.error(request, "No class and subject is assigned to you yet. Ask the administrator to assign "
+                                "your subjects and classes in Subject Assignment.")
         return redirect('dashboard:router')
 
     active_session = get_active_session()
@@ -675,6 +683,8 @@ def manual_score_entry(request):
         classes = classes.filter(pk__in={c for c, _ in own_pairs})
         if selected_class and str(selected_class).isdigit():
             subjects = Subject.objects.filter(pk__in={s for c, s in own_pairs if c == int(selected_class)}).order_by('name')
+            if not selected_subject and len(subjects) == 1:      # one subject in this class: open its sheet
+                selected_subject = str(subjects[0].pk)
         else:
             subjects = Subject.objects.none()
         if selected_class and selected_subject and (
@@ -844,10 +854,11 @@ def cbt_scores_reference(request):
     Also provides a one-click "Import CBT → exam_score" action.
     """
     # 🔐 PERMISSION CHECK: the score permission, or a teacher for their own classes and subjects
-    full_access = _can_enter_scores(request.user)
+    full_access = _every_score_sheet(request.user)
     own_pairs = set() if full_access else _own_teaching_pairs(request)
     if not full_access and not own_pairs:
-        messages.error(request, "You do not have permission to view CBT scores.")
+        messages.error(request, "No class and subject is assigned to you yet. Ask the administrator to assign "
+                                "your subjects and classes in Subject Assignment.")
         return redirect('dashboard:router')
 
     active_session = get_active_session()

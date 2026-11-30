@@ -87,7 +87,7 @@ class MyClassesTests(TenantTestCase):
         from users.models import User
         self.client.force_login(User.objects.get(username='t.none'))
         page = self.client.get('/results/manual-scores/', HTTP_HOST=self.host(self.school), follow=True)
-        self.assertContains(page, 'You do not have permission to enter scores.')
+        self.assertContains(page, 'No class and subject is assigned to you yet.')
         self.assertContains(self.client.get('/teaching/my-classes/', HTTP_HOST=self.host(self.school), follow=True),
                             'No classes are assigned to you yet')
 

@@ -205,3 +205,19 @@ class OwnClassesTests(_Base):
         Staff.objects.filter(pk=self.staff.pk).update(role='PRINCIPAL')
         page = self.client.get('/results/term/', HTTP_HOST=self.h)
         self.assertEqual({c.name for c in page.context['classes']}, {'JSS 1', 'JSS 2'})
+
+    def test_enter_scores_lists_my_classes_and_subjects_even_with_the_score_permission(self):
+        from users.models import Staff
+        set_current_tenant(self.school)
+        Staff.objects.filter(pk=self.staff.pk).update(can_enter_scores=True)
+        page = self.client.get('/results/manual-scores/', HTTP_HOST=self.h)
+        self.assertEqual([c.name for c in page.context['classes']], ['JSS 1'])
+        page = self.client.get(f'/results/manual-scores/?class={self.jss1.pk}&term={self.term.pk}', HTTP_HOST=self.h)
+        self.assertEqual([x.name for x in page.context['subjects']], ['Mathematics'])
+        self.assertEqual(page.context['selected_subject'], str(self.maths.pk))       # the only subject opens
+        page = self.client.get(f'/results/manual-scores/?class={self.jss1.pk}&subject={self.english.pk}'
+                               f'&term={self.term.pk}', HTTP_HOST=self.h)
+        self.assertEqual(page.status_code, 302)                                     # not their subject
+        self.client.force_login(self.admin)
+        page = self.client.get('/results/manual-scores/', HTTP_HOST=self.h)
+        self.assertEqual({c.name for c in page.context['classes']}, {'JSS 1', 'JSS 2'})
