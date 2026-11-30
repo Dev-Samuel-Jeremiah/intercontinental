@@ -154,6 +154,30 @@ class ScoreSheetTests(_Base):
         eng_ada.refresh_from_db()
         self.assertEqual((maths_ada.exam_score, eng_ada.exam_score), (0, 45))
 
+    def test_a_subject_nobody_has_on_their_list_is_open_to_everyone(self):
+        from users.models import StudentSubject
+        set_current_tenant(self.school)
+        for st in (self.ada, self.ben):                       # lists made before English came to the class
+            StudentSubject.objects.create(tenant=self.school, student=st, subject=self.maths)
+        self.sheet(self.english)
+        set_current_tenant(self.school)
+        self.assertFalse(TermResult.objects.filter(subject=self.english, is_not_offering=True).exists())
+        # a sheet opened before the fix (everyone marked Not Offering, no marks) is put right when it opens
+        TermResult.objects.filter(subject=self.english).update(is_not_offering=True, grade='ABS')
+        page = self.sheet(self.english)
+        set_current_tenant(self.school)
+        self.assertFalse(TermResult.objects.filter(subject=self.english, is_not_offering=True).exists())
+        self.assertNotContains(page, 'Every learner is marked Not Offering')
+        # but a learner whose list leaves Maths out, while others have it, does not offer Maths
+        StudentSubject.objects.filter(student=self.ben).delete()
+        StudentSubject.objects.create(tenant=self.school, student=self.ben, subject=self.english)
+        page = self.sheet(self.maths)
+        set_current_tenant(self.school)
+        ben = TermResult.objects.get(student=self.ben, subject=self.maths)
+        self.assertTrue(ben.is_not_offering)
+        self.assertContains(page, f'name="exam_{ben.pk}"')            # boxes are there, ready to switch on
+        self.assertContains(page, 'Not Offering This Subject')
+
     def test_an_older_term_uses_its_own_session(self):
         page = self.sheet(self.maths, self.old_term)
         self.assertContains(page, '1st Term · 2025/2026')

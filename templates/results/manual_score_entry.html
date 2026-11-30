@@ -363,6 +363,7 @@ table th small { font-size: .65rem; opacity: .75; font-weight: 400; letter-spaci
 table tbody tr { border-bottom: 1px solid var(--rim); transition: background .12s; }
 table tbody tr:hover { background: rgba(255,255,255,.025); }
 table tbody tr.not-off { background: rgba(251,191,36,.04); }
+table tbody tr.not-off td.in-cell, table tbody tr:not(.not-off) td.no-cell { display: none; }
 table tbody tr.not-off:hover { background: rgba(251,191,36,.07); }
 
 table td {
@@ -811,6 +812,11 @@ table td.tl { text-align: left; padding-left: 18px; }
       </div>
     </div>
 
+    {% if stats.total and stats.offering == 0 %}
+    <div class="legend-bar" style="background:rgba(251,191,36,.12);color:var(--amber);font-weight:600">
+      <span><i class="bi bi-exclamation-triangle-fill"></i> Every learner is marked Not Offering. If this class takes the subject, tap <b>All Offering</b> above (or a learner's Not Offering button) and the score boxes appear; then save.</span>
+    </div>
+    {% endif %}
     <!-- Legend bar -->
     <div class="legend-bar">
       <span><i class="bi bi-dash-circle-fill" style="color:var(--amber);"></i> Not Offering = ABS in results, excluded from averages &amp; positions</span>
@@ -855,23 +861,22 @@ table td.tl { text-align: left; padding-left: 18px; }
                 </div>
               </td>
 
-              {% if tr.is_not_offering %}
-                <td colspan="{{ scheme.columns|length|add:1 }}">
+              {# Both sets of cells are always there: switching a learner to Offering shows the score boxes at once #}
+                <td class="no-cell" colspan="{{ scheme.columns|length|add:1 }}">
                   <div class="no-overlay">
                     <i class="bi bi-dash-circle-fill"></i> Not Offering This Subject
                   </div>
                 </td>
-                <td><span style="color:var(--amber);font-weight:800;font-size:.84rem;">ABS</span></td>
-                <td><span class="gb gABS">ABS</span></td>
-                <td><span style="color:var(--slate);">—</span></td>
-              {% else %}
-                {% for c in scheme.columns %}<td>
+                <td class="no-cell"><span style="color:var(--amber);font-weight:800;font-size:.84rem;">ABS</span></td>
+                <td class="no-cell"><span class="gb gABS">ABS</span></td>
+                <td class="no-cell"><span style="color:var(--slate);">—</span></td>
+                {% for c in scheme.columns %}<td class="in-cell">
                   <input type="number" name="{{ c.key }}_{{ tr.id }}" id="{{ c.key }}_{{ tr.id }}"
                          class="si" data-col="{{ c.key }}" autocomplete="off" inputmode="decimal"{% if c.max > 30 %} style="width:72px;"{% endif %} value="{{ tr|score:c.field|floatformat:'-1' }}"
                          min="0" max="{{ c.max }}" step="0.5" oninput="recalc('{{ tr.id }}')"
-                         title="{{ c.label }} — out of {{ c.max }}">
+                         title="{{ c.label }} — out of {{ c.max }}"{% if tr.is_not_offering %} disabled{% endif %}>
                 </td>{% endfor %}
-                <td>
+                <td class="in-cell">
                   <span class="cbt-chip {% if row.cbt > 0 %}has-cbt{% else %}no-cbt{% endif %}"
                         title="Locked CBT score — import from CBT Scores page"
                         data-cbt="{{ row.cbt }}" data-trid="{{ tr.id }}">
@@ -882,25 +887,24 @@ table td.tl { text-align: left; padding-left: 18px; }
                     {% endif %}
                   </span>
                 </td>
-                <td>
+                <td class="in-cell">
                   <span class="lt {% if tr.total_score >= 70 %}hi{% elif tr.total_score >= 50 %}mid{% else %}lo{% endif %}"
                         id="tot_{{ tr.id }}">{{ tr.total_score|floatformat:0 }}</span>
                 </td>
-                <td>
+                <td class="in-cell">
                   {% if tr.grade %}
                   <span class="gb g{{ tr.grade }}">{{ tr.grade }}</span>
                   {% else %}
                   <span style="color:var(--slate);">—</span>
                   {% endif %}
                 </td>
-                <td>
+                <td class="in-cell">
                   {% if row.position == 1 %}<span class="pos p1">🥇 1st</span>
                   {% elif row.position == 2 %}<span class="pos p2">🥈 2nd</span>
                   {% elif row.position == 3 %}<span class="pos p3">🥉 3rd</span>
                   {% elif row.position != '—' %}<span class="pos pn">{{ row.position }}</span>
                   {% else %}<span style="color:var(--slate);">—</span>{% endif %}
                 </td>
-              {% endif %}
 
               <!-- Not Offering toggle -->
               <td>

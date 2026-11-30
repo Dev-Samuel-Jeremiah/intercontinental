@@ -704,6 +704,17 @@ def manual_score_entry(request):
             class_assigned_id=selected_class, status__in=ENROLLED_STATUSES
         ).order_by('full_name')
 
+        # A learner whose own subject list leaves this subject out does not offer it, unless nobody in the class
+        # has it on their list and it is no stream's subject: then the lists were made before the subject was given
+        # to the class, and everyone takes it (a class is never left with no score boxes for one of its subjects).
+        students = list(students)
+        takers = {s.pk for s in students if offers(s, int(selected_subject))}
+        from curriculum.models import Stream                 # a stream's elective nobody chose stays not offered
+        from django.db.models import Q
+        in_a_stream = Stream.objects.filter(Q(compulsory=selected_subject) | Q(electives=selected_subject)).exists()
+        nobody_listed = bool(students) and not takers and not in_a_stream
+        if nobody_listed:
+            takers = {s.pk for s in students}
         for student in students:
             tr, created = TermResult.objects.get_or_create(
                 student=student,
@@ -712,7 +723,7 @@ def manual_score_entry(request):
                 session=active_session,
                 term_id=selected_term,
             )
-            if created and not offers(student, int(selected_subject)):
+            if created and student.pk not in takers:
                 tr.is_not_offering = True   # not on the student's subject list (stream/electives)
                 tr.save()
             rows.append({
@@ -720,6 +731,15 @@ def manual_score_entry(request):
                 'tr':      tr,
                 'cbt':     round(tr.raw_exam_score or 0, 1),
             })
+
+        # Repair a sheet opened before that rule: the whole class marked Not Offering, no marks anywhere and the
+        # subject on nobody's list — everyone takes it, so the score boxes show.
+        if nobody_listed and rows and all(r['tr'].is_not_offering and not (r['tr'].total_score or 0)
+                                          and not (r['tr'].raw_exam_score or 0) for r in rows):
+            TermResult.objects.filter(pk__in=[r['tr'].pk for r in rows]).update(is_not_offering=False, grade='',
+                                                                                 remark='')
+            for r in rows:
+                r['tr'].is_not_offering, r['tr'].grade, r['tr'].remark = False, '', ''
 
     # ── POST: save scores + not-offering toggles ──────────────────────
     if request.method == 'POST':
