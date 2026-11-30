@@ -1,45 +1,39 @@
+{% load assets %}<script src="{% asset 'js/locate.js' %}"></script>
 <script>
-/* Staff clock-in: find the phone's position without freezing it.
-   Uses a recent fix if the phone has one, keeps improving the fix, and stops as soon as it is good enough
-   (or after a few seconds with the best one so far) instead of waiting on GPS with no feedback. */
+/* Staff clock-in location, the AttendPro way (static/js/locate.js): GPS is warmed up as soon as the page opens
+   (when location is already allowed), the position is WATCHED with high accuracy and the most precise reading kept,
+   and when Location is off, blocked or only "approximate" the person sees what to switch on — with "Try again",
+   which also runs by itself when they come back from their phone's settings. */
+if (window.SchoolLocate) SchoolLocate.warmUp(180);
 window.findPosition = function (progress, limit) {
-  /* Waits for a fix good enough for the school-grounds check (limit, metres): a phone's first answer is often
-     only from the mobile network (about 2 km) while its GPS needs 10–30 seconds. Gives the best it found after
-     30 seconds; 'poor' when that is still not accurate enough. */
   limit = limit || 100;
   return new Promise(function (ok, bad) {
-    if (!navigator.geolocation) { bad('nogeo'); return; }
-    var best = null, start = Date.now(), done = false, watch = null, tickTimer = null;
-    function finish(err) {
-      if (done) return; done = true;
-      if (watch !== null) navigator.geolocation.clearWatch(watch);
-      clearInterval(tickTimer);
-      if (best && best.accuracy <= limit) ok(best);
-      else if (best) bad({why: 'poor', accuracy: Math.round(best.accuracy)});
-      else bad(err || 'timeout');
-    }
-    tickTimer = setInterval(function () {
-      var secs = Math.round((Date.now() - start) / 1000);
-      if (progress) progress(secs, best, limit);
-      if (secs >= 30) finish('timeout');
-    }, 1000);
-    watch = navigator.geolocation.watchPosition(function (p) {
-      if (!best || p.coords.accuracy < best.accuracy) best = {latitude: p.coords.latitude, longitude: p.coords.longitude, accuracy: p.coords.accuracy};
-      if (best.accuracy <= Math.min(limit, 40) || (best.accuracy <= limit && Date.now() - start > 6000)) finish();
-    }, function (e) { if (e.code === 1) finish('denied'); }, {enableHighAccuracy: true, timeout: 30000, maximumAge: 0});
+    if (!window.SchoolLocate) { bad('nogeo'); return; }
+    var started = Date.now(), last = null;
+    var tick = setInterval(function () { if (progress) progress(Math.round((Date.now() - started) / 1000), last, limit); }, 1000);
+    SchoolLocate.locate({target: Math.min(limit, 30), goodEnough: limit, patience: 8000, maxWait: 30000,
+                         onProgress: function (acc) { last = {accuracy: acc}; }})
+      .then(function (p) {
+        clearInterval(tick);
+        if (p.accuracy > limit) {
+          bad({kind: 'imprecise', accuracy: Math.round(p.accuracy), title: 'Your location is not precise enough',
+               message: 'Your phone only found where you are to within about ' + Math.round(p.accuracy) +
+                        ' m, so the portal cannot confirm you are at school.'});
+          return;
+        }
+        ok({latitude: p.lat, longitude: p.lng, accuracy: p.accuracy});
+      }, function (err) { clearInterval(tick); bad(err || 'timeout'); });
   });
 };
-/* What to tell someone whose phone could not give a precise enough position. */
-window.positionHelp = function (why) {
+/* What to tell someone whose phone could not give a precise enough position — and, for Location off, blocked or
+   approximate, the step-by-step panel with "Try again". */
+window.positionHelp = function (why, retry) {
   if (why === 'nogeo') return 'This phone cannot share its location, so it cannot clock in here.';
-  if (why === 'denied') return 'Location is blocked for this site. Allow location in your browser settings, then try again.';
-  var iphone = /iPhone|iPad/.test(navigator.userAgent);
-  var turnOn = iphone ? 'On iPhone: Settings › Privacy & Security › Location Services › Safari (or your browser) › turn on Precise Location.'
-                      : 'On Android: pull down from the top, turn on Location, and in Location settings turn on “Use precise location” / Google Location Accuracy.';
-  if (why && why.why === 'poor')
-    return 'Your phone could only find your position to within about ' + why.accuracy + ' m — GPS is off or still searching. '
-         + turnOn + ' Then stand near a window or outside for a few seconds and try again.';
-  return 'Your phone could not find its position. ' + turnOn + ' Then try again near a window or outside.';
+  if (why && why.kind && window.SchoolLocate) {
+    SchoolLocate.locationHelp(why, retry || function () { location.reload(); });
+    return why.message || why.title;
+  }
+  return 'Your phone could not find its position. Turn on Location (GPS) and precise location, then try again near a window or outside.';
 };
 /* A request that gives up after a while instead of leaving the page waiting forever on a weak network. */
 window.fetchWithin = function (url, options, ms) {

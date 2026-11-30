@@ -167,6 +167,26 @@ class ClockSelfieTests(TenantTestCase):
         self.assertFalse(StaffClockLog.objects.get().selfie)
         self.assertTrue(StaffFace.objects.get().photo)                           # the reference face is kept
 
+    def test_the_best_of_three_photos_is_used(self):
+        """A blink or a blurred frame no longer fails the person: any of the three photos may match."""
+        self.clock()                                                   # the first selfie: Musa's face (red)
+        self.later()
+        d = self.phone.post(self.path + '?format=json', {'selfie': photo((30, 30, 200)), 'selfie2': photo((10, 10, 10)),
+                                                         'selfie3': photo()}, HTTP_HOST=self.host(self.school)).json()
+        self.assertTrue(d['ok'], d)
+        self.assertFalse(ClockAttempt.objects.exists())
+        self.later()
+        d = self.phone.post(self.path + '?format=json', {'selfie': photo((30, 30, 200)), 'selfie2': photo((30, 30, 200))},
+                            HTTP_HOST=self.host(self.school)).json()
+        self.assertFalse(d['ok'])                                      # none of them is Musa
+        self.assertEqual(ClockAttempt.objects.count(), 1)
+
+    def test_every_description_of_the_first_face_is_kept(self):
+        with mock.patch('safety.faces.embeddings', lambda data: [fake_embedding(data), fake_embedding(data) * 0.9]):
+            self.clock()
+        face = StaffFace.objects.get()
+        self.assertEqual(len(bytes(face.gallery)), selfies.VECTOR_BYTES)   # the evened-out light version too
+
     def test_setting(self):
         admin = Client()
         admin.force_login(self.admin)

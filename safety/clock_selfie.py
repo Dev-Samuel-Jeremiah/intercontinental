@@ -84,15 +84,20 @@ def verify(staff, data, cfg):
             raise SelfieRejected(str(problem))
     face = StaffFace.objects.filter(staff=staff).first()
     if face is None:
+        # Every description of the first selfie (as taken, and with the light evened out) is kept, so later selfies
+        # in other light still match
         StaffFace.objects.create(tenant_id=staff.tenant_id, staff=staff, photo=ContentFile(data, 'face.jpg'),
-                                 embedding=faces.to_bytes(vectors[0]) if vectors else b'')
+                                 embedding=faces.to_bytes(vectors[0]) if vectors else b'',
+                                 gallery=b''.join(faces.to_bytes(v) for v in (vectors or [])[1:]))
         return None, True
     if not matching(cfg) or not vectors:
         return None, False
     if not face.embedding:                                  # registered before matching was set up on the server
         try:
-            face.embedding = faces.to_bytes(faces.embedding(face.photo.open('rb').read()))
-            face.save(update_fields=['embedding'])
+            ref = faces.embeddings(face.photo.open('rb').read())
+            face.embedding = faces.to_bytes(ref[0])
+            face.gallery = b''.join(faces.to_bytes(v) for v in ref[1:]) + bytes(face.gallery or b'')
+            face.save(update_fields=['embedding', 'gallery'])
         except (faces.FaceError, OSError, ValueError):
             return None, False
     score = faces.best_match(vectors, references(face))
@@ -107,6 +112,38 @@ def verify(staff, data, cfg):
         fields.append('gallery')
     face.save(update_fields=fields)
     return score, False
+
+
+MAX_SHOTS = 3
+
+
+def read_all(files):
+    """The selfies sent with a clock-in (the phone takes up to three, a moment apart): [bytes]."""
+    shots = [read(files.get('selfie'))]
+    for name in ('selfie2', 'selfie3')[:MAX_SHOTS - 1]:
+        if files.get(name):
+            try:
+                shots.append(read(files.get(name)))
+            except SelfieRejected:
+                continue
+    return shots
+
+
+def verify_best(staff, shots, cfg):
+    """verify() on each photo until one matches: a blink or a blurred frame no longer fails the person.
+    Returns (score, enrolled_now, the photo used). Raises the closest miss when none matches."""
+    closest = None
+    for data in shots:
+        try:
+            score, first = verify(staff, data, cfg)
+            return score, first, data
+        except SelfieRejected as problem:
+            if closest is None or (problem.score or 0) > (closest[0].score or 0) or \
+                    (problem.suspicious and not closest[0].suspicious):
+                closest = (problem, data)
+    problem, data = closest
+    problem.photo = data
+    raise problem
 
 
 def attach(log, data, score):
@@ -214,12 +251,13 @@ def make_reference(attempt):
     """Use an accepted attempt's photo as the person's reference face from now on."""
     from idcards.models import StaffFace
     data = attempt.selfie.open('rb').read()
-    vector = faces.embedding(data) if faces.available() else None
+    vectors = faces.embeddings(data) if faces.available() else []
     for old in StaffFace.objects.filter(staff=attempt.staff):
         delete_photo(old.photo)
     StaffFace.objects.filter(staff=attempt.staff).delete()          # a new face from now on (and nothing learned before)
     return StaffFace.objects.create(tenant_id=attempt.tenant_id, staff=attempt.staff, photo=ContentFile(data, 'face.jpg'),
-                                    embedding=faces.to_bytes(vector) if vector is not None else b'')
+                                    embedding=faces.to_bytes(vectors[0]) if vectors else b'',
+                                    gallery=b''.join(faces.to_bytes(v) for v in vectors[1:]))
 
 
 def purge_old(tenant, cfg):

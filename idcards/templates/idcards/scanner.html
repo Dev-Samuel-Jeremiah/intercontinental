@@ -65,7 +65,8 @@
   </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" defer></script>
+<link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js" async></script>{# only for phones without built-in QR reading #}
 {% include "idcards/_find_position.html" %}
 <script>
 (function () {
@@ -135,7 +136,7 @@
     }, {{ accuracy_limit|default:100 }}).then(function (p) {
       scan(path, '&lat=' + p.latitude + '&lng=' + p.longitude + '&accuracy=' + p.accuracy);
     }, function (why) {
-      add('bad', 'Not recorded', positionHelp(why));
+      add('bad', 'Not recorded', positionHelp(why, function () { busy = false; locate(path); }));
       signal(false); busy = false;
     });
   }
@@ -167,7 +168,8 @@
     if (!stream) return;
     if (busy || reading || video.readyState < 2 || document.hidden) { later(250); return; }
     reading = true;
-    var done = function (text) { reading = false; if (text && stream) handle(text); later(text ? 400 : 250); };
+    // Phones with built-in QR reading look about 8 times a second; the slower jsQR fallback 4 times
+    var done = function (text) { reading = false; if (text && stream) handle(text); later(text ? 400 : (detector ? 120 : 250)); };
     if (detector) {
       detector.detect(video).then(function (codes) { done(codes.length ? codes[0].rawValue : null); }, function () { done(null); });
     } else if (window.jsQR) {
@@ -192,8 +194,13 @@
     navigator.mediaDevices.getUserMedia({video: {facingMode: {ideal: facing}, width: {ideal: 1280, max: 1920}, height: {ideal: 720, max: 1080}},
                                          audio: false}).then(function (s) {
       stream = s; video.srcObject = s; var p = video.play(); if (p && p.catch) p.catch(function () {});
+      // Keep the camera focusing all the time (where the phone allows it): codes are read much sooner
+      try {
+        var track = s.getVideoTracks()[0], caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (caps.focusMode && caps.focusMode.indexOf('continuous') > -1) track.applyConstraints({advanced: [{focusMode: 'continuous'}]}).catch(function () {});
+      } catch (e) {}
       idle.hidden = true; frame.hidden = false; startBtn.hidden = true; stopBtn.hidden = false; flipBtn.hidden = false;
-      later(300);
+      later(200);
     }).catch(function (e) {
       add('bad', 'Camera not allowed', e && e.name === 'NotAllowedError' ? 'Allow the camera for this site in your browser, then try again.' : 'No camera could be opened.');
     });

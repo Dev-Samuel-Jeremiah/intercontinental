@@ -46,12 +46,21 @@
         .catch(function () { show('Allow the camera for this site: a selfie is needed to clock in.', false); });
     } else { show('This phone cannot open its camera here.', false); }
   }
-  function snapshot() {
+  function frame() {
     return new Promise(function (ok) {
-      if (!SELFIE || !video || !video.videoWidth) { ok(null); return; }
-      var c = document.createElement('canvas'); c.width = video.videoWidth; c.height = video.videoHeight;
-      c.getContext('2d').drawImage(video, 0, 0); c.toBlob(ok, 'image/jpeg', 0.9);
+      // A clear photo for the face check (up to 960 pixels), small enough to send quickly on mobile data
+      var w = video.videoWidth, h = video.videoHeight, k = Math.min(1, 960 / Math.max(w, h));
+      var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+      c.getContext('2d').drawImage(video, 0, 0, c.width, c.height); c.toBlob(ok, 'image/jpeg', 0.88);
     });
+  }
+  // Three photos a moment apart: the face check uses the best, so a blink or a blurred frame does not fail you
+  function snapshot() {
+    if (!SELFIE || !video || !video.videoWidth) return Promise.resolve(null);
+    var shots = [], wait = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+    return frame().then(function (a) { shots.push(a); return wait(220); }).then(frame)
+      .then(function (b) { shots.push(b); return wait(220); }).then(frame)
+      .then(function (c) { shots.push(c); return shots.filter(Boolean).length ? shots.filter(Boolean) : null; });
   }
   btn.addEventListener('click', async function () {
     if (!navigator.geolocation) { show('This phone cannot share its location.', false); return; }
@@ -64,7 +73,7 @@
         : 'Getting a precise location (± ' + Math.round(best.accuracy) + ' m)… ' + secs + 's — turn on GPS if it is off';
     }, {{ accuracy_limit|default:100 }}).then(function (p) {
       var data = new FormData();
-      if (shot) data.append('selfie', shot, 'selfie.jpg');
+      if (shot) shot.forEach(function (b, i) { data.append(i ? 'selfie' + (i + 1) : 'selfie', b, 'selfie' + (i + 1) + '.jpg'); });
       data.append('lat', p.latitude); data.append('lng', p.longitude); data.append('accuracy', p.accuracy);
       data.append('csrfmiddlewaretoken', '{{ csrf_token }}');
       fetch('', {method: 'POST', body: data, credentials: 'same-origin'}).then(function (r) { return r.json(); }).then(function (res) {
@@ -78,10 +87,19 @@
         var next = res.direction === 'Arrived' ? 'out' : 'in';
         document.getElementById('dir-word').textContent = next; document.getElementById('clk-label').textContent = 'Clock ' + next;
       }).catch(function () { btn.disabled = false; show('Could not reach the school — check your data connection.', false); });
-    }, function (why) { btn.disabled = false; show(positionHelp(why), false); });
+    }, function (why) { btn.disabled = false; show(positionHelp(why, function () { btn.click(); }), false); });
   });
 })();
 </script>
 {% include "idcards/_find_position.html" %}
+<script>
+  // Check the location straight away: if it is off, blocked or only approximate, say what to switch on now —
+  // not after the button is tapped. (It also warms up the GPS, so clocking in is quick.)
+  findPosition(null, {{ accuracy_limit|default:100 }}).catch(function (why) {
+    if (why && ['off', 'denied', 'precise'].indexOf(why.kind) > -1) {
+      var m = document.getElementById('msg'); m.textContent = positionHelp(why); m.style.color = 'var(--red)';
+    }
+  });
+</script>
 {% endif %}
 {% endblock %}

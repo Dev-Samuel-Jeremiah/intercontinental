@@ -38,7 +38,7 @@
   var NEED_LOC = {{ need_location|yesno:"true,false" }}, NEED_SELFIE = {{ need_selfie|yesno:"true,false" }};
   var LIMIT = {{ accuracy_limit|default:100 }};      // how precise the position must be for the school-grounds check
   var msg = document.getElementById('msg'), res = document.getElementById('res'), again = document.getElementById('again');
-  var where = null, blob = null, stream = null, located = !NEED_LOC, sending = false;
+  var where = null, blob = null, extra = [], stream = null, located = !NEED_LOC, sending = false;
   function fail(text) { msg.textContent = text; again.hidden = false; }
   function result(ok, text) { res.hidden = false; res.className = 'res ' + (ok ? 'ok' : 'bad'); res.textContent = text; if (!ok) again.hidden = false; }
   function stopCamera() { if (stream) stream.getTracks().forEach(function (t) { t.stop(); }); stream = null; }
@@ -50,6 +50,7 @@
     data.append('csrfmiddlewaretoken', '{{ csrf_token }}');
     if (where) { data.append('lat', where.latitude); data.append('lng', where.longitude); data.append('accuracy', where.accuracy); }
     if (blob) data.append('selfie', blob, 'selfie.jpg');
+    extra.forEach(function (b, i) { if (b) data.append('selfie' + (i + 2), b, 'selfie' + (i + 2) + '.jpg'); });
     msg.textContent = 'Recording…';
     var btn = document.getElementById('send'); if (btn) btn.disabled = true;
     fetchWithin(location.pathname + '?format=json', {method: 'POST', body: data, credentials: 'same-origin'}, 45000)
@@ -59,7 +60,7 @@
           sending = false;
           result(false, d.message || 'Your face was not recognised.');
           msg.textContent = 'Take another photo: face a window or a light, hold the phone at eye level, and fill the oval.';
-          blob = null;
+          blob = null; extra = [];
           var shotEl = document.getElementById('shot'), videoEl = document.getElementById('video');
           shotEl.hidden = true; videoEl.hidden = false;
           var sn = document.getElementById('snap'), rt = document.getElementById('retake'), gb = document.getElementById('send');
@@ -97,7 +98,7 @@
       else if (blob) msg.textContent = 'Happy with the photo? Tap the button to clock in or out.';
     }, function (why) {
       stopCamera();
-      fail(positionHelp(why));
+      fail(positionHelp(why, function () { location.reload(); }));
       ['snap', 'retake', 'send'].forEach(function (id) { var b = document.getElementById(id); if (b) b.hidden = true; });
     });
   } else if (!NEED_SELFIE) { send(); }
@@ -118,10 +119,21 @@
     var c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
     c.getContext('2d').drawImage(video, 0, 0, c.width, c.height);
     snap.disabled = true;
+    // Two more photos a moment later: the face check uses the best, so a blink or a blurred frame does not fail you
+    extra = [];
+    [220, 440].forEach(function (ms) {
+      setTimeout(function () {
+        if (!stream) return;
+        var c2 = document.createElement('canvas'); c2.width = c.width; c2.height = c.height;
+        c2.getContext('2d').drawImage(video, 0, 0, c2.width, c2.height);
+        c2.toBlob(function (b2) { if (b2) extra.push(b2); }, 'image/jpeg', 0.88);
+      }, ms);
+    });
     c.toBlob(function (b) {
       snap.disabled = false;
       if (!b) { fail('The photo could not be taken. Try again.'); return; }
-      blob = b; shot.src = URL.createObjectURL(b); shot.hidden = false; video.hidden = true;
+      blob = b;
+      setTimeout(function () { shot.src = URL.createObjectURL(b); shot.hidden = false; video.hidden = true; }, 480);  // after the extra photos
       snap.hidden = true; retake.hidden = false; go.hidden = false; ready();
       res.hidden = true;
       var light = brightness(c);                   // warn before sending a photo the face check will struggle with

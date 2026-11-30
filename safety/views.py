@@ -686,9 +686,11 @@ def phone_clock(request):
             score = None
             if selfies.required(cfg):
                 try:
-                    selfie = selfies.read(request.FILES.get('selfie'))
-                    score, _first = selfies.verify(staff, selfie, cfg)
+                    shots = selfies.read_all(request.FILES)
+                    selfie = shots[0]
+                    score, _first, selfie = selfies.verify_best(staff, shots, cfg)
                 except selfies.SelfieRejected as problem:
+                    selfie = getattr(problem, 'photo', selfie)
                     if problem.suspicious:
                         selfies.record_attempt(staff, selfie, problem, request, device_id=device_id, method='PHONE')
                     raise clock.ClockError(str(problem))
