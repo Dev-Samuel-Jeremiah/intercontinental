@@ -307,6 +307,12 @@ class PrivacyTests(Base):
         self._post('/privacy/request/', {'website': 'spam', 'requester_name': 'Bot', 'details': 'x'})
         self.assertEqual(DataRequest.objects.count(), 1)
 
+    def test_the_request_page_explains_deleting_an_account(self):
+        r = self._get('/privacy/request/?kind=DELETION')
+        self.assertContains(r, 'Delete your account or data')
+        self.assertContains(r, 'Kept</b>')
+        self.assertContains(r, '<option value="DELETION" selected>')
+
     def test_parent_consent(self):
         self.client.force_login(self.parent)
         self.assertEqual(self._get('/security/family/').status_code, 200)

@@ -6,9 +6,21 @@
   {% if done %}
     <div class="card"><h3 style="margin-top:0">Thank you — your request has been sent</h3><p>Your reference is <b>{{ done.reference }}</b>. We will reply by {{ done.due_on|date:"j F Y" }}.</p></div>
   {% else %}
+  <section class="card" id="delete" style="margin-bottom:1rem">
+    <h3 style="margin-top:0">Delete your account or data ({{ request.tenant.name }} app and portal)</h3>
+    <p>Accounts in the <b>{{ request.tenant.name }}</b> app and on this portal are created by the school for its pupils, their parents and its staff. To have an account, or the personal information we hold, deleted:</p>
+    <ol>
+      <li>Fill in the form below and choose <b>Delete the data</b> under "I would like to".</li>
+      <li>Give your name, a phone number or email, and the pupil's name and admission number if it is about a pupil.</li>
+      <li>Press <b>Send request</b>. You get a reference number, and we may call or email you to confirm who you are.</li>
+      <li>We reply within one month and tell you when it is done.</li>
+    </ol>
+    <p><b>Deleted:</b> the app and portal sign-in account; contact details (phone, email, address); photos and the staff clock-in selfie; messages and chat; uploaded homework and files; the phone's notification registration; location records from staff clock-in and bus trips.</p>
+    <p><b>Kept</b> (only what the law or the school's duty of care requires): academic records such as results and report sheets, kept as the school's permanent record of a pupil's studies; fee and payment records, kept for 6 years for accounting and tax; and safeguarding records, kept as long as the law requires. Everything kept is no longer reachable from the app.</p>
+  </section>
   <form method="post" class="card">{% csrf_token %}
     <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
-    <label>I would like to</label><select name="kind">{% for v, l in kinds %}<option value="{{ v }}" {% if form.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <label>I would like to</label><select name="kind">{% for v, l in kinds %}<option value="{{ v }}" {% if form.kind == v or not form and request.GET.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
     <div class="row"><div><label>Your name</label><input name="requester_name" required value="{{ form.requester_name|default:'' }}"></div><div><label>Relationship to the school</label><input name="relationship" placeholder="Parent, former pupil, staff…" value="{{ form.relationship|default:'' }}"></div></div>
     <div class="row"><div><label>Email</label><input type="email" name="requester_email" value="{{ form.requester_email|default:'' }}"></div><div><label>Phone</label><input name="requester_phone" value="{{ form.requester_phone|default:'' }}"></div></div>
     <div class="row"><div><label>Pupil's name (if about a pupil)</label><input name="student_name" value="{{ form.student_name|default:'' }}"></div><div><label>Admission number (if known)</label><input name="admission_number" value="{{ form.admission_number|default:'' }}"></div></div>
