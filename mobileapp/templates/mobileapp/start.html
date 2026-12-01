@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="theme-color" content="#081a3a">
   <title>{{ tenant.name|default:"School Portal" }}</title>
+  <script>try { if (localStorage.getItem('appWelcomeDone') === '1' && !/[?&]welcome=1/.test(location.search))
+                  document.documentElement.classList.add('welcomed'); } catch (e) {}</script>
   <link rel="icon" href="{% school_crest %}" type="image/png">
   <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
@@ -23,9 +25,9 @@
     a { color:inherit; text-decoration:none; }
     .top { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center;
            text-align:center; padding:2.5rem 0 1.5rem; }
-    .crest { width:96px; height:96px; border-radius:26px; overflow:hidden; display:grid; place-items:center;
-             background:rgba(255,255,255,.06); border:1px solid rgba(244,210,31,.35); margin-bottom:1.25rem; }
-    .crest img { width:100%; height:100%; object-fit:cover; }
+    .crest { width:96px; height:104px; border-radius:26px; overflow:hidden; display:grid; place-items:center; padding:8px;
+             background:#fff; border:1px solid rgba(244,210,31,.35); margin-bottom:1.25rem; }
+    .crest img { width:100%; height:100%; object-fit:contain; }
     h1 { font-family:var(--serif); font-weight:700; font-size:2rem; line-height:1.1; }
     .motto { color:var(--gold); font-size:.72rem; font-weight:600; letter-spacing:1.8px; text-transform:uppercase;
              margin-top:.5rem; }
@@ -43,9 +45,114 @@
     .extra { display:flex; justify-content:center; gap:1.25rem; flex-wrap:wrap; padding:1.5rem 0 1.25rem;
              color:var(--text-2); font-size:.85rem; }
     .extra a { display:inline-flex; align-items:center; gap:.35rem; }
+    .tour-link { display:inline-flex; align-items:center; gap:.35rem; }
+
+    /* ── Welcome pages (first opening) ── */
+    .welcome { position:fixed; inset:0; z-index:50; display:flex; flex-direction:column;
+               background:radial-gradient(520px 420px at 10% 0%, rgba(244,210,31,.20), transparent 60%),
+                          radial-gradient(520px 420px at 100% 100%, rgba(30,80,190,.22), transparent 60%),
+                          linear-gradient(160deg, #0e2347, #081a3a);
+               padding-top:env(safe-area-inset-top); padding-bottom:env(safe-area-inset-bottom);
+               transition:opacity .35s ease, transform .35s ease; }
+    html.welcomed .welcome { display:none; }
+    .welcome.leaving { opacity:0; transform:scale(1.03); pointer-events:none; }
+    .w-top { display:flex; justify-content:space-between; align-items:center; padding:1rem 1.25rem 0; min-height:52px; }
+    .w-top .mini { display:flex; align-items:center; gap:.55rem; font-weight:600; font-size:.9rem; color:var(--text-2); }
+    .w-top .mini img { width:28px; height:28px; border-radius:8px; object-fit:cover; }
+    .w-skip { background:none; border:0; color:var(--text-2); font:600 .92rem var(--sans); padding:.5rem .25rem; }
+    .slides { flex:1; display:flex; overflow-x:auto; scroll-snap-type:x mandatory; scrollbar-width:none;
+              -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; }
+    .slides::-webkit-scrollbar { display:none; }
+    .slide { flex:0 0 100%; scroll-snap-align:center; display:flex; flex-direction:column; align-items:center;
+             justify-content:center; text-align:center; padding:1rem 1.75rem 1.5rem; }
+    .art { position:relative; width:210px; height:210px; margin-bottom:2rem; display:grid; place-items:center; }
+    .art::before { content:""; position:absolute; inset:0; border-radius:50%;
+                   background:radial-gradient(circle, rgba(244,210,31,.22), rgba(244,210,31,.04) 62%, transparent 70%); }
+    .art .ring { position:absolute; inset:18px; border-radius:50%; border:1px dashed rgba(244,210,31,.35);
+                 animation:spin 40s linear infinite; }
+    @keyframes spin { to { transform:rotate(360deg); } }
+    .art .big { position:relative; width:112px; height:112px; border-radius:32px; display:grid; place-items:center;
+                font-size:3.1rem; color:#081a3a; background:linear-gradient(145deg, #ffe580, #f4d21f);
+                box-shadow:0 18px 40px rgba(244,210,31,.28), inset 0 -6px 0 rgba(0,0,0,.12); }
+    .art .crest-big { position:relative; width:150px; height:164px; border-radius:40px; overflow:hidden; padding:12px;
+                      background:#fff; box-shadow:0 20px 44px rgba(0,0,0,.45); }
+    .art .crest-big img { width:100%; height:100%; object-fit:contain; }
+    .art .chip { position:absolute; width:46px; height:46px; border-radius:14px; display:grid; place-items:center;
+                 font-size:1.25rem; color:var(--gold-lt); background:#13305f; border:1px solid rgba(244,210,31,.35);
+                 box-shadow:0 8px 20px rgba(0,0,0,.35); animation:float 4s ease-in-out infinite; }
+    .art .c1 { top:6px; right:4px; } .art .c2 { bottom:14px; left:0; animation-delay:-1.3s; }
+    .art .c3 { bottom:0; right:22px; animation-delay:-2.6s; }
+    @keyframes float { 50% { transform:translateY(-7px); } }
+    .slide .kicker { color:var(--gold); font-size:.72rem; font-weight:700; letter-spacing:2px; text-transform:uppercase; }
+    .slide h2 { font-family:var(--serif); font-weight:700; font-size:2.15rem; line-height:1.08; margin:.55rem 0 .8rem; }
+    .slide h2 em { color:var(--gold); }
+    .slide p { color:var(--text-2); font-size:1rem; line-height:1.55; max-width:340px; }
+    .slide ul { list-style:none; margin-top:1rem; display:grid; gap:.45rem; text-align:left; }
+    .slide li { display:flex; align-items:center; gap:.6rem; font-size:.92rem; color:var(--text); }
+    .slide li i { color:var(--gold); }
+    .w-foot { padding:0 1.5rem 1.5rem; display:flex; flex-direction:column; align-items:center; gap:1.1rem; }
+    .dots { display:flex; gap:.45rem; }
+    .dots span { width:8px; height:8px; border-radius:99px; background:rgba(255,255,255,.22); transition:all .25s; }
+    .dots span.on { width:26px; background:var(--gold); }
+    .w-next { width:100%; max-width:440px; border:0; border-radius:16px; padding:1rem; font:700 1.02rem var(--sans);
+              color:#081a3a; background:linear-gradient(135deg, #ffe580, #f4d21f);
+              box-shadow:0 12px 28px rgba(244,210,31,.25); display:flex; align-items:center; justify-content:center; gap:.5rem; }
+    .w-next:active { transform:translateY(1px); }
+    @media (prefers-reduced-motion: reduce) { .art .ring, .art .chip { animation:none; } .welcome { transition:none; } }
   </style>
 </head>
-<body>
+<body data-keep-layout>
+  <div class="welcome" id="welcome" role="dialog" aria-label="Welcome">
+    <div class="w-top">
+      <span class="mini"><img src="{% school_crest %}" alt="">{{ tenant.name|default:"School Portal" }}</span>
+      <button type="button" class="w-skip" id="wSkip">Skip</button>
+    </div>
+    <div class="slides" id="slides">
+      <section class="slide">
+        <div class="art"><span class="ring"></span><span class="crest-big"><img src="{% school_crest %}" alt="{{ tenant.name }} crest"></span></div>
+        <span class="kicker">Welcome</span>
+        <h2>{{ tenant.name|default:"Your school" }}</h2>
+        <p>{% if tenant.motto %}<b style="color:var(--gold-lt)">{{ tenant.motto }}.</b> {% endif %}Your school, in your pocket: everything about school life in one safe place.</p>
+      </section>
+      <section class="slide">
+        <div class="art"><span class="ring"></span><span class="big"><i class="bi bi-people-fill"></i></span>
+          <span class="chip c1"><i class="bi bi-file-earmark-text"></i></span><span class="chip c2"><i class="bi bi-wallet2"></i></span>
+          <span class="chip c3"><i class="bi bi-calendar-check"></i></span></div>
+        <span class="kicker">For parents</span>
+        <h2>Stay close to your <em>child's</em> progress</h2>
+        <ul>
+          <li><i class="bi bi-check-circle-fill"></i> Term results and report sheets</li>
+          <li><i class="bi bi-check-circle-fill"></i> Fees, receipts and secure payment</li>
+          <li><i class="bi bi-check-circle-fill"></i> Attendance and arrival at school</li>
+        </ul>
+      </section>
+      <section class="slide">
+        <div class="art"><span class="ring"></span><span class="big"><i class="bi bi-mortarboard-fill"></i></span>
+          <span class="chip c1"><i class="bi bi-journal-text"></i></span><span class="chip c2"><i class="bi bi-pencil-square"></i></span>
+          <span class="chip c3"><i class="bi bi-trophy"></i></span></div>
+        <span class="kicker">For students</span>
+        <h2>Learn, practise and <em>shine</em></h2>
+        <ul>
+          <li><i class="bi bi-check-circle-fill"></i> Homework, timetable and lessons</li>
+          <li><i class="bi bi-check-circle-fill"></i> Exams and quizzes on your phone</li>
+          <li><i class="bi bi-check-circle-fill"></i> Your results as soon as they are out</li>
+        </ul>
+      </section>
+      <section class="slide">
+        <div class="art"><span class="ring"></span><span class="big"><i class="bi bi-bell-fill"></i></span>
+          <span class="chip c1"><i class="bi bi-person-badge"></i></span><span class="chip c2"><i class="bi bi-geo-alt"></i></span>
+          <span class="chip c3"><i class="bi bi-chat-dots"></i></span></div>
+        <span class="kicker">For staff &amp; everyone</span>
+        <h2>Never miss what <em>matters</em></h2>
+        <p>Staff clock in, take attendance and enter scores from their phones. School notices, messages and announcements reach everyone the moment they are sent.</p>
+      </section>
+    </div>
+    <div class="w-foot">
+      <div class="dots" id="dots" aria-hidden="true"><span class="on"></span><span></span><span></span><span></span></div>
+      <button type="button" class="w-next" id="wNext">Next <i class="bi bi-arrow-right"></i></button>
+    </div>
+  </div>
+
   <section class="top">
     <span class="crest"><img src="{% school_crest %}" alt="{{ tenant.name }} crest"></span>
     <h1>{{ tenant.name|default:"School Portal" }}</h1>
@@ -75,7 +182,43 @@
     <a href="{% url 'apply' %}"><i class="bi bi-pencil-square"></i> Apply for admission</a>
     {% if phone %}<a href="tel:{{ phone }}"><i class="bi bi-telephone"></i> Call the school</a>{% endif %}
     <a href="{% url 'privacy_notice' %}"><i class="bi bi-shield-check"></i> Privacy</a>
+    <a href="?welcome=1" class="tour-link" id="tourLink"><i class="bi bi-stars"></i> Welcome tour</a>
   </footer>
+  <script>
+  (function () {
+    var box = document.getElementById('welcome'), track = document.getElementById('slides');
+    var dots = document.querySelectorAll('#dots span'), next = document.getElementById('wNext');
+    var n = dots.length, at = 0;
+    function show(i) {
+      at = i;
+      dots.forEach(function (d, k) { d.classList.toggle('on', k === i); });
+      next.innerHTML = i === n - 1 ? 'Get started <i class="bi bi-arrow-right"></i>' : 'Next <i class="bi bi-arrow-right"></i>';
+    }
+    function done() {
+      try { localStorage.setItem('appWelcomeDone', '1'); } catch (e) {}
+      box.classList.add('leaving');
+      setTimeout(function () {
+        document.documentElement.classList.add('welcomed');
+        if (/[?&]welcome=1/.test(location.search) && history.replaceState) history.replaceState(null, '', location.pathname);
+      }, 340);
+    }
+    track.addEventListener('scroll', function () {
+      var i = Math.round(track.scrollLeft / track.clientWidth);
+      if (i !== at && i >= 0 && i < n) show(i);
+    }, { passive: true });
+    next.addEventListener('click', function () {
+      if (at >= n - 1) return done();
+      track.scrollTo({ left: (at + 1) * track.clientWidth, behavior: 'smooth' });
+      show(at + 1);
+    });
+    document.getElementById('wSkip').addEventListener('click', done);
+    document.getElementById('tourLink').addEventListener('click', function (e) {
+      e.preventDefault();
+      box.classList.remove('leaving'); track.scrollLeft = 0; show(0);
+      document.documentElement.classList.remove('welcomed');
+    });
+  })();
+  </script>
 {% include "partials/_phone_fit.html" %}
 </body>
 </html>

@@ -86,6 +86,13 @@ class StartPageTests(Base):
         for url in ('/staff/login/', '/student/login/', '/parent/login/'):
             self.assertContains(resp, f'href="{url}"')
 
+    def test_welcome_pages_come_before_the_sign_in_choices(self):
+        page = self.client_for().get('/app/').content.decode()
+        self.assertIn('id="welcome"', page)
+        for words in ('For parents', 'For students', 'Get started', 'Skip', 'Welcome tour'):
+            self.assertIn(words, page)
+        self.assertLess(page.index('id="welcome"'), page.index('Sign in as'))
+
     def test_signed_in_people_go_straight_to_their_dashboard(self):
         resp = self.client_for(self.teacher).get('/app/')
         self.assertRedirects(resp, '/dashboard/', fetch_redirect_response=False)
