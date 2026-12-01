@@ -714,7 +714,11 @@ def manual_score_entry(request):
         in_a_stream = Stream.objects.filter(Q(compulsory=selected_subject) | Q(electives=selected_subject)).exists()
         nobody_listed = bool(students) and not takers and not in_a_stream
         if nobody_listed:
-            takers = {s.pk for s in students}
+            # a learner in a stream keeps the stream's list; the others take the subject
+            from curriculum.models import StudentStream
+            streamed = set(StudentStream.objects.filter(student__in=students).values_list('student_id', flat=True))
+            takers = {s.pk for s in students if s.pk not in streamed}
+            nobody_listed = not streamed
         for student in students:
             tr, created = TermResult.objects.get_or_create(
                 student=student,
