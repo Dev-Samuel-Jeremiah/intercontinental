@@ -3,7 +3,8 @@ mobileapp/views.py
 ──────────────────
 The few pages the Android / iPhone app needs besides the portal itself.
 
-  /app/               where the app opens: sign-in choices, or straight to the dashboard
+  /app/               where the app opens: the welcome pages the first time, then the school's home page (as on
+                      the website, where people tap Sign in), or straight to the dashboard when signed in
   /app/config/        what the app should know (minimum version, store links, push on/off)
   /app/device/        the app registers its push token here after sign-in
 """
@@ -21,10 +22,15 @@ from . import push
 from .models import AppDevice
 
 
+WELCOMED = 'app_welcomed'          # set by the welcome pages once they have been seen on this phone
+
+
 @never_cache
 def start(request):
     if request.user.is_authenticated:
         return redirect('dashboard:router')
+    if request.COOKIES.get(WELCOMED) == '1' and not request.GET.get('welcome'):
+        return redirect('users:home')          # the school's home page, exactly like the website
     return render(request, 'mobileapp/start.html', {
         'phone': getattr(settings, 'SCHOOL_PHONE', ''),
     })

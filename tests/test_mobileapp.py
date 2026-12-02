@@ -93,6 +93,14 @@ class StartPageTests(Base):
             self.assertIn(words, page)
         self.assertLess(page.index('id="welcome"'), page.index('Sign in as'))
 
+    def test_after_the_welcome_pages_the_app_opens_on_the_school_home_page(self):
+        c = self.client_for()
+        c.cookies['app_welcomed'] = '1'
+        resp = c.get('/app/')
+        self.assertEqual(resp.status_code, 302)
+        self.assertEqual(resp['Location'], '/')
+        self.assertContains(c.get('/app/?welcome=1'), 'id="welcome"')       # the tour can still be seen again
+
     def test_signed_in_people_go_straight_to_their_dashboard(self):
         resp = self.client_for(self.teacher).get('/app/')
         self.assertRedirects(resp, '/dashboard/', fetch_redirect_response=False)
