@@ -15,6 +15,7 @@ from django.utils import timezone
 from django.urls import reverse
 
 from academics.models import AcademicSession, Term
+from results import head_remarks
 from academics.utils import get_active_session, get_active_term
 
 from users.models import Attendance, Class, ClassSubject, Staff, Student, Subject
@@ -355,7 +356,8 @@ def _result_context_for_student(student, term, session, published_only=False):
         'total_present':         _get_days_present(student, term, session),
         'total_absent':          _get_days_absent(student, term, session),
         'class_teacher_remark':  tr_obj.remark  if tr_obj  else '',
-        'hos_remark':            hos_obj.remark if hos_obj else '',
+        'hos_remark':            (hos_obj.remark if hos_obj and hos_obj.remark.strip()
+                                  else head_remarks.ensure(student, term, session)),
         'head_teacher_signature': _head_teacher_signature(),
         'gender':                student.gender,
         'age':                   student.age,
@@ -532,7 +534,8 @@ def term_results(request):
         class_teacher_remark = tr_obj.remark or ''
 
         hos_obj    = HosRemark.objects.filter(student=student, term=term, session=session).first()
-        hos_remark = hos_obj.remark if hos_obj else ''
+        hos_remark = (hos_obj.remark if hos_obj and hos_obj.remark.strip()
+                      else head_remarks.ensure(student, term, session))
 
         # Student info
         age           = student.age
