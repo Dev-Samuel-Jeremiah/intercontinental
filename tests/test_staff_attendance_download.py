@@ -136,4 +136,26 @@ class MonthViewTests(StaffAttendanceDownloadTests):
     def test_the_day_view_links_to_the_month(self):
         page = self.client.get('/safety/staff/attendance/', HTTP_HOST=self.host(self.school))
         self.assertContains(page, 'view=month')
-        self.assertContains(page, 'Full month view')
+        self.assertContains(page, 'in the Month view')
+
+
+
+class DayPagesTests(StaffAttendanceDownloadTests):
+    """The day register sends one page of staff at a time; the filter and the search cover everyone."""
+
+    def test_pages_search_and_filters(self):
+        day = self.monday.strftime('%Y-%m-%d')
+        get = lambda q='': self.client.get(f'/safety/staff/attendance/?date={day}{q}', HTTP_HOST=self.host(self.school))
+        before = get().context['total']
+        for i in range(30):
+            make_teacher(self.school, username=f't{i:02d}', full_name=f'TEACHER {i:02d}')
+        total = before + 30
+        page = get()
+        self.assertEqual((len(page.context['rows']), page.context['total']), (25, total))
+        self.assertContains(page, f'1–25 of {total}')
+        self.assertEqual(len(get('&page=2').context['rows']), total - 25)
+        found = get('&q=tolu').context['rows']
+        self.assertEqual([r['staff'].full_name for r in found], ['TOLU ADE'])
+        self.assertEqual([r['staff'].full_name for r in get('&f=in').context['rows']], ['TOLU ADE'])
+        live = self.client.get(f'/safety/staff/attendance/?date={day}&page=2&live=1', HTTP_HOST=self.host(self.school))
+        self.assertEqual(live.status_code, 200)

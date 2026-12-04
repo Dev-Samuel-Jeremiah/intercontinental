@@ -33,20 +33,15 @@
 
 {% include "safety/_staff_attendance_stats.html" %}
 
-<div class="sa-panel">
+<div class="sa-panel" id="sa-list">
   <div class="sa-panel-h">
     <h3><i class="bi bi-clock-history"></i> Clock in &amp; out &middot; {{ day|date:"j M Y" }}</h3>
     <div class="sa-tools">
-      <label class="sa-search"><i class="bi bi-search"></i><input type="search" id="sa-q" placeholder="Find staff…" autocomplete="off"></label>
-      <div class="sa-filters" id="sa-filters">
-        <button type="button" class="on" data-f="all">All</button>
-        <button type="button" data-f="in">In</button>
-        <button type="button" data-f="late">Late</button>
-        {% if is_today %}<button type="button" data-f="onsite">On site</button>{% else %}<button type="button" data-f="noout">No clock-out</button>{% endif %}
-        <button type="button" data-f="out">Out</button>
-        <button type="button" data-f="absent">Absent</button>
-        <button type="button" data-f="leave">Leave</button>
-        {% if closed or counts.visit %}<button type="button" data-f="visit">Visits</button>{% endif %}
+      <form method="get" class="sa-search" role="search"><i class="bi bi-search"></i>
+        <input type="hidden" name="date" value="{{ day|date:'Y-m-d' }}">{% if f != 'all' %}<input type="hidden" name="f" value="{{ f }}">{% endif %}
+        <input type="search" name="q" id="sa-q" value="{{ q }}" placeholder="Find staff…" autocomplete="off"></form>
+      <div class="sa-filters">
+        {% for key, label, n in filters %}<a class="{% if f == key %}on{% endif %}" href="?date={{ day|date:'Y-m-d' }}{% if key != 'all' %}&amp;f={{ key }}{% endif %}{% if q %}&amp;q={{ q|urlencode }}{% endif %}#sa-list">{{ label }} <small>{{ n }}</small></a>{% endfor %}
       </div>
     </div>
   </div>
@@ -55,80 +50,27 @@
       <thead><tr><th>Staff</th><th>Status</th><th>Clock in</th><th>Clock out</th><th>Time on site</th><th style="text-align:right">Scans</th></tr></thead>
       <tbody id="sa-rows">
         {% include "safety/_staff_attendance_rows.html" %}
-        <tr id="sa-none" hidden><td colspan="6" class="sa-empty">No staff match this filter.</td></tr>
+        {% if not rows %}<tr><td colspan="6" class="sa-empty">{% if q or f != 'all' %}No staff match this filter.{% else %}No staff yet.{% endif %}</td></tr>{% endif %}
       </tbody>
     </table>
   </div>
-  <div class="sa-foot">Staff clock in by scanning the reception QR code (or with their phone on school grounds); their next scan clocks them out. A repeat QR scan within 2 minutes is ignored.</div>
-</div>
-
-<div class="sa-panel">
-  <div class="sa-panel-h"><h3><i class="bi bi-calendar-month"></i> {{ first|date:"F Y" }} so far</h3><span class="sa-tools"><span class="sa-muted" style="font-size:.8rem">{{ school_days }} school day{{ school_days|pluralize }}</span><a class="sa-btn" href="{% url 'safety:staff_attendance' %}?view=month&amp;month={{ first|date:'Y-m' }}"><i class="bi bi-arrows-angle-expand"></i> Full month view</a></span></div>
-  <div style="overflow-x:auto">
-    <table class="sa-table">
-      <thead><tr><th>Staff</th><th style="text-align:right">Present</th><th style="text-align:right">Leave</th><th style="text-align:right">Absent</th>{% if any_visits %}<th style="text-align:right">Off-day visits</th>{% endif %}<th style="text-align:right">Rate</th></tr></thead>
-      <tbody>
-        {% for r in month %}
-        <tr>
-          <td><div class="sa-person"><div class="sa-av">{{ r.staff.full_name|slice:":1"|upper }}</div><div><b>{{ r.staff.full_name }}</b><small>{{ r.staff.get_role_display }}</small></div></div></td>
-          <td data-label="Present" style="text-align:right">{{ r.present }}</td>
-          <td data-label="Leave" style="text-align:right">{{ r.leave }}</td>
-          <td data-label="Absent" style="text-align:right;{% if r.absent %}color:var(--red){% endif %}">{{ r.absent }}</td>
-          {% if any_visits %}<td data-label="Off-day visits" style="text-align:right">{{ r.visits|default:"—" }}</td>{% endif %}
-          <td data-label="Rate">{% if r.rate is not None %}<div class="sa-rate"><div class="sa-bar"><i style="width:{{ r.rate }}%"></i></div><b>{{ r.rate }}%</b></div>{% else %}<span class="sa-muted" style="display:block;text-align:right">—</span>{% endif %}</td>
-        </tr>
-        {% empty %}
-        <tr><td colspan="6" class="sa-empty">No staff yet.</td></tr>
-        {% endfor %}
-      </tbody>
-    </table>
-  </div>
-  <div class="sa-foot">Rate leaves out days on approved leave. Only working days count ({{ cfg.working_days|length }} a week, set under <a href="{% url 'safety:staff_hours' %}" style="color:var(--gold-ink-lt, var(--champagne-lt))">Times &amp; days</a>); public holidays are days off. Weekend and holiday clock-ins show as off-day visits.</div>
+  {% include "safety/_staff_attendance_pager.html" %}
+  <div class="sa-foot">Staff clock in by scanning the reception QR code (or with their phone on school grounds); their next scan clocks them out. A repeat QR scan within 2 minutes is ignored. For a whole month, open <a href="?view=month&amp;month={{ first|date:'Y-m' }}" style="color:var(--gold-ink-lt, var(--champagne-lt))">{{ first|date:"F Y" }} in the Month view</a>.</div>
 </div>
 
 <script>
 (function () {
-  let rows = [...document.querySelectorAll('#sa-rows tr[data-name]')];
-  const none = document.getElementById('sa-none');
+  // Typing in the search box looks the name up across every page (after a short pause)
   const q = document.getElementById('sa-q');
-  let filter = 'all';
-  const tests = {
-    all: () => true,
-    in: r => r.dataset.state === 'present' || r.dataset.state === 'late',
-    late: r => r.dataset.state === 'late',
-    onsite: r => r.dataset.onsite === '1',
-    noout: r => r.dataset.noout === '1',
-    out: r => r.dataset.out === '1',
-    absent: r => r.dataset.state === 'absent',
-    leave: r => r.dataset.state === 'leave',
-    visit: r => r.dataset.state === 'visit',
-  };
-  function apply() {
-    const term = q.value.trim().toLowerCase();
-    let shown = 0;
-    rows.forEach(r => {
-      const ok = tests[filter](r) && (!term || r.dataset.name.includes(term));
-      r.hidden = !ok;
-      if (ok) shown++;
-    });
-    if (none) none.hidden = shown > 0 || !rows.length;
-  }
-  document.getElementById('sa-filters').addEventListener('click', e => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    document.querySelectorAll('#sa-filters button').forEach(x => x.classList.toggle('on', x === b));
-    filter = b.dataset.f;
-    apply();
-  });
-  q.addEventListener('input', apply);
+  let wait;
+  if (q) q.addEventListener('input', () => { clearTimeout(wait); wait = setTimeout(() => q.form.submit(), 500); });
 
   {% if is_today %}
-  // Today's register keeps itself up to date: every minute only today's numbers and list are fetched (not the
-  // whole page) and swapped in, keeping whatever search or filter is in use
-  const liveUrl = '{% url "safety:staff_attendance" %}?date={{ day|date:"Y-m-d" }}&live=1';
+  // Today's register keeps itself up to date: every minute only the numbers and the page in view are fetched
+  const liveUrl = '{% url "safety:staff_attendance" %}?{{ keep|safe }}&page={{ page.number }}&live=1';
   let busy = false;
   setInterval(() => {
-    if (document.visibilityState !== 'visible' || busy) return;
+    if (document.visibilityState !== 'visible' || busy || document.activeElement === q) return;
     busy = true;
     fetch(liveUrl, {credentials: 'same-origin', headers: {'X-Requested-With': 'XMLHttpRequest'}})
       .then(r => r.ok ? r.text() : Promise.reject())
@@ -137,11 +79,7 @@
         const stats = box.querySelector('.sa-stats'), fresh = box.querySelector('#live-rows');
         if (!stats || !fresh) return;
         document.querySelector('.sa-stats').replaceWith(stats);
-        const body = document.getElementById('sa-rows');
-        [...body.children].forEach(r => { if (r !== none) r.remove(); });
-        [...fresh.children].forEach(r => body.insertBefore(r, none));
-        rows = [...body.querySelectorAll('tr[data-name]')];
-        apply();
+        document.getElementById('sa-rows').innerHTML = fresh.innerHTML;
       })
       .catch(() => {})
       .finally(() => { busy = false; });

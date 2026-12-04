@@ -486,6 +486,9 @@ def staff_leave(request):
     })
 
 
+STAFF_PAGE = 25           # staff per page on the day register
+
+
 @login_required
 def staff_attendance(request):
     if not can_manage(request.user):
@@ -500,21 +503,34 @@ def staff_attendance(request):
     rows, counts, closed = sa.day_report(request.tenant, day)
     cfg = sa.hours(request.tenant)
     today = timezone.localdate()
-    if request.GET.get('live'):                  # the minute-by-minute refresh: today's numbers and list only
+    # Only one page of the list is sent: the filter and the search run here, over everyone
+    from django.core.paginator import Paginator
+    f = request.GET.get('f') or 'all'
+    q = (request.GET.get('q') or '').strip()
+    tests = {'in': lambda r: r['state'] in ('present', 'late'), 'late': lambda r: r['state'] == 'late',
+             'onsite': lambda r: r['on_site'], 'noout': lambda r: r['no_clock_out'], 'out': lambda r: bool(r['left']),
+             'absent': lambda r: r['state'] == 'absent', 'leave': lambda r: r['state'] == 'leave',
+             'visit': lambda r: r['state'] == 'visit'}
+    if f not in tests:
+        f = 'all'
+    shown = [r for r in rows if (f == 'all' or tests[f](r)) and (not q or q.lower() in r['staff'].full_name.lower())]
+    page = Paginator(shown, STAFF_PAGE).get_page(request.GET.get('page'))
+    filters = [('all', 'All', len(rows))] + [(k, label, sum(1 for r in rows if tests[k](r))) for k, label in (
+        ('in', 'In'), ('late', 'Late'), ('onsite' if day == today else 'noout', 'On site' if day == today else 'No clock-out'),
+        ('out', 'Out'), ('absent', 'Absent'), ('leave', 'Leave'))]
+    if closed or counts['visit']:
+        filters.append(('visit', 'Visits', counts['visit']))
+    from urllib.parse import urlencode
+    keep = urlencode({k: v for k, v in (('date', f'{day:%Y-%m-%d}'), ('f', f if f != 'all' else ''), ('q', q)) if v})
+    ctx = {'day': day, 'rows': page.object_list, 'page': page, 'f': f, 'q': q, 'filters': filters, 'keep': keep,
+           'total': len(shown), 'counts': counts, 'closed': closed, 'cfg': cfg, 'is_today': day == today,
+           'late_after': sa.late_after(cfg, day), 'clocked_in': counts['present'] + counts['late'] + counts['visit']}
+    if request.GET.get('live'):                  # the minute-by-minute refresh: the numbers and this page only
         from django.template.loader import render_to_string     # no page around it, so no sidebar lookups
-        return HttpResponse(render_to_string('safety/_staff_attendance_live.html', {
-            'day': day, 'rows': rows, 'counts': counts, 'closed': closed, 'cfg': cfg, 'is_today': day == today,
-            'late_after': sa.late_after(cfg, day), 'clocked_in': counts['present'] + counts['late'] + counts['visit']}))
-    first = day.replace(day=1)
-    last = day.replace(day=_cal.monthrange(day.year, day.month)[1])
-    month, school_days = sa.month_summary(request.tenant, first, last)
+        return HttpResponse(render_to_string('safety/_staff_attendance_live.html', ctx))
     return render(request, 'safety/staff_attendance.html', {
-        'day': day, 'rows': rows, 'counts': counts, 'closed': closed, 'month': month,
-        'school_days': school_days, 'first': first, 'cfg': cfg, 'off_kind': sa.off_day(request.tenant, day),
+        **ctx, 'first': day.replace(day=1), 'off_kind': sa.off_day(request.tenant, day),
         'prev_day': day - timedelta(days=1), 'next_day': day + timedelta(days=1) if day < today else None,
-        'is_today': day == today, 'late_after': sa.late_after(cfg, day),
-        'clocked_in': counts['present'] + counts['late'] + counts['visit'],
-        'any_visits': any(r['visits'] for r in month),
     })
 
 

@@ -1,0 +1,10 @@
+{% if page.paginator.num_pages > 1 %}
+<nav class="sa-pager" aria-label="Pages">
+  <span class="sa-muted">{{ page.start_index }}–{{ page.end_index }} of {{ total }}</span>
+  <span class="sa-pages">
+    {% if page.has_previous %}<a href="?{{ keep }}&amp;page={{ page.previous_page_number }}#sa-list" aria-label="Previous page"><i class="bi bi-chevron-left"></i></a>{% else %}<span class="off"><i class="bi bi-chevron-left"></i></span>{% endif %}
+    {% for n in page.paginator.page_range %}{% if n == page.number %}<span class="on">{{ n }}</span>{% elif n == 1 or n == page.paginator.num_pages or n|add:-2 <= page.number and page.number <= n|add:2 %}<a href="?{{ keep }}&amp;page={{ n }}#sa-list">{{ n }}</a>{% elif n == 2 or n == page.paginator.num_pages|add:-1 %}<span class="gap">…</span>{% endif %}{% endfor %}
+    {% if page.has_next %}<a href="?{{ keep }}&amp;page={{ page.next_page_number }}#sa-list" aria-label="Next page"><i class="bi bi-chevron-right"></i></a>{% else %}<span class="off"><i class="bi bi-chevron-right"></i></span>{% endif %}
+  </span>
+</nav>
+{% endif %}
