@@ -491,6 +491,8 @@ def staff_attendance(request):
     if not can_manage(request.user):
         return _deny(request, 'a school administrator can see staff attendance')
     import calendar as _cal
+    if request.GET.get('view') == 'month':
+        return _staff_attendance_month(request)
     try:
         day = date.fromisoformat(request.GET.get('date') or '')
     except ValueError:
@@ -514,6 +516,74 @@ def staff_attendance(request):
         'clocked_in': counts['present'] + counts['late'] + counts['visit'],
         'any_visits': any(r['visits'] for r in month),
     })
+
+
+MONTH_SORTS = [('name', 'Name (A–Z)'), ('attendance', 'Lowest attendance first'), ('absent', 'Most absences first'),
+               ('late', 'Most late arrivals first'), ('hours', 'Fewest hours on site first')]
+
+
+def _staff_attendance_month(request):
+    """The register for a whole month: totals, each staff member's summary, and a day-by-day grid."""
+    import calendar as _cal
+    from users.models import AttendanceSession
+    from . import staff_attendance_export as ex
+    today = timezone.localdate()
+    try:
+        y, m = (int(x) for x in (request.GET.get('month') or '').split('-')[:2])
+        first = date(y, m, 1)
+    except (ValueError, TypeError):
+        first = today.replace(day=1)
+    if first > today:
+        first = today.replace(day=1)
+    last = first.replace(day=_cal.monthrange(first.year, first.month)[1])
+    end = min(last, today)
+    section = request.GET.get('section') or ''
+    sort = request.GET.get('sort') or 'name'
+    staff = ex.staff_for(request.tenant, first, '', section)
+    data = ex.build(request.tenant, first, end, staff, with_log=False)
+
+    calendar_days = [first + timedelta(days=i) for i in range((end - first).days + 1)]
+    workset = set(data['days'])
+    titles = {'present': 'On time', 'late': 'Late', 'absent': 'Absent', 'leave': 'On leave', 'visit': 'Off-day visit'}
+    rows = []
+    for r in data['rows']:
+        cells = []
+        for d in calendar_days:
+            c = r['days'].get(d)
+            if c:
+                tip = titles[c['state']]
+                if c['arrived']:
+                    tip += f" · in {c['arrived']:%-I:%M %p}" + (f" · out {c['left']:%-I:%M %p}" if c['left'] else '')
+                if c['late_min']:
+                    tip += f" · {c['late_min']} min late"
+                if c['leave']:
+                    tip += f" · {c['leave']}"
+                cells.append({'day': d, 'code': ex.CODES[c['state']], 'tip': tip, 'off': d not in workset})
+            else:
+                cells.append({'day': d, 'code': '', 'tip': '' if d in workset else 'Day off', 'off': d not in workset})
+        rows.append({**r, 'cells': cells})
+    key = {'attendance': lambda r: (r['summary']['attendance'] if r['summary']['attendance'] is not None else 101),
+           'absent': lambda r: -r['summary']['absent'], 'late': lambda r: -r['summary']['late'],
+           'hours': lambda r: r['summary']['hours']}.get(sort)
+    if key:
+        rows.sort(key=key)
+
+    sums = {k: sum(r['summary'][k] for r in rows) for k in ('present', 'late', 'absent', 'leave', 'visits')}
+    rates = [r['summary']['attendance'] for r in rows if r['summary']['attendance'] is not None]
+    came = sums['present'] + sums['late']
+    totals = {**sums, 'working_days': len(data['days']), 'staff': len(rows),
+              'attendance': round(sum(rates) / len(rates)) if rates else None,
+              'punctuality': round(100 * sums['present'] / came) if came else None,
+              'perfect': sum(1 for r in rows if r['summary']['working_days'] and not r['summary']['absent']
+                             and not r['summary']['late'])}
+    prev_month = (first - timedelta(days=1)).replace(day=1)
+    next_month = last + timedelta(days=1)
+    query = f"period=month&month={first:%Y-%m}" + (f"&section={section}" if section else '')
+    return render(request, 'safety/staff_attendance_month.html', {
+        'first': first, 'end': end, 'so_far': end < last, 'rows': rows, 'totals': totals, 'days': calendar_days,
+        'workset': workset, 'prev_month': prev_month, 'next_month': next_month if next_month <= today else None,
+        'this_month': today.replace(day=1), 'sections': AttendanceSession.objects.filter(tenant=request.tenant),
+        'section': section, 'sort': sort, 'sorts': MONTH_SORTS, 'download_query': query, 'cfg': data['cfg']})
 
 
 def _period(request):

@@ -1,0 +1,152 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Staff attendance · {{ first|date:"F Y" }}{% endblock %}
+{% block content %}
+{% include "safety/_sa_styles.html" %}
+
+<div class="sa-head">
+  <div>
+    <div class="sa-eyebrow">Staff &middot; Attendance register</div>
+    <h1 class="sa-title">{{ first|date:"F" }} <em>{{ first|date:"Y" }}</em></h1>
+    <div class="sa-sub">
+      <span>{{ totals.working_days }} working day{{ totals.working_days|pluralize }}{% if so_far %} so far (to {{ end|date:"j M" }}){% endif %} &middot; {{ totals.staff }} staff</span>
+    </div>
+  </div>
+  <div class="sa-actions">
+    <nav class="sa-views" aria-label="Register view"><a href="{% url 'safety:staff_attendance' %}"><i class="bi bi-calendar-day"></i> Day</a><a class="on" href="?view=month&amp;month={{ first|date:'Y-m' }}"><i class="bi bi-calendar-month"></i> Month</a></nav>
+    <form method="get" class="sa-daynav">
+      <input type="hidden" name="view" value="month">
+      {% if section %}<input type="hidden" name="section" value="{{ section }}">{% endif %}
+      {% if sort != 'name' %}<input type="hidden" name="sort" value="{{ sort }}">{% endif %}
+      <a href="?view=month&amp;month={{ prev_month|date:'Y-m' }}{% if section %}&amp;section={{ section }}{% endif %}{% if sort != 'name' %}&amp;sort={{ sort }}{% endif %}" title="Previous month"><i class="bi bi-chevron-left"></i></a>
+      <input type="month" name="month" value="{{ first|date:'Y-m' }}" max="{{ this_month|date:'Y-m' }}" onchange="this.form.submit()" aria-label="Pick a month">
+      {% if next_month %}<a href="?view=month&amp;month={{ next_month|date:'Y-m' }}{% if section %}&amp;section={{ section }}{% endif %}{% if sort != 'name' %}&amp;sort={{ sort }}{% endif %}" title="Next month"><i class="bi bi-chevron-right"></i></a>{% else %}<span class="off"><i class="bi bi-chevron-right"></i></span>{% endif %}
+    </form>
+    {% if first != this_month %}<a class="sa-btn" href="?view=month"><i class="bi bi-calendar-check"></i> This month</a>{% endif %}
+    <a class="sa-btn gold" href="{% url 'safety:staff_attendance_download' %}?{{ download_query }}&amp;format=xlsx"><i class="bi bi-file-earmark-excel"></i> Excel</a>
+    <a class="sa-btn gold" href="{% url 'safety:staff_attendance_download' %}?{{ download_query }}&amp;format=pdf"><i class="bi bi-file-earmark-pdf"></i> PDF register</a>
+    <button class="sa-btn" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+  </div>
+</div>
+
+<div class="sa-stats">
+  <div class="sa-stat" style="--c:var(--champagne)"><small><i class="bi bi-calendar-week"></i> Working days</small><b>{{ totals.working_days }}</b><span>{% if so_far %}so far this month{% else %}in the month{% endif %}</span></div>
+  <div class="sa-stat" style="--c:var(--green)"><small><i class="bi bi-person-check"></i> Attendance</small><b>{% if totals.attendance is not None %}{{ totals.attendance }}%{% else %}—{% endif %}</b><span>average, leave left out</span></div>
+  <div class="sa-stat" style="--c:var(--blue)"><small><i class="bi bi-stopwatch"></i> Punctuality</small><b>{% if totals.punctuality is not None %}{{ totals.punctuality }}%{% else %}—{% endif %}</b><span>{{ totals.present }} on time of {{ totals.present|add:totals.late }} days in</span></div>
+  <div class="sa-stat" style="--c:var(--amber)"><small><i class="bi bi-alarm"></i> Late arrivals</small><b>{{ totals.late }}</b><span>days arrived late</span></div>
+  <div class="sa-stat" style="--c:var(--red)"><small><i class="bi bi-person-x"></i> Absences</small><b>{{ totals.absent }}</b><span>days, no scan &amp; no leave</span></div>
+  <div class="sa-stat" style="--c:var(--blue)"><small><i class="bi bi-award"></i> Perfect record</small><b>{{ totals.perfect }}</b><span>never late or absent{% if totals.leave %} &middot; {{ totals.leave }} leave day{{ totals.leave|pluralize }}{% endif %}</span></div>
+</div>
+
+<div class="sa-panel">
+  <div class="sa-panel-h">
+    <div class="sa-tabs" id="sa-tabs"><button type="button" class="on" data-t="summary"><i class="bi bi-list-columns"></i> Summary</button><button type="button" data-t="grid"><i class="bi bi-grid-3x3"></i> Daily register</button></div>
+    <div class="sa-tools">
+      <label class="sa-search"><i class="bi bi-search"></i><input type="search" id="sa-q" placeholder="Find staff…" autocomplete="off"></label>
+      <form method="get" style="display:flex;gap:.5rem;flex-wrap:wrap">
+        <input type="hidden" name="view" value="month"><input type="hidden" name="month" value="{{ first|date:'Y-m' }}">
+        {% if sections %}<select class="sa-select" name="section" onchange="this.form.submit()" aria-label="Working hours group">
+          <option value="">All staff</option>
+          {% for g in sections %}<option value="{{ g.pk }}" {% if section == g.pk|stringformat:'s' %}selected{% endif %}>{{ g.name }}</option>{% endfor %}
+          <option value="none" {% if section == 'none' %}selected{% endif %}>Main working hours</option>
+        </select>{% endif %}
+        <select class="sa-select" name="sort" onchange="this.form.submit()" aria-label="Sort">
+          {% for v, l in sorts %}<option value="{{ v }}" {% if sort == v %}selected{% endif %}>{{ l }}</option>{% endfor %}
+        </select>
+      </form>
+      <div class="sa-filters" id="sa-filters">
+        <button type="button" class="on" data-f="all">All</button>
+        <button type="button" data-f="absent">Has absences</button>
+        <button type="button" data-f="late">Has lates</button>
+        <button type="button" data-f="perfect">Perfect</button>
+      </div>
+    </div>
+  </div>
+
+  <div data-pane="summary" style="overflow-x:auto">
+    <table class="sa-table">
+      <thead><tr><th>Staff</th><th class="sa-num">Working days</th><th class="sa-num">On time</th><th class="sa-num">Late</th><th class="sa-num">Absent</th><th class="sa-num">Leave</th><th class="sa-num">Mins late</th><th class="sa-num">Hours on site</th><th class="sa-num">Punctuality</th><th class="sa-num">Attendance</th></tr></thead>
+      <tbody>
+        {% for r in rows %}{% with t=r.summary %}
+        <tr data-name="{{ r.staff.full_name|lower }}" data-absent="{{ t.absent }}" data-late="{{ t.late }}" data-perfect="{% if t.working_days and not t.absent and not t.late %}1{% endif %}">
+          <td><div class="sa-person"><div class="sa-av">{{ r.staff.full_name|slice:":1"|upper }}</div><div><b>{{ r.staff.full_name }}</b><small>{{ r.staff.get_role_display }}{% if r.joined %} &middot; from {{ r.joined|date:"j M" }}{% endif %}{% if r.staff.left_on %} &middot; left {{ r.staff.left_on|date:"j M" }}{% endif %}</small></div></div></td>
+          <td data-label="Working days" class="sa-num">{{ t.working_days }}</td>
+          <td data-label="On time" class="sa-num" style="color:var(--green)">{{ t.present }}</td>
+          <td data-label="Late" class="sa-num" style="{% if t.late %}color:var(--amber){% endif %}">{{ t.late }}</td>
+          <td data-label="Absent" class="sa-num" style="{% if t.absent %}color:var(--red);font-weight:700{% endif %}">{{ t.absent }}</td>
+          <td data-label="Leave" class="sa-num">{{ t.leave }}</td>
+          <td data-label="Mins late" class="sa-num sa-muted">{{ t.late_minutes|default:"—" }}</td>
+          <td data-label="Hours on site" class="sa-num">{{ t.hours|default:"—" }}</td>
+          <td data-label="Punctuality" class="sa-num">{% if t.punctuality is not None %}{{ t.punctuality }}%{% else %}<span class="sa-muted">—</span>{% endif %}</td>
+          <td data-label="Attendance">{% if t.attendance is not None %}<div class="sa-rate"><div class="sa-bar"><i style="width:{{ t.attendance }}%"></i></div><b style="{% if t.attendance < 75 %}color:var(--red){% elif t.attendance < 90 %}color:var(--amber){% endif %}">{{ t.attendance }}%</b></div>{% else %}<span class="sa-muted" style="display:block;text-align:right">—</span>{% endif %}</td>
+        </tr>
+        {% endwith %}{% empty %}
+        <tr><td colspan="10" class="sa-empty">No staff for this month.</td></tr>
+        {% endfor %}
+        <tr class="sa-none" hidden><td colspan="10" class="sa-empty">No staff match this filter.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div data-pane="grid" hidden style="overflow:auto;max-height:70vh">
+    <table class="sa-grid">
+      <thead><tr><th class="who">Staff</th>{% for d in days %}<th class="{% if d not in workset %}off{% endif %}"><a href="{% url 'safety:staff_attendance' %}?date={{ d|date:'Y-m-d' }}" style="color:inherit;text-decoration:none" title="Open {{ d|date:'l j F' }}">{{ d|date:"j" }}<small>{{ d|date:"D"|slice:":2" }}</small></a></th>{% endfor %}<th class="tot" style="color:var(--green)">P</th><th class="tot" style="color:var(--amber)">L</th><th class="tot" style="color:var(--red)">A</th><th class="tot" style="color:var(--blue)">Lv</th></tr></thead>
+      <tbody>
+        {% for r in rows %}
+        <tr data-name="{{ r.staff.full_name|lower }}" data-absent="{{ r.summary.absent }}" data-late="{{ r.summary.late }}" data-perfect="{% if r.summary.working_days and not r.summary.absent and not r.summary.late %}1{% endif %}">
+          <td class="who"><b>{{ r.staff.full_name }}</b></td>
+          {% for c in r.cells %}<td class="{% if c.off %}off{% endif %}" {% if c.tip %}title="{{ c.day|date:'D j M' }}: {{ c.tip }}"{% endif %}>{% if c.code %}<span class="sa-code {{ c.code }}">{{ c.code }}</span>{% endif %}</td>{% endfor %}
+          <td class="tot">{{ r.summary.present }}</td><td class="tot">{{ r.summary.late }}</td><td class="tot">{{ r.summary.absent }}</td><td class="tot">{{ r.summary.leave }}</td>
+        </tr>
+        {% endfor %}
+        <tr class="sa-none" hidden><td colspan="99" class="sa-empty">No staff match this filter.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="sa-foot sa-legend">
+    <span><i class="sa-code P">P</i> on time</span><span><i class="sa-code L">L</i> late</span><span><i class="sa-code A">A</i> absent</span>
+    <span><i class="sa-code Lv">Lv</i> approved leave</span><span><i class="sa-code V">V</i> weekend / holiday visit</span>
+    <span>Shaded days are days off. Hover a mark for the clock-in time; click a date to open that day.</span>
+  </div>
+</div>
+
+<script>
+(function () {
+  const q = document.getElementById('sa-q');
+  let filter = 'all', pane = 'summary';
+  const tests = {
+    all: () => true,
+    absent: r => +r.dataset.absent > 0,
+    late: r => +r.dataset.late > 0,
+    perfect: r => r.dataset.perfect === '1',
+  };
+  function apply() {
+    const term = q.value.trim().toLowerCase();
+    document.querySelectorAll('[data-pane]').forEach(p => {
+      p.hidden = p.dataset.pane !== pane;
+      let shown = 0;
+      p.querySelectorAll('tr[data-name]').forEach(r => {
+        const ok = tests[filter](r) && (!term || r.dataset.name.includes(term));
+        r.hidden = !ok; if (ok) shown++;
+      });
+      const none = p.querySelector('.sa-none');
+      if (none) none.hidden = shown > 0;
+    });
+  }
+  document.getElementById('sa-filters').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#sa-filters button').forEach(x => x.classList.toggle('on', x === b));
+    filter = b.dataset.f; apply();
+  });
+  document.getElementById('sa-tabs').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#sa-tabs button').forEach(x => x.classList.toggle('on', x === b));
+    pane = b.dataset.t; apply();
+    try { localStorage.setItem('saMonthPane', pane); } catch (err) {}
+  });
+  try { const saved = localStorage.getItem('saMonthPane'); if (saved === 'grid') document.querySelector('#sa-tabs [data-t="grid"]').click(); } catch (err) {}
+  q.addEventListener('input', apply);
+  apply();
+})();
+</script>
+{% endblock %}

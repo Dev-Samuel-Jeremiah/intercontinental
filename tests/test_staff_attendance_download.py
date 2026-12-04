@@ -103,3 +103,37 @@ class MonthFilterTests(StaffAttendanceDownloadTests):
         r = self.client.get(f'/safety/staff/attendance/download/?period=month&month={m}&format=xlsx',
                             HTTP_HOST=self.host(self.school))
         self.assertIn(f'staff_attendance_{self.monday:%B_%Y}.xlsx', r['Content-Disposition'])
+
+
+class MonthViewTests(StaffAttendanceDownloadTests):
+    """The register's Month view: totals, each person's month and the day-by-day grid, with sorting."""
+
+    def month(self, query=''):
+        return self.client.get(f'/safety/staff/attendance/?view=month&month={self.monday:%Y-%m}{query}',
+                               HTTP_HOST=self.host(self.school))
+
+    def test_the_month_view(self):
+        page = self.month()
+        self.assertEqual(page.status_code, 200)
+        self.assertContains(page, self.monday.strftime('%B'))
+        rows = {r['staff'].full_name: r for r in page.context['rows']}
+        tolu = rows['TOLU ADE']
+        self.assertEqual(tolu['summary']['late'], 1)
+        codes = {c['day']: c['code'] for c in tolu['cells']}
+        self.assertEqual((codes[self.monday], codes[self.monday + timedelta(days=1)],
+                          codes[self.monday + timedelta(days=2)]), ('P', 'L', 'Lv'))
+        self.assertGreaterEqual(page.context['totals']['late'], 1)
+        self.assertContains(page, f'format=xlsx')
+        self.assertContains(page, 'Daily register')
+
+    def test_sorting_and_a_future_month(self):
+        page = self.month('&sort=late')
+        self.assertEqual(page.context['rows'][0]['staff'].full_name, 'TOLU ADE')
+        future = (timezone.localdate().replace(day=1) + timedelta(days=40)).strftime('%Y-%m')
+        page = self.client.get(f'/safety/staff/attendance/?view=month&month={future}', HTTP_HOST=self.host(self.school))
+        self.assertEqual(page.context['first'], timezone.localdate().replace(day=1))     # this month instead
+
+    def test_the_day_view_links_to_the_month(self):
+        page = self.client.get('/safety/staff/attendance/', HTTP_HOST=self.host(self.school))
+        self.assertContains(page, 'view=month')
+        self.assertContains(page, 'Full month view')
