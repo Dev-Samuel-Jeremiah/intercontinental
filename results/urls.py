@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_assessment, views_history, views_release, views_tools
+from . import views, views_assessment, views_history, views_release, views_report_pdfs, views_tools
 
 app_name = 'results'
 
@@ -54,6 +54,8 @@ urlpatterns = [
     path('save-hos-remark/',       views.save_hos_remark,       name='save_hos_remark'),
     path('save-skill-assessment/', views.save_skill_assessment, name='save_skill_assessment'),
     path('attendance/',            views.manual_term_attendance, name='manual_term_attendance'),
+    path('report-pdfs/',           views_report_pdfs.report_pdfs, name='report_pdfs'),
+    path('report-pdfs/<int:pk>/',  views_report_pdfs.report_pdf_file, name='report_pdf_file'),
 
     # ── AI Comment endpoints ───────────────────────────────────────────
     # Single student — called from the result card page

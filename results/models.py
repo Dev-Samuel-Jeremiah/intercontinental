@@ -594,3 +594,37 @@ class ResultQuery(TenantModelMixin, models.Model):
 
     class Meta:
         ordering = ['-created_at']
+
+
+# ---------------------------------------------------------------------------
+# Teachers' own PDF reports (an early-years progress report, a written report…)
+# ---------------------------------------------------------------------------
+
+def _report_pdf_path(instance, filename):
+    import uuid
+    return f'results/{instance.tenant_id}/reports/{instance.student_id}-{instance.term_id}-{uuid.uuid4().hex[:10]}.pdf'
+
+
+class ReportDocument(TenantModelMixin, models.Model):
+    """A PDF report a teacher uploads for a learner's term. It is optional, and the family sees it only once the
+    teacher sends it (it can be taken back, replaced or removed)."""
+    student = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='report_documents')
+    term = models.ForeignKey(Term, on_delete=models.CASCADE, related_name='+')
+    session = models.ForeignKey(AcademicSession, on_delete=models.CASCADE, related_name='+')
+    title = models.CharField(max_length=120, default='Progress report')
+    file = models.FileField(upload_to=_report_pdf_path, storage=_private_storage, max_length=255)
+    original_name = models.CharField(max_length=200, blank=True)
+    size = models.PositiveIntegerField(default=0)
+    sent = models.BooleanField(default=False)
+    sent_at = models.DateTimeField(null=True, blank=True)
+    uploaded_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+    objects = TenantManager()
+
+    class Meta:
+        unique_together = ('student', 'term')
+        ordering = ['-term__start_date', '-created_at']
+
+    def __str__(self):
+        return f'{self.title} – {self.student} ({self.term})'

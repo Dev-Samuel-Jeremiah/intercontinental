@@ -25,10 +25,12 @@
     <div class="db-card c6">
       <div class="db-card-h"><div class="pr-kid"><span class="ph">{% if row.student.passport %}<img src="{{ row.student.passport.url }}" alt="">{% else %}{{ row.student.full_name|slice:":1"|upper }}{% endif %}</span>
         <div><h3 style="margin:0">{{ row.student.full_name }}</h3><span class="hint">{{ row.student.class_assigned.name|default:"No class" }}</span></div></div></div>
+      {% for d in row.pdfs %}<div class="db-row"><span class="ico"><i class="bi bi-file-earmark-pdf-fill"></i></span><div class="t"><b>{{ d.title }}</b><span>{{ d.term.name }} · {{ d.session.name }} · from the class teacher</span></div>
+        <span class="end" style="display:flex;gap:.4rem"><a class="db-tag acc" href="{% url 'results:report_pdf_file' d.pk %}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> View</a><a class="db-tag acc" href="{% url 'results:report_pdf_file' d.pk %}?download=1"><i class="bi bi-download"></i> Download</a></span></div>{% endfor %}
       {% if row.periods %}
         {% with p=row.periods.0 %}<a class="pr-open" href="{% url 'results:result_detail' row.student.id p.session_id p.term_id %}"><i class="bi bi-eye-fill"></i> Open {{ p.term_name }} {{ p.session_name }} report card</a>{% endwith %}
         {% for p in row.periods %}<a class="db-row" href="{% url 'results:result_detail' row.student.id p.session_id p.term_id %}"><span class="ico"><i class="bi bi-file-earmark-text"></i></span><div class="t"><b>{{ p.term_name }} report card</b><span>{{ p.session_name }}</span></div><span class="end"><i class="bi bi-chevron-right"></i></span></a>{% endfor %}
-      {% else %}
+      {% elif not row.pdfs %}
         <div class="db-empty"><i class="bi bi-hourglass-split"></i>No report card has been published for {{ row.student.full_name }} yet. You will see it here as soon as the school publishes it.</div>
       {% endif %}
     </div>

@@ -1,0 +1,117 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Report PDFs{% endblock %}
+{% block content %}
+{% include "dashboard/_dash.html" %}
+<style>
+  .rp-filters{display:flex;gap:.6rem;flex-wrap:wrap;align-items:flex-end;padding:1rem 1.2rem}
+  .rp-filters label{display:flex;flex-direction:column;gap:.3rem;font-size:.68rem;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--slate)}
+  .rp-filters select,.rp-up input[type=text]{background:var(--surface2);border:1px solid var(--rim2);color:var(--white);border-radius:10px;padding:.55rem .75rem;font:inherit;font-size:.86rem;color-scheme:dark;min-width:200px}
+  .rp-drop{display:block;width:auto;box-sizing:border-box;margin:1rem 1.2rem 1rem;border:2px dashed var(--accbd);border-radius:18px;padding:1.4rem;text-align:center;background:var(--accdim);cursor:pointer;transition:background .15s}
+  .rp-drop.over{background:rgba(251,146,60,.22)}
+  .rp-drop i{display:block;font-size:2rem;color:var(--acc2);background:none;border:0;width:auto;height:auto;box-shadow:none}
+  .rp-drop small{display:block;max-width:640px;margin:0 auto}
+  .rp-drop b{display:block;margin:.4rem 0 .2rem;color:var(--white)}
+  .rp-drop small{color:var(--slate2)}
+  .rp-up{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;padding:0 1.2rem 1.2rem}
+  .rp-up label.chk{display:inline-flex;gap:.45rem;align-items:center;font-size:.86rem;color:var(--white)}
+  .rp-table{width:100%;border-collapse:collapse;font-size:.86rem}
+  .rp-table th{text-align:left;padding:.7rem 1.2rem;font-size:.64rem;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:var(--slate);border-bottom:1px solid var(--rim2)}
+  .rp-table td{padding:.7rem 1.2rem;border-bottom:1px solid var(--rim);color:var(--white);vertical-align:middle}
+  .rp-acts{display:flex;gap:.4rem;flex-wrap:wrap;justify-content:flex-end}
+  .rp-acts form{display:inline}
+  .rp-mini{display:inline-flex;align-items:center;gap:.35rem;padding:.38rem .7rem;border-radius:9px;font-size:.76rem;font-weight:600;border:1px solid var(--rim2);
+    background:var(--surface2);color:var(--slate2);cursor:pointer;font-family:inherit;text-decoration:none}
+  .rp-mini:hover{color:var(--white)}
+  .rp-mini.go{background:linear-gradient(150deg,var(--acc2),var(--acc));color:#0a1f44;border-color:transparent}
+  .rp-mini.red{color:var(--red)}
+  .rp-file{display:none}
+  .rp-chip{display:inline-flex;align-items:center;gap:.3rem;padding:.2rem .6rem;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid}
+  .rp-chip.sent{color:var(--green);background:var(--green-dim);border-color:var(--green-border)}
+  .rp-chip.wait{color:var(--amber);background:var(--amber-dim);border-color:var(--amber-border)}
+  .rp-chip.none{color:var(--slate);border-color:var(--rim2)}
+  @media(max-width:760px){.rp-table thead{display:none}.rp-table,.rp-table tbody,.rp-table tr,.rp-table td{display:block;width:100%}
+    .rp-table tr{border-bottom:1px solid var(--rim);padding:.4rem 0}.rp-table td{border:0;padding:.3rem 1rem}.rp-acts{justify-content:flex-start}}
+</style>
+<div class="db" style="--acc:#fb923c;--acc2:#fdba74;--accdim:rgba(251,146,60,.13);--accbd:rgba(251,146,60,.42)">
+  <section class="db-hero">
+    <div class="db-hero-row">
+      <div class="db-hello"><span class="db-avatar"><i class="bi bi-file-earmark-pdf-fill"></i></span>
+        <div><div class="db-eyebrow">Results · Optional</div><h1>Report <em>PDFs</em></h1>
+          <p>Upload a learner's own PDF report (for example an early-years progress report). It is only shown to the family when you send it; they see it beside View results.</p></div></div>
+    </div>
+  </section>
+
+  <div class="db-card c12">
+    <form method="get" class="rp-filters">
+      <label>Class<select name="class" onchange="this.form.submit()"><option value="">— Choose a class —</option>
+        {% for c in classes %}<option value="{{ c.pk }}" {% if school_class and c.pk == school_class.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></label>
+      <label>Term<select name="term" onchange="this.form.submit()">
+        {% for t in terms %}<option value="{{ t.pk }}" {% if term and t.pk == term.pk %}selected{% endif %}>{{ t.name }}{% if t.session %} · {{ t.session.name }}{% endif %}{% if t.is_active %} (current){% endif %}</option>{% endfor %}</select></label>
+    </form>
+  </div>
+
+  {% if school_class and term %}
+  <div class="db-card c12">
+    <div class="db-card-h"><h3><i class="bi bi-cloud-arrow-up"></i> Upload reports for {{ school_class.name }} · {{ term.name }}</h3></div>
+    <form method="post" enctype="multipart/form-data" id="rpMany">{% csrf_token %}
+      <input type="hidden" name="action" value="upload_many"><input type="hidden" name="class" value="{{ school_class.pk }}"><input type="hidden" name="term" value="{{ term.pk }}">
+      <div class="rp-drop" id="rpDrop" role="button" tabindex="0"><i class="bi bi-files"></i><b>Drop the PDFs here, or tap to choose them</b>
+        <small>Several at once is fine: each file goes to the learner whose name is in the file name (e.g. "Fatima_Abdul_Malik_Sani_Progress_Report.pdf"). PDF only, up to 10 MB each.</small></div>
+      <input class="rp-file" type="file" name="files" accept="application/pdf,.pdf" multiple id="rpFiles">
+      <div class="rp-up">
+        <input type="text" name="title" placeholder="Report name (optional): Progress report" maxlength="120">
+        <label class="chk"><input type="checkbox" name="send" value="1"> Send to the families now</label>
+        <span id="rpPicked" class="hint"></span>
+        <button class="db-btn pri" type="submit"><i class="bi bi-upload"></i> Upload</button>
+      </div>
+    </form>
+  </div>
+
+  <div class="db-card c12">
+    <div class="db-card-h"><h3><i class="bi bi-people"></i> Learners</h3>
+      <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap"><span class="hint">{{ uploaded }} uploaded · {{ sent }} sent</span>
+        {% if unsent %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="send_all"><input type="hidden" name="class" value="{{ school_class.pk }}"><input type="hidden" name="term" value="{{ term.pk }}">
+          <button class="rp-mini go" onclick="return confirm('Send all {{ unsent }} unsent report{{ unsent|pluralize }} to the families?')"><i class="bi bi-send"></i> Send all {{ unsent }} unsent</button></form>{% endif %}</div></div>
+    <div style="overflow-x:auto"><table class="rp-table">
+      <thead><tr><th>Learner</th><th>Report</th><th>Status</th><th style="text-align:right">Actions</th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+        <tr>
+          <td><b>{{ r.student.full_name }}</b><div class="hint">{{ r.student.admission_number }}</div></td>
+          <td>{% if r.doc %}<a href="{% url 'results:report_pdf_file' r.doc.pk %}" target="_blank" rel="noopener" style="color:var(--acc2)"><i class="bi bi-file-earmark-pdf"></i> {{ r.doc.title }}</a>
+              <div class="hint">{{ r.doc.original_name|truncatechars:40 }} · {{ r.doc.size|filesizeformat }}</div>{% else %}<span class="hint">—</span>{% endif %}</td>
+          <td>{% if not r.doc %}<span class="rp-chip none">No report</span>{% elif r.doc.sent %}<span class="rp-chip sent"><i class="bi bi-check2"></i> Sent {{ r.doc.sent_at|date:"j M" }}</span>{% else %}<span class="rp-chip wait"><i class="bi bi-hourglass"></i> Not sent</span>{% endif %}</td>
+          <td><div class="rp-acts">
+            <form method="post" enctype="multipart/form-data">{% csrf_token %}<input type="hidden" name="action" value="upload_one"><input type="hidden" name="class" value="{{ school_class.pk }}"><input type="hidden" name="term" value="{{ term.pk }}"><input type="hidden" name="student" value="{{ r.student.pk }}">
+              <label class="rp-mini"><i class="bi bi-upload"></i> {% if r.doc %}Replace{% else %}Upload{% endif %}<input class="rp-file" type="file" name="file" accept="application/pdf,.pdf" onchange="this.form.submit()"></label></form>
+            {% if r.doc %}
+              {% if r.doc.sent %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="take_back"><input type="hidden" name="doc" value="{{ r.doc.pk }}"><input type="hidden" name="class" value="{{ school_class.pk }}"><input type="hidden" name="term" value="{{ term.pk }}"><button class="rp-mini" title="Stop showing it to the family"><i class="bi bi-eye-slash"></i> Unsend</button></form>
+              {% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="send"><input type="hidden" name="doc" value="{{ r.doc.pk }}"><input type="hidden" name="class" value="{{ school_class.pk }}"><input type="hidden" name="term" value="{{ term.pk }}"><button class="rp-mini go"><i class="bi bi-send"></i> Send</button></form>{% endif %}
+              <form method="post">{% csrf_token %}<input type="hidden" name="action" value="remove"><input type="hidden" name="doc" value="{{ r.doc.pk }}"><input type="hidden" name="class" value="{{ school_class.pk }}"><input type="hidden" name="term" value="{{ term.pk }}"><button class="rp-mini red" onclick="return confirm('Remove this report?')" title="Remove"><i class="bi bi-trash"></i></button></form>
+            {% endif %}
+          </div></td>
+        </tr>
+      {% empty %}
+        <tr><td colspan="4"><div class="db-empty">No learners in this class.</div></td></tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  {% else %}
+  <div class="db-card c12"><div class="db-empty"><i class="bi bi-arrow-up"></i>Choose a class to upload reports.</div></div>
+  {% endif %}
+</div>
+<script>
+(function () {
+  const drop = document.getElementById('rpDrop'), input = document.getElementById('rpFiles'), picked = document.getElementById('rpPicked');
+  if (!drop) return;
+  const show = () => { picked.textContent = input.files.length ? input.files.length + ' file' + (input.files.length > 1 ? 's' : '') + ' chosen' : ''; };
+  input.addEventListener('change', show);
+  drop.addEventListener('click', () => input.click());
+  drop.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); input.click(); } });
+  ['dragenter', 'dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('over'); }));
+  ['dragleave', 'drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('over'); }));
+  drop.addEventListener('drop', ev => { if (ev.dataTransfer.files.length) { input.files = ev.dataTransfer.files; show(); } });
+})();
+</script>
+{% endblock %}

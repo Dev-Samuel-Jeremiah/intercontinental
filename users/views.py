@@ -47,6 +47,7 @@ from users.models import (
 
 # Results app
 from results.models import (
+    ReportDocument,
     TermResult,
     SessionResult,
     TeacherRemark,
@@ -463,6 +464,8 @@ def parent_dashboard(request):
         "unread_announcements_count": unread_announcements_count,
         "now": now,
         "result_periods": parent_result_periods,
+        "report_pdf": (ReportDocument.objects.filter(student=student, sent=True).select_related('term')
+                       .order_by('-term__start_date', '-sent_at').first() if student else None),
         "active_session": active_session,
         "active_term": active_term,
     }

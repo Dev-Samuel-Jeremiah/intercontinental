@@ -89,6 +89,13 @@ def _term_attendance(user, tenant, staff):
     return getattr(staff, 'can_mark_attendance', False) or _has_classes(user, tenant, staff)
 
 
+def _report_pdfs(user, tenant, staff):
+    """Report PDFs: teachers of a class, and those who see every class's results."""
+    from results.views import _report_classes
+    own = _report_classes(user)
+    return own is None or bool(own)
+
+
 def _store_keeper(user, tenant, staff):
     from facilities.services import is_store
     return is_store(user, tenant)
@@ -103,6 +110,7 @@ def _maintenance(user, tenant, staff):
 NEEDS_JOB = {
     'users:attendance_home': _takes_registers,
     'results:manual_term_attendance': _term_attendance,
+    'results:report_pdfs': _report_pdfs,
     'teaching:class_dashboard': _form_teacher,
     'teaching:my_classes': _has_classes, 'results:manual_score_entry': _enters_scores, 'results:cbt_scores_reference': _enters_scores,
     'results:broadsheet': _broadsheet,

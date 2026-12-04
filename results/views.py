@@ -1330,7 +1330,9 @@ def parent_view_results(request):
     chosen = request.GET.get('student', '')
     if chosen.isdigit() and any(c.pk == int(chosen) for c in children):
         children = [c for c in children if c.pk == int(chosen)] + [c for c in children if c.pk != int(chosen)]
-    rows = [{'student': c, 'periods': _published_periods(c)} for c in children]
+    from .report_pdfs import for_family
+    pdfs = for_family(children)
+    rows = [{'student': c, 'periods': _published_periods(c), 'pdfs': pdfs.get(c.pk, [])} for c in children]
     return render(request, 'parents/results.html', {'rows': rows})
 
 
