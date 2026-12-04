@@ -245,3 +245,20 @@ class OwnClassesTests(_Base):
         self.client.force_login(self.admin)
         page = self.client.get('/results/manual-scores/', HTTP_HOST=self.h)
         self.assertEqual({c.name for c in page.context['classes']}, {'JSS 1', 'JSS 2'})
+
+    def test_term_attendance_for_my_classes_only(self):
+        from results.models import StudentTermAttendance
+        page = self.client.get('/results/attendance/', HTTP_HOST=self.h)
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual([c.name for c in page.context['classes']], ['JSS 1'])
+        q = f'?class={self.jss1.pk}&term={self.term.pk}&session={self.now.pk}'
+        self.client.post('/results/attendance/' + q, {'class': self.jss1.pk, 'term': self.term.pk,
+                                                       'session': self.now.pk, f'days_{self.ada.pk}': '60'},
+                         HTTP_HOST=self.h)
+        q2 = f'?class={self.jss2.pk}&term={self.term.pk}&session={self.now.pk}'
+        self.client.post('/results/attendance/' + q2, {'class': self.jss2.pk, 'term': self.term.pk,
+                                                        'session': self.now.pk, f'days_{self.cy.pk}': '60'},
+                         HTTP_HOST=self.h)
+        set_current_tenant(self.school)
+        self.assertEqual(StudentTermAttendance.objects.get(student=self.ada).days_present, 60)
+        self.assertFalse(StudentTermAttendance.objects.filter(student=self.cy).exists())    # not their class

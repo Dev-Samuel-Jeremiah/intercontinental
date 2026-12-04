@@ -25,7 +25,7 @@ NEEDS_SWITCH = {
     'cbt:cbt_create_exam': 'can_manage_exams', 'cbt:admin_exam_list': 'can_manage_exams',
     'cbt:timetables': 'can_manage_exams', 'cbt:halls': 'can_manage_exams', 'cbt:questions_overview': 'can_manage_exams',
     'results:bundles': 'can_view_all_results',
-    'results:manual_term_attendance': 'can_mark_attendance', 'idcards:gate_scan_log': 'can_mark_attendance',
+    'idcards:gate_scan_log': 'can_mark_attendance',
     'safety:pickup_desk': 'can_mark_attendance',
     'idcards:id_card_directory': 'can_manage_students', 'idcards:bulk_print_cards': 'can_manage_students',
 }
@@ -83,6 +83,12 @@ def _takes_registers(user, tenant, staff):
     return getattr(staff, 'can_mark_attendance', False) or _form_teacher(user, tenant, staff)
 
 
+def _term_attendance(user, tenant, staff):
+    """Term attendance (days present on the report): with the "Mark attendance" switch (every class), or as a
+    teacher of a class (their own classes)."""
+    return getattr(staff, 'can_mark_attendance', False) or _has_classes(user, tenant, staff)
+
+
 def _store_keeper(user, tenant, staff):
     from facilities.services import is_store
     return is_store(user, tenant)
@@ -96,6 +102,7 @@ def _maintenance(user, tenant, staff):
 # Links that depend on the person's job at the school
 NEEDS_JOB = {
     'users:attendance_home': _takes_registers,
+    'results:manual_term_attendance': _term_attendance,
     'teaching:class_dashboard': _form_teacher,
     'teaching:my_classes': _has_classes, 'results:manual_score_entry': _enters_scores, 'results:cbt_scores_reference': _enters_scores,
     'results:broadsheet': _broadsheet,

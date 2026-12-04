@@ -1698,9 +1698,12 @@ def manual_term_attendance(request):
     Supports both GET (display) and POST (save).
     Auto-detects active term/session; also allows manual filter.
     """
-    # 🔐 PERMISSION CHECK
-    if not _can_mark_attendance(request.user):
-        messages.error(request, "You do not have permission to manage attendance.")
+    # 🔐 PERMISSION CHECK: every class with the "Mark attendance" switch (and for the school's leaders);
+    # every other teacher for the classes they teach or are form teacher of
+    own = None if _can_mark_attendance(request.user) else _report_classes(request.user)
+    if own is not None and not own:
+        messages.error(request, "No class is assigned to you yet. Ask the administrator to assign your classes "
+                                "in Subject Assignment or make you a form teacher.")
         return redirect('dashboard:router')
 
     from django.contrib import messages as django_messages
@@ -1708,6 +1711,8 @@ def manual_term_attendance(request):
     terms    = Term.objects.all().order_by('-start_date')
     sessions = AcademicSession.objects.all().order_by('-start_date')
     classes  = Class.objects.all().order_by('name')
+    if own is not None:
+        classes = classes.filter(pk__in=own)
 
     active_term    = get_active_term()
     active_session = get_active_session()
@@ -1718,7 +1723,7 @@ def manual_term_attendance(request):
 
     selected_term    = Term.objects.filter(id=selected_term_id).first()    if selected_term_id    else None
     selected_session = AcademicSession.objects.filter(id=selected_session_id).first() if selected_session_id else None
-    selected_class   = Class.objects.filter(id=selected_class_id).first()  if selected_class_id   else None
+    selected_class   = classes.filter(id=selected_class_id).first() if str(selected_class_id).isdigit() else None
 
     students = []
     attendance_map = {}
