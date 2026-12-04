@@ -113,9 +113,25 @@ class ParentResultsLinkTests(TenantTestCase):
         self.client.force_login(parent)
         r = self.client.get('/results/term/', HTTP_HOST=self.host(school), follow=True)
         self.assertEqual(r.status_code, 200)
-        self.assertEqual(r.redirect_chain[-1][0], '/parent/dashboard/')
+        self.assertEqual(r.redirect_chain[-1][0], '/results/dashboard/')        # the parent's Results page
+        self.assertContains(r, 'KID ONE')
+        self.assertContains(r, 'No report card has been published for KID ONE yet')
+        # a published report card can be opened from it
+        from datetime import date
+        from academics.models import AcademicSession, Term
+        from results.models import TermResult
+        from users.models import ClassSubject, Subject
+        set_current_tenant(school)
+        session = AcademicSession.objects.create(tenant=school, name='2026/2027', is_active=True)
+        term = Term.objects.create(tenant=school, name='1st Term', session=session, is_active=True,
+                                   start_date=date(2026, 9, 1))
+        maths = Subject.objects.create(tenant=school, name='Maths')
+        ClassSubject.objects.create(tenant=school, school_class=kid.class_assigned, subject=maths)
+        TermResult.objects.create(tenant=school, student=kid, class_assigned=kid.class_assigned, subject=maths,
+                                  term=term, session=session, exam_score=50, published=True)
         r = self.client.get(f'/results/dashboard/?student={kid.pk}', HTTP_HOST=self.host(school))
-        self.assertEqual(r['Location'], f'/parent/dashboard/?student={kid.pk}')
+        self.assertContains(r, f'/results/results/{kid.pk}/{session.pk}/{term.pk}/')
+        self.assertContains(r, 'Open 1st Term 2026/2027 report card')
 
 
 class TeacherCbtScoresTests(MyClassesTests):

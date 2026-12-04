@@ -1,0 +1,40 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Results{% endblock %}
+{% block content %}
+{% include "dashboard/_dash.html" %}
+<style>
+  .pr-kid{display:flex;gap:.85rem;align-items:center}
+  .pr-kid .ph{width:48px;height:48px;border-radius:15px;display:grid;place-items:center;font-weight:700;color:#0a1f44;overflow:hidden;flex-shrink:0;
+    background:linear-gradient(150deg,var(--acc2),var(--acc))}
+  .pr-kid .ph img{width:100%;height:100%;object-fit:cover}
+  .pr-open{display:inline-flex;align-items:center;gap:.45rem;margin:.2rem 1.1rem 1rem;padding:.7rem 1.1rem;border-radius:14px;font-weight:700;
+    text-decoration:none;color:#0a1f44;background:linear-gradient(150deg,var(--acc2),var(--acc))}
+</style>
+<div class="db" style="--acc:#fb923c;--acc2:#fdba74;--accdim:rgba(251,146,60,.13);--accbd:rgba(251,146,60,.42)">
+  <section class="db-hero">
+    <div class="db-hero-row">
+      <div class="db-hello"><span class="db-avatar"><i class="bi bi-file-earmark-text"></i></span>
+        <div><div class="db-eyebrow">Parent · Results</div><h1>Report <em>cards</em></h1>
+          <p>Tap a term to open your child's report card. You can print it or save it as a PDF from there.</p></div></div>
+      <div class="db-actions"><a class="db-btn" href="{% url 'users:parent_dashboard' %}"><i class="bi bi-arrow-left"></i> Back to dashboard</a></div>
+    </div>
+  </section>
+
+  <div class="db-grid">
+    {% for row in rows %}
+    <div class="db-card c6">
+      <div class="db-card-h"><div class="pr-kid"><span class="ph">{% if row.student.passport %}<img src="{{ row.student.passport.url }}" alt="">{% else %}{{ row.student.full_name|slice:":1"|upper }}{% endif %}</span>
+        <div><h3 style="margin:0">{{ row.student.full_name }}</h3><span class="hint">{{ row.student.class_assigned.name|default:"No class" }}</span></div></div></div>
+      {% if row.periods %}
+        {% with p=row.periods.0 %}<a class="pr-open" href="{% url 'results:result_detail' row.student.id p.session_id p.term_id %}"><i class="bi bi-eye-fill"></i> Open {{ p.term_name }} {{ p.session_name }} report card</a>{% endwith %}
+        {% for p in row.periods %}<a class="db-row" href="{% url 'results:result_detail' row.student.id p.session_id p.term_id %}"><span class="ico"><i class="bi bi-file-earmark-text"></i></span><div class="t"><b>{{ p.term_name }} report card</b><span>{{ p.session_name }}</span></div><span class="end"><i class="bi bi-chevron-right"></i></span></a>{% endfor %}
+      {% else %}
+        <div class="db-empty"><i class="bi bi-hourglass-split"></i>No report card has been published for {{ row.student.full_name }} yet. You will see it here as soon as the school publishes it.</div>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="db-card c12"><div class="db-empty"><i class="bi bi-people"></i>No child is linked to this account. Please contact the school office.</div></div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

@@ -1325,10 +1325,28 @@ def parent_view_results(request):
     """
     if not getattr(request.user, 'is_parent', False):
         return redirect('results:my_results' if getattr(request.user, 'student', None) else 'dashboard:router')
-    from django.urls import reverse
-    url = reverse('users:parent_dashboard')
-    child = request.GET.get('student', '')
-    return redirect(f'{url}?student={child}' if child.isdigit() else url)
+    from users.views_achievements import _parent_children
+    children = list(_parent_children(request))
+    chosen = request.GET.get('student', '')
+    if chosen.isdigit() and any(c.pk == int(chosen) for c in children):
+        children = [c for c in children if c.pk == int(chosen)] + [c for c in children if c.pk != int(chosen)]
+    rows = [{'student': c, 'periods': _published_periods(c)} for c in children]
+    return render(request, 'parents/results.html', {'rows': rows})
+
+
+def _published_periods(student):
+    """The terms with a published report card for this learner, newest first."""
+    subjects = ClassSubject.objects.filter(school_class=student.class_assigned).values_list('subject_id', flat=True)
+    rows = (TermResult.objects.filter(student=student, published=True, subject_id__in=subjects)
+            .values('session_id', 'session__name', 'term_id', 'term__name', 'term__start_date')
+            .distinct().order_by('-session__name', '-term__start_date'))
+    out, seen = [], set()
+    for r in rows:
+        if (r['session_id'], r['term_id']) not in seen:
+            seen.add((r['session_id'], r['term_id']))
+            out.append({'session_id': r['session_id'], 'session_name': r['session__name'],
+                        'term_id': r['term_id'], 'term_name': r['term__name']})
+    return out
 
 
 # ---------------------------------------------------------------------------
