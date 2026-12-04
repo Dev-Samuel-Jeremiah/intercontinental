@@ -200,3 +200,29 @@ class AskMeTests(TenantTestCase):
                                                 'answer': 'In the school hall', 'audience': 'all'}, HTTP_HOST=h)
         set_current_tenant(self.school)
         self.assertTrue(HelpAnswer.objects.filter(question='Where does the PTA meet?').exists())
+
+
+class NewGuidesTests(AskMeTests):
+    """The guides for the newer features answer the way people ask."""
+
+    def test_new_features_are_answered(self):
+        cases = [
+            (self.u_tolu, 'How can i upload report PDF', 'report_pdfs'),
+            (self.u_tolu, 'how do i tick skills and behaviour', 'skills_behaviour'),
+            (self.admin, 'how do I see staff attendance for the month', 'staff_attendance_month'),
+            (self.admin, 'head teacher remark on results', 'head_remarks'),
+            (self.parent, 'download progress report', 'parent_report_pdf'),
+            (self.parent, 'view my child result', 'parent_results'),
+            (self.admin, 'record a sick bay visit', 'sick_bay'),
+            (self.admin, 'send emergency message school closure', 'emergency_broadcast'),
+            (self.admin, 'teach ask me an answer', 'ask_me_answers'),
+            (self.student, 'practice quiz', 'quiz_centre'),
+        ]
+        for user, question, guide in cases:
+            a = self.ask(user, question)
+            self.assertEqual((a['status'], a['guide']), ('answer', guide), question)
+
+    def test_report_pdfs_answer_names_the_buttons(self):
+        a = self.ask(self.u_tolu, 'How can i upload report PDF')
+        self.assertIn('**Academics › Results › Report PDFs**', a['text'])
+        self.assertIn('Send all unsent', a['text'])

@@ -47,6 +47,9 @@ GUIDES = [
                  'Click **Save All Scores**. You can come back and change them until the scores are approved.',
                  'When the whole sheet is done, click **Submit for review** so it can be approved.'],
           tips=['Scores from CBT exams fill in by themselves and show a 🔒 — they cannot be typed over.',
+                'Press **Enter** or the arrow keys to move to the next learner’s box in the same column.',
+                'Every learner shows **Not Offering**? Click **All Offering** and the score boxes appear; then save.',
+                'You see only the classes and subjects assigned to you in Subject Assignment.',
                 'Classes set to “exam only” have one exam column out of 100 and no CA.',
                 'If the page says the deadline has passed, ask the administrator to reopen score entry.'],
           then=['upload_scores', 'view_broadsheet', 'class_remarks']),
@@ -105,7 +108,8 @@ GUIDES = [
           who=('admin', 'form_teacher', 'teacher'), owner=EXAMS,
           steps=['Open [[results:manual_term_attendance]].', 'Choose the **Class**, **Term** and **Session**.',
                  'Type each student’s attendance for the term, then click **Save Attendance**.'],
-          tips=['If the class register is taken daily, these numbers can come from the register itself.']),
+          tips=['Teachers see the classes they teach or are form teacher of; administrators see every class.',
+                'If the class register is taken daily, these numbers can come from the register itself.']),
     Guide('result_query', 'Answer questions parents ask about scores', ['results:queries'],
           ask=['parent query about score', 'questions about results', 'complaint about score'],
           who=('admin', 'teacher', 'leader'), owner=EXAMS,
@@ -362,7 +366,8 @@ GUIDES = [
           steps=['Open [[safety:phone_clock]] on your phone at school.',
                  'Allow location (and the camera if your school asks for a selfie) and tap the clock button.',
                  'Do the same when you leave to clock out.'],
-          tips=['You can also scan the staff clock-in QR code at the gate, or your ID card at the scanner.']),
+          tips=['Turn on your phone’s **Location** (and **Precise location**) first; if it is off, the page shows how.',
+                'You can also scan the staff clock-in QR code at the gate, or your ID card at the scanner.']),
     Guide('request_leave', 'Request leave', ['safety:staff_leave'],
           ask=['request leave', 'apply for leave', 'sick leave', 'permission to be absent', 'day off'],
           who=('staff',), owner=ADMIN,
@@ -488,8 +493,9 @@ GUIDES = [
     Guide('staff_attendance', 'See staff attendance today', ['safety:staff_attendance'],
           ask=['staff attendance', 'who is late', 'teachers absent today', 'staff register'],
           who=('admin', 'leader'), owner=ADMIN,
-          steps=['Open [[safety:staff_attendance]].', 'Today’s list shows who is in, late, absent or on leave.'],
-          then=['download_staff_attendance']),
+          steps=['Open [[safety:staff_attendance]].', 'Today’s list shows who is in, late, absent or on leave. Use the '
+                 'arrows or the date box for another day.', 'Click **Month** at the top for a whole month.'],
+          then=['staff_attendance_month', 'download_staff_attendance']),
     Guide('download_staff_attendance', 'Download staff attendance for salaries', ['safety:staff_attendance_download',
                                                                                     'safety:staff_attendance'],
           ask=['download staff attendance', 'staff attendance for salary', 'monthly staff attendance', 'attendance report staff'],
@@ -627,12 +633,16 @@ GUIDES = [
           tips=['If you are in danger now, tell the nearest teacher straight away.']),
 
     # ─── Parents ──────────────────────────────────────────────────────────────
-    Guide('parent_results', 'See my child’s results', ['results:term_results'],
+    Guide('parent_results', 'See my child’s results', ['results:dashboard'],
           ask=['my child result', 'check result', 'view result', 'report card', 'child scores'],
           who=('parent',), owner='the school office',
-          steps=['Open [[results:term_results]].', 'Choose your child and the term.',
-                 'Click **Download PDF** or **Print Result**. **Ask about a score** sends a question to the school.'],
-          tips=['If a result is not there yet, the school has not published it.']),
+          steps=['On your dashboard, click **View results** (or open [[results:dashboard]]).',
+                 'Under your child, click **Open … report card** for the latest term, or choose an earlier term below it.',
+                 'On the report card, click **Download PDF** or **Print Result**. **Ask about a score** sends a question '
+                 'to the school.'],
+          tips=['If a result is not there yet, the school has not published it.',
+                'A PDF report from the class teacher, when sent, is listed under your child too.'],
+          then=['parent_report_pdf']),
     Guide('pay_fees', 'Pay school fees', ['finance:parent_wallet'],
           ask=['pay fees', 'pay school fees', 'fund wallet', 'payment', 'how much do i owe', 'bank transfer'],
           who=('parent',), owner=ACCOUNTS,
@@ -650,6 +660,9 @@ GUIDES = [
           steps=['Open [[timetable:parent_meetings]].', 'Choose a free time with the teacher and book it.']),
 ]
 
+from .guides_more import MORE  # noqa: E402  (the newer guides; they import Guide from here)
+GUIDES += MORE
+
 BY_ID = {g.id: g for g in GUIDES}
 
 # The questions offered when Ask Me opens, per kind of user (guide ids)
@@ -661,10 +674,10 @@ STARTERS = {
     'qa': ['review_lesson_plans', 'observe_lesson', 'open_day_reports', 'qa_reports'],
     'hod': ['review_progress', 'qa_reports', 'review_lesson_plans', 'book_inspection'],
     'form_teacher': ['take_register', 'class_remarks', 'message_class_parents'],
-    'teacher': ['enter_scores', 'write_lesson_plan', 'progress_reports', 'teacher_kpis', 'start_lesson_qr'],
+    'teacher': ['enter_scores', 'write_lesson_plan', 'progress_reports', 'report_pdfs', 'start_lesson_qr'],
     'staff': ['clock_in', 'request_leave', 'change_password'],
     'student': ['student_results', 'student_exams', 'student_online_class', 'student_homework'],
-    'parent': ['parent_results', 'pay_fees', 'parent_progress', 'parent_online_class'],
+    'parent': ['parent_results', 'parent_report_pdf', 'pay_fees', 'parent_progress'],
 }
 
 # Who to ask, by where a page sits (when the guide does not say)
