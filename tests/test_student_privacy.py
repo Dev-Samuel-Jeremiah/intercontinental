@@ -89,9 +89,11 @@ class ResultSheetTests(Base):
                                       f'&session_id={self.session.id}')
         self.assertEqual(page.status_code, 403)
 
-    def test_staff_still_see_any_student(self):
-        page = self.get(self.teacher, self.sheet(self.other))
+    def test_the_administrator_still_sees_any_student(self):
+        page = self.get(self.admin, self.sheet(self.other))
         self.assertContains(page, 'AISHA ABUBAKAR')
+        # a teacher sees only the learners of the classes they teach (this one teaches none)
+        self.assertNotContains(self.get(self.teacher, self.sheet(self.other)), 'AISHA ABUBAKAR')
 
 
 class DashboardAndToolTests(Base):
