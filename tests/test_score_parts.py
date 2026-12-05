@@ -169,7 +169,7 @@ class ScorePartsTests(TenantTestCase):
         set_current_tenant(self.school)
         self.assertFalse(darun.classes.exists())
         sections.forget()
-        self.assertIsNone(sections.section_of(dn))
+        self.assertIsNone(sections.section_of(dn.pk))       # looked up afresh
         # several classes and staff put in a section at once from the Sections page (ticked boxes)
         r = self.client.post('/account/sections/', {'action': 'assign', 'campus': darun.pk,
                                                      'classes': [dn.pk, self.jss.pk], 'staff': [teacher.pk]},
