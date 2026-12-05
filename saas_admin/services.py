@@ -807,6 +807,10 @@ def campus_summary(tenant):
 
 def campus_class_ids(request):
     """Class ids for the campus picked in the session (None = all campuses)."""
+    from results.sections import section_class_ids
+    mine = section_class_ids(request.user)
+    if mine is not None:                      # a section's own head/staff: always their section
+        return list(mine)
     cid = request.session.get('campus_id')
     if not cid:
         return None

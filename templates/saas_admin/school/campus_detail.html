@@ -140,5 +140,32 @@
   </form>
 </div>
 {% endif %}
+{% elif tab == 'dates' %}
+<form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="dates_save"><input type="hidden" name="tab" value="dates">
+  <h3 style="margin:0 0 .3rem">{{ c.name }}’s own term dates</h3>
+  <p class="hint" style="margin:0 0 .8rem">Leave a box empty to use the school’s date. Report sheets of this section show these: days the school opened and when next term begins; the register counts days from these dates.</p>
+  <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>Term</th><th>Starts</th><th>Ends</th><th class="num">Days opened</th><th>Next term begins</th></tr></thead><tbody>
+  {% for r in date_rows %}<tr><td class="name">{{ r.term.name }} · {{ r.term.session.name }}<input type="hidden" name="term_id" value="{{ r.term.pk }}"><br><small class="hint">School: {{ r.term.start_date|date:"j M"|default:"—" }} – {{ r.term.end_date|date:"j M Y"|default:"—" }} · {{ r.term.number_of_school_days|default:"—" }} days</small></td>
+    <td><input type="date" name="starts_{{ r.term.pk }}" value="{{ r.own.starts_on|date:'Y-m-d' }}"></td>
+    <td><input type="date" name="ends_{{ r.term.pk }}" value="{{ r.own.ends_on|date:'Y-m-d' }}"></td>
+    <td><input type="number" min="0" max="200" name="days_{{ r.term.pk }}" value="{{ r.own.school_days|default_if_none:'' }}" style="max-width:90px"></td>
+    <td><input type="date" name="next_{{ r.term.pk }}" value="{{ r.own.next_term_begins|date:'Y-m-d' }}"></td></tr>{% endfor %}
+  </tbody></table></div>
+  <button class="fin-btn fin-btn-gold" type="submit" style="margin-top:.8rem">Save term dates</button>
+</form>
+
+{% elif tab == 'hours' %}
+<div class="sx-state"><div><b>Now:</b> {{ c.name }}’s classes follow {% for h in hours_now %}<b>{{ h }}</b>{% if not forloop.last %}, {% endif %}{% empty %}— (no classes yet){% endfor %}.</div></div>
+<form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="hours_save"><input type="hidden" name="tab" value="hours">
+  <h3 style="margin:0 0 .6rem">Set {{ c.name }}’s school hours</h3>
+  <div><label>Hours</label><select name="session"><option value="school">The school’s main hours</option>
+    {% for a in attendance_sessions %}<option value="{{ a.pk }}">{{ a }}</option>{% endfor %}</select></div>
+  <p class="hint" style="margin:.2rem 0">…or make new hours for this section:</p>
+  <div class="row2"><div><label>Name</label><input name="new_name" maxlength="60" placeholder="{{ c.name }} hours"></div>
+    <div class="row2"><div><label>Resumes at</label><input type="time" name="new_starts"></div><div><label>Closes at</label><input type="time" name="new_ends"></div></div></div>
+  <label style="display:flex;gap:.5rem;align-items:center;text-transform:none;letter-spacing:0;font-size:.9rem"><input type="checkbox" name="staff_too" value="1" style="width:auto" checked> Also for the staff in this section (their clock-in lateness)</label>
+  <button class="fin-btn fin-btn-gold" type="submit">Apply to all {{ classes|length }} class{{ classes|length|pluralize:"es" }}</button>
+  <p class="hint">Lateness at the gate and in registers is measured against these hours. Manage all the hours under Attendance Settings.</p>
+</form>
 {% endif %}
 {% endblock %}

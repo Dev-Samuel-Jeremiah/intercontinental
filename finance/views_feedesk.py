@@ -31,10 +31,18 @@ def _period(request):
     return session, term
 
 
+def _my_students(request):
+    """Students this person may handle on the desk: everyone, or their section's (a section's own staff)."""
+    from results.sections import section_class_ids
+    mine = section_class_ids(request.user)
+    return Student.objects.all() if mine is None else Student.objects.filter(class_assigned_id__in=mine)
+
+
 def _class_of(request):
     data = request.GET if request.method == 'GET' else request.POST
     raw = data.get('class') or ''
-    return Class.objects.filter(pk=raw).first() if str(raw).isdigit() else None
+    from results.sections import limit_classes
+    return limit_classes(request.user, Class.objects.all()).filter(pk=raw).first() if str(raw).isdigit() else None
 
 
 def _back(request, student=None):
@@ -51,7 +59,8 @@ def _back(request, student=None):
 def fee_desk(request):
     session, term = _period(request)
     cls = _class_of(request)
-    classes = list(Class.objects.order_by('name'))
+    from results.sections import limit_classes
+    classes = list(limit_classes(request.user, Class.objects.all()).order_by('name'))     # a section's own
     ctx = {'session': session, 'term': term, 'cls': cls, 'classes': classes,
            'sessions': AcademicSession.objects.order_by('-name'),
            'terms': Term.objects.filter(session=session).order_by('start_date', 'id') if session else Term.objects.none(),
@@ -85,7 +94,10 @@ def fee_desk(request):
 @_require_finance_staff
 def fee_desk_student(request, pk):
     """The window that opens for one student."""
-    student = get_object_or_404(Student.objects.select_related('class_assigned'), pk=pk)
+    from results.sections import section_class_ids
+    mine = section_class_ids(request.user)
+    student = get_object_or_404(Student.objects.select_related('class_assigned')
+                                .filter(**({'class_assigned_id__in': mine} if mine is not None else {})), pk=pk)
     session, term = _period(request)
     fees, _scope = desk.fees_and_scope(session, term)
     standing = desk.standings([student], session, term, fees=fees)[0]
@@ -107,7 +119,7 @@ def fee_desk_student(request, pk):
 def fee_desk_act(request):
     """fund (take money into the wallet, and pay the fees with it), pay (from the wallet: all owed or one fee),
     remind, follow (note a call)."""
-    student = get_object_or_404(Student, pk=request.POST.get('student'))
+    student = get_object_or_404(_my_students(request), pk=request.POST.get('student'))
     session, term = _period(request)
     action = request.POST.get('action')
     if action in ('fund', 'pay') and not _can_move_money(request.user):
@@ -161,7 +173,7 @@ def fee_desk_bulk(request):
     """For the students ticked: pay what the wallet can, or remind the parents."""
     session, term = _period(request)
     ids = [int(x) for x in request.POST.getlist('students') if str(x).isdigit()]
-    students = list(Student.objects.filter(pk__in=ids).select_related('class_assigned'))
+    students = list(_my_students(request).filter(pk__in=ids).select_related('class_assigned'))
     action = request.POST.get('action')
     if not students:
         messages.error(request, 'Tick at least one student.')

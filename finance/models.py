@@ -140,6 +140,8 @@ class FeeStructure(TenantModelMixin, models.Model):
                                      related_name='fee_structures')
     school_class = models.ForeignKey('users.Class', on_delete=models.SET_NULL,
                                      null=True, blank=True)
+    campus       = models.ForeignKey('saas_admin.Campus', on_delete=models.SET_NULL, null=True, blank=True,
+                                     related_name='+', help_text='A fee for one section only (empty: by class or the whole school).')
     session      = models.ForeignKey(AcademicSession, on_delete=models.SET_NULL,
                                      null=True, blank=True)
     is_active    = models.BooleanField(default=True)
@@ -248,9 +250,8 @@ class Invoice(TenantModelMixin, models.Model):
     @classmethod
     def generate_for_student(cls, student, term, session, created_by=None):
         from django.db.models import Q
-        fees = FeeStructure.objects.filter(is_active=True).filter(
-            Q(school_class=student.class_assigned) | Q(school_class__isnull=True)
-        ).filter(
+        from finance.scope import for_class_q
+        fees = FeeStructure.objects.filter(is_active=True).filter(for_class_q(student.class_assigned)).filter(
             Q(term=term) | Q(term__isnull=True)
         ).filter(
             Q(session=session) | Q(session__isnull=True)

@@ -8,6 +8,7 @@ From the same place they act: take money into the family wallet (cash, transfer,
 Fees that apply to a student are the active fee structures for the term and session (or for every term / session),
 for their class or for every class — the same rule as the billing report.
 """
+from finance.scope import applies, for_class_q
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -153,7 +154,7 @@ def standings(students, session, term, fees=None, create_wallets=True):
     for s in students:
         lines = []
         for fee in fees:
-            if fee.school_class_id not in (None, s.class_assigned_id):
+            if not applies(fee, s.class_assigned_id):
                 continue
             p = payments.get((s.pk, fee.pk))
             lines.append(FeeLine(fee=fee, paid=p.amount_paid if p else ZERO, status=p.status if p else 'UNPAID',

@@ -579,3 +579,21 @@ class LandingSlide(models.Model):
     @property
     def card_url(self):
         return self.thumb.url if self.thumb else self.image.url
+
+
+class SectionTerm(models.Model):
+    """A section's own dates for a term (e.g. the Islamiyya resumes later): when it starts and ends, how many
+    days it opened and when next term begins. Report sheets of the section's learners use these; anything
+    left empty comes from the school's term."""
+    campus = models.ForeignKey(Campus, on_delete=models.CASCADE, related_name='term_dates')
+    term = models.ForeignKey('academics.Term', on_delete=models.CASCADE, related_name='section_dates')
+    starts_on = models.DateField(null=True, blank=True)
+    ends_on = models.DateField(null=True, blank=True)
+    school_days = models.PositiveSmallIntegerField(null=True, blank=True, help_text='Days the section opened.')
+    next_term_begins = models.DateField(null=True, blank=True)
+
+    class Meta:
+        unique_together = ('campus', 'term')
+
+    def __str__(self):
+        return f'{self.campus} · {self.term}'

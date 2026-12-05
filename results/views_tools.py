@@ -264,6 +264,9 @@ def broadsheet(request):
     classes = Class.objects.filter(tenant=request.tenant).order_by('name')
     if not see_all:
         classes = classes.filter(form_teachers=staff) if staff else classes.none()
+    else:
+        from .sections import limit_classes
+        classes = limit_classes(request.user, classes)            # a section's own staff: its classes only
     if not can_view(request.user) or not classes.exists():
         return _deny(request, 'administrators, staff allowed to view all results, and form teachers (for their '
                               'own class) can see broadsheets')

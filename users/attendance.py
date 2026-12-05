@@ -132,6 +132,12 @@ def daily_marks_for(students, start=None, end=None):
 def term_counts(student, term):
     """Present, absent and late days in the term so far."""
     start, end = _term_range(term)
+    from results.sections import term_facts
+    own = term_facts(term, getattr(student, 'class_assigned', None))       # the section's own term dates
+    if own['starts'] and own['starts'] != getattr(term, 'start_date', None):
+        start = own['starts']
+    if own['ends'] and own['ends'] != getattr(term, 'end_date', None) and end:
+        end = min(end, own['ends'])
     if not start:
         return {'present': 0, 'absent': 0, 'late': 0, 'days': 0, 'excused': 0, 'half': 0}
     marks = list(daily_marks(student, start, end).values())
@@ -152,7 +158,8 @@ def report_card_days(student, term, session):
     counts = term_counts(student, term)
     manual = StudentTermAttendance.objects.filter(student=student, term=term, session=session).first()
     if manual is not None:
-        opened = term.number_of_school_days or 0
+        from results.sections import term_facts
+        opened = term_facts(term, student.class_assigned)['school_days']
         absent = max(0, opened - manual.days_present) if opened else counts['absent']
         return manual.days_present, absent
     return counts['present'], counts['absent']

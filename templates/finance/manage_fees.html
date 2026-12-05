@@ -546,6 +546,14 @@ body{
             </select>
           </div>
 
+          {% if sections %}<div class="fg">
+            <label>Section (optional)</label>
+            <select name="campus">
+              <option value="">— Whole school —</option>
+              {% for sec in sections %}<option value="{{ sec.pk }}">{{ sec.name }} only</option>{% endfor %}
+            </select>
+          </div>{% endif %}
+
           <div class="fg">
             <label>Class (optional)</label>
             <select name="school_class">
@@ -646,7 +654,7 @@ body{
               </td>
 
               <td>
-                {{ fee.school_class.name|default:"All" }}
+                {% if fee.school_class %}{{ fee.school_class.name }}{% elif fee.campus %}{{ fee.campus.name }} (section){% else %}All{% endif %}
               </td>
 
               <td>

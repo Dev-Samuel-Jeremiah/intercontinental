@@ -195,7 +195,8 @@ def dismiss_notice(request, pk):
 # ─────────────────────────────────────────────────────────────────────────────
 
 SECTION_TABS = [('profile', 'Profile'), ('marking', 'Marking (CA & exam)'), ('grading', 'Grading'),
-                ('sheet', 'Report sheet'), ('skills', 'Skills & behaviour')]
+                ('sheet', 'Report sheet'), ('skills', 'Skills & behaviour'), ('dates', 'Term dates'),
+                ('hours', 'School hours')]
 RECOMMENDED = {      # (marking preset, grading preset) offered first for each kind of section
     'ISLAMIYYA': ('two_tests', 'islamiyya'), 'NURSERY': ('two_tests', 'school_primary'),
     'PRIMARY': ('two_tests', 'school_primary'), 'SECONDARY': ('waec_style', 'waec'),
@@ -315,6 +316,48 @@ def campus_detail(request, pk):
             elif a == 'skills_school':
                 Skill.objects.filter(tenant=t, campus=c).delete()
                 messages.success(request, f'{c.name} uses the school’s skills & behaviour list again.')
+            elif a == 'dates_save':
+                from datetime import date as _date
+                from academics.models import Term
+                from .models import SectionTerm
+
+                def day(v):
+                    return _date.fromisoformat(v) if v else None
+                for tm in Term.objects.filter(pk__in=request.POST.getlist('term_id')):
+                    k = str(tm.pk)
+                    vals = {'starts_on': day(request.POST.get(f'starts_{k}')), 'ends_on': day(request.POST.get(f'ends_{k}')),
+                            'next_term_begins': day(request.POST.get(f'next_{k}')),
+                            'school_days': int(request.POST[f'days_{k}']) if (request.POST.get(f'days_{k}') or '').isdigit() else None}
+                    if vals['starts_on'] and vals['ends_on'] and vals['ends_on'] < vals['starts_on']:
+                        raise ValueError(f'{tm}: the end is before the start.')
+                    if any(v is not None for v in vals.values()):
+                        SectionTerm.objects.update_or_create(campus=c, term=tm, defaults=vals)
+                    else:
+                        SectionTerm.objects.filter(campus=c, term=tm).delete()
+                messages.success(request, f'Term dates saved for {c.name}.')
+            elif a == 'hours_save':
+                from datetime import time as _time
+                from users.models import AttendanceSession
+                sess = None
+                if request.POST.get('new_name'):
+                    try:
+                        hh = [int(x) for x in (request.POST.get('new_starts') or '').split(':')[:2]]
+                        cc = [int(x) for x in (request.POST.get('new_ends') or '').split(':')[:2]]
+                        starts, ends = _time(*hh), _time(*cc)
+                    except (TypeError, ValueError):
+                        raise ValueError('Give the new hours as times, e.g. 2:00 PM to 5:30 PM.')
+                    if ends <= starts:
+                        raise ValueError('The closing time must be after the resumption time.')
+                    sess, _ = AttendanceSession.objects.update_or_create(
+                        tenant=t, name=request.POST['new_name'].strip()[:60], defaults={'starts_at': starts, 'ends_at': ends})
+                elif str(request.POST.get('session') or '').isdigit():
+                    sess = AttendanceSession.objects.filter(tenant=t, pk=request.POST['session']).first()
+                elif request.POST.get('session') != 'school':
+                    raise ValueError('Choose the hours.')
+                n = c.classes.update(attendance_session=sess)
+                m = c.staff.update(attendance_session=sess) if request.POST.get('staff_too') else 0
+                messages.success(request, f'{n} class{"es" if n != 1 else ""}' + (f' and {m} staff' if m else '')
+                                 + f' now follow {sess or "the school’s main hours"}.')
         except (ValueError, KeyError, analysis.GradingError, assessment.AssessmentError) as problem:
             messages.error(request, str(problem))
         forget()
@@ -327,6 +370,13 @@ def campus_detail(request, pk):
     sheet_own = ResultSheetSettings.objects.filter(tenant=t, campus=c).first()
     skills_own = list(Skill.objects.filter(tenant=t, campus=c).order_by('category', 'name'))
     rec_marking, rec_grading = RECOMMENDED.get(c.kind, RECOMMENDED['OTHER'])
+    from academics.models import Term
+    from users.models import AttendanceSession
+    from .models import SectionTerm
+    own_dates = {d.term_id: d for d in SectionTerm.objects.filter(campus=c)}
+    terms = list(Term.objects.select_related('session').order_by('-session__name', 'start_date')[:9])
+    date_rows = [{'term': tm, 'own': own_dates.get(tm.pk)} for tm in terms]
+    hours_now = sorted({str(cl.attendance_session or 'School’s main hours') for cl in c.classes.select_related('attendance_session')})
     return render(request, 'saas_admin/school/campus_detail.html', {
         'c': c, 'tab': tab, 'tabs': SECTION_TABS, 'kinds': Campus.KINDS,
         'classes': c.classes.order_by('name'), 'scheme': scheme, 'scheme_own': scheme_own,
@@ -338,4 +388,6 @@ def campus_detail(request, pk):
         'sheet_school': ResultSheetSettings.objects.filter(tenant=t, campus__isnull=True).first(),
         'skills_own': skills_own, 'skills_school': list(Skill.objects.filter(tenant=t, campus__isnull=True)
                                                         .order_by('category', 'name')),
+        'date_rows': date_rows, 'hours_now': hours_now,
+        'attendance_sessions': AttendanceSession.objects.filter(tenant=t),
     })

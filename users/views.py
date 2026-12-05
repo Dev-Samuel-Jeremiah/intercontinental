@@ -975,18 +975,22 @@ def all_students(request):
     selected_class_id = request.GET.get('class_id', '').strip()
 
     # Build all_classes with student counts for the stat cards + dropdown
-    all_classes = Class.objects.annotate(
+    from results.sections import limit_classes, section_class_ids
+    all_classes = limit_classes(request.user, Class.objects.annotate(
         student_count=Count('student')
-    ).order_by('name')
+    )).order_by('name')
 
-    # Base queryset
+    # Base queryset (a section's own staff: that section's students only)
     students = Student.objects.select_related('user', 'class_assigned', 'house').order_by('full_name')
+    mine = section_class_ids(request.user)
+    if mine is not None:
+        students = students.filter(class_assigned_id__in=mine)
 
     # Class filter
     selected_class = None
     if selected_class_id:
         try:
-            selected_class = Class.objects.get(id=selected_class_id)
+            selected_class = all_classes.get(id=selected_class_id)
             students = students.filter(class_assigned_id=selected_class_id)
         except Class.DoesNotExist:
             selected_class_id = ''

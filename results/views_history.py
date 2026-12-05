@@ -54,16 +54,24 @@ def bundles(request):
     terms = Term.objects.filter(tenant=request.tenant).select_related('session').order_by('-start_date')
     if request.method == 'POST':
         try:
-            history.request_bundle(get_object_or_404(Class, pk=request.POST.get('class')),
+            from .sections import limit_classes
+            history.request_bundle(get_object_or_404(limit_classes(request.user, Class.objects.filter(tenant=request.tenant)),
+                                                     pk=request.POST.get('class')),
                                    get_object_or_404(Term, pk=request.POST.get('term')), request.user,
                                    published_only=bool(request.POST.get('published_only')))
             messages.success(request, "Preparing the report cards. This page updates when they're ready.")
         except history.HistoryError as problem:
             messages.error(request, str(problem))
         return redirect('results:bundles')
-    items = ReportBundle.objects.filter(tenant=request.tenant).select_related('school_class', 'term', 'created_by')[:30]
+    from .sections import limit_classes, section_class_ids
+    items = ReportBundle.objects.filter(tenant=request.tenant).select_related('school_class', 'term', 'created_by')
+    mine = section_class_ids(request.user)
+    if mine is not None:
+        items = items.filter(school_class_id__in=mine)
+    items = items[:30]
     return render(request, 'results/bundles.html', {
-        'items': items, 'classes': Class.objects.filter(tenant=request.tenant).order_by('name'), 'terms': terms,
+        'items': items, 'classes': limit_classes(request.user, Class.objects.filter(tenant=request.tenant)).order_by('name'),
+        'terms': terms,
         'active_term': get_active_term(),
         'busy': any(b.status in (ReportBundle.PENDING, ReportBundle.RUNNING) for b in items),
     })

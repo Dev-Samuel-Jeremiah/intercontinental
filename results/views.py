@@ -16,7 +16,7 @@ from django.urls import reverse
 
 from academics.models import AcademicSession, Term
 from results import head_remarks
-from results.sections import profile as section_profile, skills as section_skills
+from results.sections import profile as section_profile, skills as section_skills, term_facts
 from academics.utils import get_active_session, get_active_term
 
 from users.models import Attendance, Class, ClassSubject, Staff, Student, Subject
@@ -62,6 +62,14 @@ def _is_staff_member(user):
     return user.is_superuser or getattr(user, 'staff', None) is not None
 
 def _report_classes(user):
+    own = _own_report_classes(user)
+    if own is None:                       # sees every class — unless they belong to sections: then theirs
+        from results.sections import section_class_ids
+        return section_class_ids(user)
+    return own
+
+
+def _own_report_classes(user):
     """Class ids whose report sheets this person works on, or None for every class. School leaders, the
     administrator, the proprietor, quality assurance and anyone allowed to view all results see every class; other
     staff see the classes they teach a subject in or are a form teacher of."""
@@ -356,7 +364,7 @@ def _result_context_for_student(student, term, session, published_only=False):
         'term':                  term,
         'session':               session,
         'results':               results,
-        'school_days_open':      term.number_of_school_days or 0,
+        'school_days_open':      term_facts(term, student.class_assigned)['school_days'],
         'total_present':         _get_days_present(student, term, session),
         'total_absent':          _get_days_absent(student, term, session),
         'letterhead':            section_profile(student.tenant, student.class_assigned),
@@ -375,7 +383,7 @@ def _result_context_for_student(student, term, session, published_only=False):
         'skills':                skills,
         'assessment_dict':       assessment_dict,
         'ratings':               [5, 4, 3, 2, 1],
-        'resumption_date_next_term': term.resumption_date_next_term,
+        'resumption_date_next_term': term_facts(term, student.class_assigned)['next_term_begins'],
         'class_position':        ordinal(positions.get(student.id)),
         'verify_ref':            (ref := _verify_ref(student, term)),
         'verify_qr':             _verify_qr(student, ref),
@@ -515,6 +523,8 @@ def term_results(request):
     if selected_student and term and session:
         student               = get_object_or_404(Student, id=selected_student)
         selected_student_name = student.full_name
+        facts = term_facts(term, student.class_assigned)            # the section's own term dates, if any
+        school_days_open, resumption_date_next_term = facts['school_days'], facts['next_term_begins']
 
         assigned_subject_ids = ClassSubject.objects.filter(
             school_class=student.class_assigned
@@ -1726,7 +1736,11 @@ def manual_term_attendance(request):
     """
     # 🔐 PERMISSION CHECK: every class with the "Mark attendance" switch (and for the school's leaders);
     # every other teacher for the classes they teach or are form teacher of
-    own = None if _can_mark_attendance(request.user) else _report_classes(request.user)
+    if _can_mark_attendance(request.user):
+        from results.sections import section_class_ids
+        own = section_class_ids(request.user)            # every class, or the person's sections' classes
+    else:
+        own = _report_classes(request.user)
     if own is not None and not own:
         messages.error(request, "No class is assigned to you yet. Ask the administrator to assign your classes "
                                 "in Subject Assignment or make you a form teacher.")
@@ -1829,6 +1843,9 @@ def batch_results(request):
     if not _is_staff_member(request.user):
         return my_results(request)
     classes  = Class.objects.all().order_by('name')
+    own = _report_classes(request.user)                  # a teacher's or a section's classes only
+    if own is not None:
+        classes = classes.filter(pk__in=own)
     terms    = Term.objects.all()
     sessions = AcademicSession.objects.all().order_by('-name')
 
@@ -1852,7 +1869,7 @@ def batch_results(request):
         term_obj = get_active_term()
 
     if selected_class and session_obj and term_obj:
-        class_obj = Class.objects.filter(id=selected_class).first()
+        class_obj = classes.filter(id=selected_class).first() if str(selected_class).isdigit() else None
         if class_obj:
             students = Student.objects.filter(
                 class_assigned=class_obj,

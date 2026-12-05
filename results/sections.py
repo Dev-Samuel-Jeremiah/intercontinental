@@ -100,3 +100,47 @@ def profile(tenant, school_class=None):
         'bilingual': bool(section and section.bilingual),
         'kind': section.kind if section else '',
     }
+
+
+def term_facts(term, school_class=None):
+    """A term as a class's section runs it: {'starts', 'ends', 'school_days', 'next_term_begins'} — the
+    section's own dates where set, else the school's term."""
+    if term is None:
+        return {'starts': None, 'ends': None, 'school_days': 0, 'next_term_begins': None}
+    facts = {'starts': term.start_date, 'ends': term.end_date, 'school_days': term.number_of_school_days or 0,
+             'next_term_begins': term.resumption_date_next_term}
+    section = section_of(school_class)
+    if section is None:
+        return facts
+    from saas_admin.models import SectionTerm
+    own = _cached(('term', section.pk, term.pk),
+                  lambda: SectionTerm.objects.filter(campus=section, term=term).first())
+    if own:
+        facts.update({k: v for k, v in (('starts', own.starts_on), ('ends', own.ends_on),
+                                        ('school_days', own.school_days), ('next_term_begins', own.next_term_begins))
+                      if v is not None})
+    return facts
+
+
+def section_class_ids(user):
+    """The classes of the sections this member of staff belongs to (as head or on its staff), or None when they
+    are not limited to sections: the administrator, the proprietor, superusers and staff in no section."""
+    if not getattr(user, 'is_authenticated', False) or user.is_superuser:
+        return None
+    staff = getattr(user, 'staff', None)
+    if staff is None or staff.role in ('ADMIN', 'PROPRIETOR'):
+        return None
+
+    def make():
+        from django.db.models import Q
+        from saas_admin.models import Campus
+        secs = Campus.objects.filter(Q(staff=staff) | Q(head=staff), active=True).distinct()
+        ids = set(secs.values_list('classes', flat=True)) - {None}
+        return ids if secs.exists() else None
+    return _cached(('staff_sections', staff.pk), make)
+
+
+def limit_classes(user, classes):
+    """A Class queryset narrowed to the person's sections (unchanged when they are not limited)."""
+    ids = section_class_ids(user)
+    return classes if ids is None else classes.filter(pk__in=ids)

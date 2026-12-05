@@ -1,6 +1,7 @@
 """
 finance/views.py — Finance (thin views, fat service layer)
 """
+from finance.scope import applies, for_class_q
 import json
 from decimal import Decimal, InvalidOperation
 from datetime import date
@@ -193,9 +194,7 @@ def parent_wallet(request):
     ).distinct()
 
     paid_ids    = fees.filter(status="PAID").values_list("fee_structure_id", flat=True)
-    unpaid_fees = FeeStructure.objects.filter(is_active=True).filter(
-        Q(school_class=sc) | Q(school_class__isnull=True)
-    ).exclude(id__in=paid_ids)
+    unpaid_fees = FeeStructure.objects.filter(is_active=True).filter(for_class_q(sc)).exclude(id__in=paid_ids)
 
     total_spent  = wallet.transactions.filter(
         txn_type=Transaction.DEBIT, status="COMPLETED"
@@ -209,7 +208,7 @@ def parent_wallet(request):
     for ch in children:
         ch_fees = FeePayment.objects.filter(student=ch).select_related("fee_structure")
         ch_unpaid = FeeStructure.objects.filter(is_active=True).filter(
-            Q(school_class=ch.class_assigned) | Q(school_class__isnull=True)
+            for_class_q(ch.class_assigned)
         ).exclude(id__in=ch_fees.filter(status="PAID").values_list("fee_structure_id", flat=True))
         total_owed = sum(f.amount for f in ch_unpaid)
         all_children_data.append({
@@ -640,7 +639,7 @@ def admin_student_wallet(request, student_id=None):
     for sib in siblings:
         sib_fees = FeePayment.objects.filter(student=sib).select_related("fee_structure")
         sib_unpaid = FeeStructure.objects.filter(is_active=True).filter(
-            Q(school_class=sib.class_assigned) | Q(school_class__isnull=True)
+            for_class_q(sib.class_assigned)
         ).exclude(id__in=sib_fees.filter(status="PAID").values_list("fee_structure_id", flat=True))
         siblings_data.append({
             "student":    sib,
@@ -652,7 +651,7 @@ def admin_student_wallet(request, student_id=None):
 
     total_paid   = fees.filter(status="PAID").aggregate(s=Sum("fee_structure__amount"))["s"] or 0
     total_unpaid = FeeStructure.objects.filter(is_active=True).filter(
-        Q(school_class=student.class_assigned) | Q(school_class__isnull=True)
+        for_class_q(student.class_assigned)
     ).exclude(
         id__in=fees.filter(status="PAID").values_list("fee_structure_id",flat=True)
     ).aggregate(s=Sum("amount"))["s"] or 0
@@ -726,7 +725,7 @@ def admin_pay_on_behalf(request):
             paid_fee_ids = list(fee_payments.filter(status="PAID").values_list("fee_structure_id", flat=True))
             sc = student.class_assigned
             fees = FeeStructure.objects.filter(is_active=True).filter(
-                Qdb(school_class=sc) | Qdb(school_class__isnull=True)
+                for_class_q(sc)
             ).exclude(id__in=paid_fee_ids)
 
             # Inventory assets with stock (for issuing textbooks, uniforms etc.)
@@ -743,7 +742,7 @@ def admin_pay_on_behalf(request):
             for sib in siblings:
                 sib_fees = FeePayment.objects.filter(student=sib).select_related("fee_structure")
                 sib_unpaid = FeeStructure.objects.filter(is_active=True).filter(
-                    Qdb(school_class=sib.class_assigned) | Qdb(school_class__isnull=True)
+                    for_class_q(sib.class_assigned)
                 ).exclude(id__in=sib_fees.filter(status="PAID").values_list("fee_structure_id", flat=True))
                 siblings_data.append({
                     "student":    sib,
@@ -1041,6 +1040,8 @@ def manage_fees(request):
                 term=chosen_term,
                 session_id=(chosen_term.session_id if chosen_term else None) or request.POST.get("session_id") or None,
                 school_class_id=request.POST.get("school_class") or None,
+                # one section only: its classes (a class chosen above wins)
+                campus_id=(None if request.POST.get("school_class") else request.POST.get("campus") or None),
                 is_compulsory=request.POST.get("is_compulsory") == "on",
                 due_date=request.POST.get("due_date") or None)
             messages.success(request,"Fee structure added.")
@@ -1051,8 +1052,9 @@ def manage_fees(request):
     from academics.models import Term as T
     from users.models import Class
     return render(request,"finance/manage_fees.html", dict(
-        fees=FeeStructure.objects.filter(is_active=True).select_related("school_class","term","session"),
+        fees=FeeStructure.objects.filter(is_active=True).select_related("school_class","term","session","campus"),
         classes=Class.objects.all().order_by("name"),
+        sections=__import__('saas_admin.models', fromlist=['Campus']).Campus.objects.filter(tenant=request.tenant, active=True),
         terms=T.objects.select_related("session").order_by("-start_date", "-id")[:9],
         sessions=AcademicSession.objects.all().order_by("-name"),
         category_choices=Transaction.CATEGORY_CHOICES))

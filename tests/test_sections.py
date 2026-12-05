@@ -132,3 +132,78 @@ class SectionTests(TenantTestCase):
                                              HTTP_HOST=self.h).status_code, 200)
         self.assertContains(self.client.get('/account/sections/', HTTP_HOST=self.h), 'Results &amp; settings')
         self.assertTrue(ResultSheetSettings.objects.filter(campus__isnull=True).count() <= 1)
+
+
+class SectionOperationsTests(SectionTests):
+    """Term dates, school hours, fees and who sees what — each section's own, none affecting another."""
+
+    def test_term_dates_are_the_sections_own(self):
+        from datetime import date
+        from saas_admin.models import SectionTerm
+        from results.sections import term_facts
+        set_current_tenant(self.school)
+        Term.objects.filter(pk=self.term.pk).update(number_of_school_days=60, resumption_date_next_term=date(2027, 1, 6))
+        self.term.refresh_from_db()
+        self.section_post(self.islamiyya, {'action': 'dates_save', 'tab': 'dates', 'term_id': self.term.pk,
+                                           f'days_{self.term.pk}': '48', f'next_{self.term.pk}': '2027-01-13'})
+        sections.forget()
+        set_current_tenant(self.school)
+        self.assertEqual(SectionTerm.objects.get(campus=self.islamiyya).school_days, 48)
+        self.assertEqual(term_facts(self.term, self.tamhidi)['school_days'], 48)
+        self.assertEqual(term_facts(self.term, self.g1)['school_days'], 60)              # Primary: the school's
+        self.result(self.musa, 80)
+        page = self.client.get(f'/results/term/?class={self.tamhidi.pk}&student={self.musa.pk}&term={self.term.pk}',
+                               HTTP_HOST=self.h)
+        self.assertEqual((page.context['school_days_open'], page.context['resumption_date_next_term']),
+                         (48, date(2027, 1, 13)))
+
+    def test_hours_apply_to_the_sections_classes_only(self):
+        self.section_post(self.islamiyya, {'action': 'hours_save', 'tab': 'hours', 'new_name': 'Islamiyya',
+                                           'new_starts': '14:00', 'new_ends': '17:30'})
+        set_current_tenant(self.school)
+        self.tamhidi.refresh_from_db()
+        self.g1.refresh_from_db()
+        self.assertEqual(self.tamhidi.attendance_session.name, 'Islamiyya')
+        self.assertIsNone(self.g1.attendance_session)
+
+    def test_fees_for_one_section(self):
+        from decimal import Decimal as D
+        from finance.models import FeeStructure
+        from finance.scope import applies, for_class_q
+        set_current_tenant(self.school)
+        everyone = FeeStructure.objects.create(tenant=self.school, name='PTA levy', amount=D('2000'))
+        islamic = FeeStructure.objects.create(tenant=self.school, name='Islamiyya fee', amount=D('15000'),
+                                              campus=self.islamiyya)
+        mine = set(FeeStructure.objects.filter(for_class_q(self.tamhidi)))
+        theirs = set(FeeStructure.objects.filter(for_class_q(self.g1)))
+        self.assertEqual((mine, theirs), ({everyone, islamic}, {everyone}))
+        self.assertTrue(applies(islamic, self.tamhidi))
+        self.assertFalse(applies(islamic, self.g1))
+        self.client.post('/finance/admin/fees/', {'action': 'add', 'name': 'Primary uniform', 'amount': '5000',
+                                                  'category': 'FEE', 'campus': self.primary.pk}, HTTP_HOST=self.h)
+        set_current_tenant(self.school)
+        self.assertEqual(FeeStructure.objects.get(name='Primary uniform').campus, self.primary)
+
+    def test_a_section_head_sees_only_their_section(self):
+        from users.models import Staff
+        from .factories import make_teacher
+        head_user = make_teacher(self.school, username='mudir', full_name='MALAM MUDIR')
+        set_current_tenant(self.school)
+        head = Staff.objects.get(user=head_user)
+        Staff.objects.filter(pk=head.pk).update(role='HEAD_ISLAMIYYA', can_view_all_results=True)
+        self.islamiyya.head = head
+        self.islamiyya.save()
+        sections.forget()
+        self.client.force_login(head_user)
+        page = self.client.get('/results/term/', HTTP_HOST=self.h)
+        self.assertEqual([c.name for c in page.context['classes']], ['TAMHIDI A'])
+        students = self.client.get('/students/all/', HTTP_HOST=self.h)
+        names = {s.full_name for s in students.context['students']} if 'students' in students.context else set()
+        self.assertIn('MUSA BELLO', names)
+        self.assertNotIn('ADA OBI', names)
+        broadsheet = self.client.get('/results/broadsheet/', HTTP_HOST=self.h)
+        self.assertEqual([c.name for c in broadsheet.context['classes']], ['TAMHIDI A'])
+        # the administrator still sees every class
+        self.client.force_login(self.admin)
+        page = self.client.get('/results/term/', HTTP_HOST=self.h)
+        self.assertEqual({c.name for c in page.context['classes']}, {'GRADE 1', 'TAMHIDI A', 'JSS 1'})
