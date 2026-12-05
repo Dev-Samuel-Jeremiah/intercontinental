@@ -1,0 +1,198 @@
+"""
+Conventional College keeps a detailed score sheet: teachers type ass_1 … ass_10, note, midTm, midCBT, exam and
+exCBT (230 marks), and the report columns are worked out from them — Cont Ass 10, MidTm 20, Exam 70. Its report
+sheet is the cumulative layout. Every other section keeps the school's own marking and report card.
+"""
+from datetime import timedelta
+
+from django.utils import timezone
+
+from academics.models import AcademicSession, Term
+from results import analysis, parts, sections
+from results.models import AssessmentScheme, ResultSheetSettings, TermResult
+from saas_admin.models import Campus
+from tenants.middleware import set_current_tenant
+from users.models import ClassSubject, Subject
+
+from .factories import TenantTestCase, make_admin, make_class, make_school, make_student
+
+FULL = {'ass_1': 10, 'ass_2': 10, 'ass_3': 10, 'ass_4': 10, 'ass_5': 10, 'note': 20, 'midTm': 19, 'midCBT': 19,
+        'ass_6': 10, 'ass_7': 10, 'ass_8': 10, 'ass_9': 10, 'ass_10': 10}        # no exam typed
+
+
+class ScorePartsTests(TenantTestCase):
+
+    def setUp(self):
+        super().setUp()
+        sections.forget()
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+        self.jss = make_class(self.school, 'JSS 2 JAVA')
+        self.g1 = make_class(self.school, 'GRADE 1')
+        self.amina = make_student(self.school, 'C/1', full_name='AMINA IBRAHIM', school_class=self.jss)
+        self.ada = make_student(self.school, 'P/1', full_name='ADA OBI', school_class=self.g1)
+        set_current_tenant(self.school)
+        self.college = Campus.objects.create(tenant=self.school, name='Conventional College', kind='SECONDARY',
+                                             report_header='https://example.edu.ng\nFirst Among Equals')
+        self.primary = Campus.objects.create(tenant=self.school, name='Primary School', kind='PRIMARY')
+        self.college.classes.add(self.jss)
+        self.primary.classes.add(self.g1)
+        analysis.save_bands(self.school, analysis.PRESETS['waec'][1])
+        today = timezone.localdate()
+        self.session = AcademicSession.objects.create(tenant=self.school, name='2026/2027', is_active=True)
+        self.term = Term.objects.create(tenant=self.school, name='1st Term', session=self.session, is_active=True,
+                                        start_date=today - timedelta(days=30))
+        self.maths = Subject.objects.create(tenant=self.school, name='Mathematics')
+        self.hausa = Subject.objects.create(tenant=self.school, name='Hausa Language')
+        for c in (self.jss, self.g1):
+            for s in (self.maths, self.hausa):
+                ClassSubject.objects.create(tenant=self.school, school_class=c, subject=s)
+        self.h = self.host(self.school)
+        self.client.force_login(self.admin)
+        r = self.client.post(f'/account/sections/{self.college.pk}/', {'action': 'conventional_setup', 'tab': 'marking'},
+                             HTTP_HOST=self.h)
+        self.assertEqual(r.status_code, 302)
+        sections.forget()
+        set_current_tenant(self.school)
+
+    def sheet(self, subject, scores):
+        """Type parts on the score entry page for Amina."""
+        set_current_tenant(self.school)
+        url = f'/results/manual-scores/?class={self.jss.pk}&subject={subject.pk}&term={self.term.pk}'
+        self.client.get(url, HTTP_HOST=self.h)                       # makes the rows
+        set_current_tenant(self.school)
+        tr = TermResult.objects.get(student=self.amina, subject=subject, term=self.term)
+        data = {'class': self.jss.pk, 'subject': subject.pk, 'term': self.term.pk}
+        for p in parts.CONVENTIONAL['parts']:
+            data[f"p_{p['key']}_{tr.pk}"] = scores.get(p['key'], '')
+        r = self.client.post(url, data, HTTP_HOST=self.h)
+        self.assertEqual(r.status_code, 302)
+        set_current_tenant(self.school)
+        tr.refresh_from_db()
+        return tr
+
+    def test_the_set_up_changes_only_conventional_college(self):
+        college = AssessmentScheme.for_class(self.jss, self.school)
+        self.assertEqual([(c['label'], c['max']) for c in college.columns],
+                         [('Cont Ass', 10), ('MidTm', 20), ('Exam', 70)])
+        self.assertEqual(parts.raw_max(college), 230)
+        self.assertEqual(len(parts.of(college)), 15)
+        primary = AssessmentScheme.for_class(self.g1, self.school)
+        self.assertEqual(parts.of(primary), [])                     # the school's own marking, typed directly
+        self.assertEqual(sections.result_settings(self.school, self.jss).layout, 'cumulative')
+        self.assertEqual(sections.result_settings(self.school, self.g1).layout, 'standard')
+        self.assertEqual(sections.grading_rows(self.school.pk, self.jss.pk)[0].min_score, 85)
+
+    def test_parts_are_worked_out_into_the_report_columns(self):
+        tr = self.sheet(self.maths, {**FULL, 'exam': 35, 'exCBT': 15})
+        self.assertEqual(tr.parts['midTm'], 19)
+        self.assertIsNone(TermResult.objects.get(pk=tr.pk).parts.get('ass_99'))
+        self.assertAlmostEqual(tr.ca1_score, 10.0)                  # 120 of 120 → 10
+        self.assertAlmostEqual(tr.ca2_score, 19.0)                  # 38 of 40 → 19
+        self.assertAlmostEqual(tr.exam_score, 50.0)                 # 35 + 15
+        self.assertAlmostEqual(tr.total_score, 79.0)
+        self.assertEqual(tr.grade, 'B3')                            # the college's own scale (75+)
+        self.assertEqual(parts.raw_total(tr, AssessmentScheme.for_class(self.jss, self.school)), 208)
+
+    def test_a_blank_part_stays_blank_and_an_untouched_exam_is_absent(self):
+        tr = self.sheet(self.maths, FULL)
+        scheme = AssessmentScheme.for_class(self.jss, self.school)
+        self.assertIsNone(tr.parts['exam'])
+        self.assertTrue(parts.column_absent(tr, scheme, 'exam'))
+        self.assertFalse(parts.column_absent(tr, scheme, 'ca1'))
+
+    def test_a_part_over_its_marks_saves_nothing(self):
+        tr = self.sheet(self.maths, {**FULL, 'exCBT': 31})
+        self.assertIsNone(tr.parts)
+        self.assertEqual(tr.total_score, 0)
+
+    def test_the_three_printouts_and_the_parents_report(self):
+        self.sheet(self.maths, {**FULL, 'exam': 35, 'exCBT': 15})
+        self.sheet(self.hausa, {**FULL, 'note': 10})
+        q = f'class={self.jss.pk}&term={self.term.pk}'
+        blank = self.client.get(f'/results/scores/print/?{q}&subject={self.maths.pk}&blank=1', HTTP_HOST=self.h)
+        self.assertContains(blank, 'midCBT')
+        self.assertContains(blank, 'Total<br>(230)')
+        self.assertContains(blank, 'AMINA IBRAHIM')
+        sheets = self.client.get(f'/results/score-sheets/?{q}', HTTP_HOST=self.h)
+        self.assertContains(sheets, 'AVERAGE SCORES: ')
+        self.assertContains(sheets, 'TOTAL SCORES: 356')            # 208 + 148
+        report = self.client.get(f'/results/report-sheets/?{q}', HTTP_HOST=self.h)
+        self.assertContains(report, 'Cumulative report sheet for 1st Term, 2026/2027')
+        self.assertContains(report, 'MidTm<br>(20%)')
+        self.assertContains(report, 'ABS')                          # Hausa: no exam typed
+        self.assertContains(report, 'A1 = 85-100, B2 = 80-84')
+        self.assertContains(report, 'First Among Equals')
+        # the staff pages point to them
+        self.assertContains(self.client.get(f'/results/batch-results/?{q}&session={self.session.pk}',
+                                            HTTP_HOST=self.h), '/results/report-sheets/')
+        # the learner opens the same layout once results are published
+        set_current_tenant(self.school)
+        TermResult.objects.filter(student=self.amina).update(published=True)
+        self.client.force_login(self.amina.user)
+        mine = self.client.get(f'/results/results/{self.session.pk}/{self.term.pk}/', HTTP_HOST=self.h)
+        self.assertContains(mine, 'Cumulative report sheet')
+        self.assertContains(mine, 'Download PDF')
+
+    def test_other_sections_keep_their_report_card(self):
+        set_current_tenant(self.school)
+        TermResult.objects.create(tenant=self.school, student=self.ada, class_assigned=self.g1, subject=self.maths,
+                                  term=self.term, session=self.session, exam_score=60, published=True)
+        self.client.force_login(self.ada.user)
+        page = self.client.get(f'/results/results/{self.session.pk}/{self.term.pk}/', HTTP_HOST=self.h)
+        self.assertEqual(page.status_code, 200)
+        self.assertNotContains(page, 'Cumulative report sheet')
+
+    def test_the_excel_sheet_carries_the_parts(self):
+        import io
+        from openpyxl import load_workbook
+        self.sheet(self.maths, {**FULL, 'exam': 35})
+        q = f'class={self.jss.pk}&subject={self.maths.pk}&term={self.term.pk}'
+        wb = load_workbook(io.BytesIO(self.client.get(f'/results/scores/sheet/?{q}', HTTP_HOST=self.h).content))
+        ws = wb.active
+        self.assertEqual(ws['C3'].value, 'ass_1 (10)')
+        self.assertEqual(ws.cell(row=3, column=17).value, 'exCBT (30)')
+        ws.cell(row=4, column=17).value = 12                         # exCBT
+        buf = io.BytesIO()
+        wb.save(buf)
+        buf.seek(0)
+        buf.name = 'scores.xlsx'
+        self.client.post('/results/scores/upload/', {'class': self.jss.pk, 'subject': self.maths.pk,
+                                                     'term': self.term.pk, 'sheet': buf}, HTTP_HOST=self.h)
+        set_current_tenant(self.school)
+        tr = TermResult.objects.get(student=self.amina, subject=self.maths)
+        self.assertEqual((tr.parts['exam'], tr.parts['exCBT']), (35, 12))
+        self.assertAlmostEqual(tr.exam_score, 47.0)
+
+    def test_editing_the_parts_works_scores_out_again(self):
+        tr = self.sheet(self.maths, {**FULL, 'exam': 35, 'exCBT': 15})
+        set_current_tenant(self.school)
+        own = AssessmentScheme.objects.get(campus=self.college)
+        data = {'action': 'parts_save', 'tab': 'marking', 'prows': len(own.parts)}
+        for i, p in enumerate(own.parts):
+            data.update({f'plabel_{i}': p['label'], f'pmax_{i}': p['max'],
+                         f'pcol_{i}': p['column'], f'pcbt_{i}': p['cbt']})
+        data['pmax_5'] = 40                                          # note now out of 40: CA out of 140
+        self.client.post(f'/account/sections/{self.college.pk}/', data, HTTP_HOST=self.h)
+        set_current_tenant(self.school)
+        tr.refresh_from_db()
+        self.assertAlmostEqual(tr.ca1_score, round(120 / 140 * 10, 2))
+        # a part that counts towards no column in use is refused
+        data['pcol_0'] = 'ca3'
+        r = self.client.post(f'/account/sections/{self.college.pk}/', data, HTTP_HOST=self.h, follow=True)
+        self.assertContains(r, 'choose the report column')
+
+    def test_a_cbt_exam_fills_its_part(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from results import services
+        set_current_tenant(self.school)
+        exam = SimpleNamespace(session_id=self.session.pk, term_id=self.term.pk, exam_type='EXAM',
+                               tenant_id=self.school.pk, subject=self.maths, session=self.session, term=self.term,
+                               tenant=self.school)
+        attempt = SimpleNamespace(exam_part=SimpleNamespace(exam=exam), student=self.amina, score=22)
+        with mock.patch('results.release.may_edit_scores', return_value=(True, '')):
+            tr = services.update_term_result(attempt)
+        self.assertEqual(tr.parts['exCBT'], 22)
+        self.assertAlmostEqual(tr.exam_score, 22.0)
+        self.assertEqual(ResultSheetSettings.objects.filter(campus=self.college).count(), 1)

@@ -69,6 +69,10 @@ class TermResult(TenantModelMixin, models.Model):
     # from class averages, highest/lowest, and position calculations.
     is_not_offering = models.BooleanField(default=False)
 
+    # A section that keeps a detailed score sheet (ass_1 … exCBT): the marks typed in each part, {key: mark or
+    # None}. The report columns above are worked out from them (results/parts.py); None = never typed.
+    parts = models.JSONField(null=True, blank=True)
+
     class Meta:
         unique_together = ('student', 'subject', 'term', 'session')
 
@@ -250,6 +254,9 @@ class ResultSheetSettings(TenantModelMixin, models.Model):
     ]
 
     theme = models.CharField(max_length=30, choices=THEME_CHOICES, default='classic_gold')
+    LAYOUTS = [('standard', 'Standard report card'),
+               ('cumulative', 'Cumulative report sheet (Conventional College)')]
+    layout = models.CharField(max_length=20, choices=LAYOUTS, default='standard')
     campus = models.ForeignKey('saas_admin.Campus', on_delete=models.CASCADE, null=True, blank=True, related_name='+',
                                help_text='The section this applies to; empty = the whole school.')
 
@@ -388,6 +395,9 @@ class AssessmentScheme(TenantModelMixin, models.Model):
     exam_kept = models.PositiveSmallIntegerField(default=0)
     campus = models.ForeignKey('saas_admin.Campus', on_delete=models.CASCADE, null=True, blank=True, related_name='+',
                                help_text='The section this applies to; empty = the whole school.')
+    # A detailed score sheet: [{key, label, max, column, cbt}] — teachers type these parts and each report column
+    # is worked out from its parts (results/parts.py). Empty: teachers type the report columns themselves.
+    parts = models.JSONField(default=list, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = TenantManager()
@@ -419,6 +429,7 @@ class AssessmentScheme(TenantModelMixin, models.Model):
         for key in ('ca1', 'ca2', 'ca3', 'essay'):
             setattr(only, f'{key}_max', 0)
         only.exam_max = 100
+        only.parts = []
         only.exam_only = True
         return only
 

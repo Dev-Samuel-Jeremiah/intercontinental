@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Score sheets · {{ school_class.name }}</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #e9eef2; color: #000; font-family: Arial, Helvetica, sans-serif; }
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; gap: .6rem; align-items: center; flex-wrap: wrap;
+         padding: .7rem 1rem; background: #0a1f44; color: #fff; font-size: .9rem; }
+  .bar span { flex: 1 1 200px; }
+  .bar a, .bar button { color: #0a1f44; background: #f4d21f; border: 0; border-radius: 8px; padding: .45rem .9rem;
+                        font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .bar a { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.35); }
+  .empty { max-width: 640px; margin: 3rem auto; padding: 2rem; background: #fff; border-radius: 12px; text-align: center; }
+
+  .page { width: 200mm; min-height: 287mm; margin: 12px auto; background: #fff; position: relative; overflow: hidden;
+          border: 2px solid #000; border-radius: 14px; padding: 3mm 0 0; page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .wm { position: absolute; left: -8%; top: 0; width: 120%; height: 100%; z-index: 0; pointer-events: none;
+        color: rgba(0,0,0,.06); font-size: 34px; font-style: italic; line-height: 43px; white-space: nowrap; }
+  .wm-logo { position: absolute; left: 50%; top: 45%; width: 110mm; margin-left: -55mm; opacity: .07; z-index: 0; }
+  .in { position: relative; z-index: 1; }
+  .head { width: 100%; border-collapse: collapse; }
+  .head td { text-align: center; vertical-align: top; }
+  .head .logo { width: 32mm; }
+  .head .logo img { width: 30mm; height: 22mm; object-fit: contain; }
+  .school { color: #2440d8; font-size: 28px; font-weight: 700; }
+  .who { color: #b3a300; font-size: 19px; font-weight: 700; margin-top: 4px; text-transform: uppercase; }
+  .what { font-size: 19px; font-weight: 700; margin-top: 8px; text-transform: uppercase; }
+  .sum { width: 100%; border-collapse: collapse; margin: 9mm 0 7mm; font-size: 21px; font-weight: 700; }
+  .sum td { padding: 0 6mm; }
+  .avg { color: #1d6b1d; }
+  .tot { color: #f07c00; text-align: right; }
+  .grid { width: 100%; border-collapse: collapse; font-size: 13px; font-weight: 700; }
+  .grid th, .grid td { border: 1.3px solid #000; padding: 1px 2px; }
+  .grid th { font-size: 12px; text-align: left; vertical-align: middle; line-height: 1.1; word-break: break-all; }
+  .grid td { text-align: center; }
+  .grid td.s { text-align: left; }
+  .sig { text-align: right; padding: 3mm 6mm 0; }
+  .sig img { height: 16mm; }
+  @media print {
+    @page { size: A4 portrait; margin: 5mm; }
+    html, body { background: #fff; }
+    .bar { display: none; }
+    .page { margin: 0 auto; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style></head>
+<body>
+<div class="bar"><span>{{ sheets|length }} score sheet{{ sheets|length|pluralize }} · {{ school_class.name }} · {{ term.name }} {{ term.session.name }}</span>
+  <button type="button" onclick="window.print()">Print</button>
+  <a href="{% url 'results:batch_results' %}?class={{ school_class.pk }}&term={{ term.pk }}&session={{ term.session_id }}">Back</a></div>
+{% for sh in sheets %}
+<div class="page">
+  <div class="wm">{% for i in "1234567890123456789012345" %}{{ request.tenant.name }} {{ request.tenant.name }}<br>{% endfor %}</div>
+  {% if letterhead.logo %}<img class="wm-logo" src="{{ letterhead.logo }}" alt="">{% endif %}
+  <div class="in">
+    <table class="head"><tr>
+      <td class="logo">{% if letterhead.logo %}<img src="{{ letterhead.logo }}" alt="">{% endif %}</td>
+      <td><div class="school">{{ request.tenant.name }}</div>
+        <div class="who">{{ sh.student.full_name }}</div>
+        <div class="what">{{ class_title }} · {{ session_title }} · {{ term_title }}</div></td>
+      <td class="logo">{% if letterhead.logo %}<img src="{{ letterhead.logo }}" alt="">{% endif %}</td>
+    </tr></table>
+    <table class="sum"><tr><td class="avg">AVERAGE SCORES: {{ sh.average|floatformat:2 }}</td><td class="tot">TOTAL SCORES: {{ sh.total }}</td></tr></table>
+    <table class="grid">
+      <thead><tr><th style="width:6mm">SN</th><th>Subject</th>
+        {% for c in cols %}<th>{{ c.label }}<br>({{ c.max }})</th>{% endfor %}<th>Tot<br>({{ out_of }})</th></tr></thead>
+      <tbody>{% for s in sh.subjects %}<tr><td class="s">{{ forloop.counter }}</td><td class="s">{{ s.name|upper }}</td>
+        {% for v in s.cells %}<td>{{ v }}</td>{% endfor %}<td>{{ s.total }}</td></tr>{% endfor %}</tbody>
+    </table>
+    <div class="sig">{% if signature %}<img src="{{ signature }}" alt="">{% endif %}</div>
+  </div>
+</div>
+{% empty %}
+<div class="empty"><h2>No score sheets</h2><p>No learner in this class has scores for this term yet.</p></div>
+{% endfor %}
+</body></html>

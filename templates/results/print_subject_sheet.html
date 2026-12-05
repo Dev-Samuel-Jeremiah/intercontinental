@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{ school_class.name }} · {{ subject.name }} score sheet</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #e9eef2; color: #000; font-family: Arial, Helvetica, sans-serif; }
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; gap: .6rem; align-items: center; flex-wrap: wrap;
+         padding: .7rem 1rem; background: #0a1f44; color: #fff; font-size: .9rem; }
+  .bar span { flex: 1 1 200px; }
+  .bar a, .bar button { color: #0a1f44; background: #f4d21f; border: 0; border-radius: 8px; padding: .45rem .9rem;
+                        font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .bar a.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.35); }
+  .page { width: 287mm; min-height: 200mm; margin: 12px auto; background: #fff; padding: 8mm 8mm; }
+  h1 { text-align: center; font-size: 26px; margin: 0 0 4px; }
+  h2 { text-align: center; font-size: 24px; margin: 0 0 8px; }
+  h3 { text-align: center; font-size: 13px; margin: 0 0 10px; text-transform: uppercase; }
+  table { width: 100%; border-collapse: collapse; font-size: 11px; font-weight: 700; }
+  th, td { border: 1px solid #000; padding: 3px 3px; }
+  th { text-align: center; line-height: 1.15; }
+  td { text-align: center; height: 20px; }
+  td.n { text-align: left; padding-left: 5px; }
+  @media print {
+    @page { size: A4 landscape; margin: 8mm; }
+    html, body { background: #fff; }
+    .bar { display: none; }
+    .page { margin: 0; padding: 0; width: auto; }
+  }
+</style></head>
+<body>
+<div class="bar"><span>{{ subject.name }} · {{ school_class.name }} · {{ term.name }} {{ term.session.name }}</span>
+  {% if blank %}<a class="ghost" href="?class={{ school_class.pk }}&subject={{ subject.pk }}&term={{ term.pk }}">With scores</a>{% else %}<a class="ghost" href="?class={{ school_class.pk }}&subject={{ subject.pk }}&term={{ term.pk }}&blank=1">Blank</a>{% endif %}
+  <button type="button" onclick="window.print()">Print</button>
+  <a class="ghost" href="{% url 'results:manual_score_entry' %}?class={{ school_class.pk }}&subject={{ subject.pk }}&term={{ term.pk }}">Back</a></div>
+<div class="page">
+  <h1>{{ request.tenant.name }}</h1>
+  <h2>(Subject: {% if blank %}<span style="display:inline-block;min-width:150mm;border-bottom:2px solid #000">&nbsp;</span>{% else %}{{ subject.name|upper }}{% endif %})</h2>
+  <h3>{{ class_title }} score sheet for {{ term_title }}, {{ session_title }} academic session</h3>
+  <table>
+    <thead><tr><th style="width:8mm">SN</th><th style="width:75mm">Name</th>
+      {% for c in cols %}<th>{{ c.label }}<br>({{ c.max }})</th>{% endfor %}<th>Total<br>({{ out_of }})</th></tr></thead>
+    <tbody>{% for l in learners %}<tr><td>{{ forloop.counter }}</td><td class="n">{{ l.student.full_name|upper }}</td>
+      {% for v in l.cells %}<td>{{ v }}</td>{% endfor %}<td>{{ l.total }}</td></tr>{% endfor %}</tbody>
+  </table>
+</div>
+</body></html>

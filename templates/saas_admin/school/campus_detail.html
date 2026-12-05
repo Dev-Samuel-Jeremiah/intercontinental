@@ -13,10 +13,13 @@
   .sx-col{display:grid;grid-template-columns:auto 1fr 90px;gap:.5rem;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--rim)}
   .sx-band{display:grid;grid-template-columns:70px 90px 1fr 1fr;gap:.5rem;margin-bottom:.4rem}
   .sx-band input{min-width:0}
+  .sx-part{display:grid;grid-template-columns:1fr 80px 1fr 1fr;gap:.5rem;margin-bottom:.4rem}
+  .sx-part input,.sx-part select{min-width:0}
   .sx-ar{direction:rtl;text-align:right;font-family:"Noto Naskh Arabic","Amiri",serif}
   .sx-pill{display:inline-block;padding:.2rem .6rem;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid var(--rim2);color:var(--slate2);margin:.1rem}
   .sx-list{display:grid;gap:.3rem}
   .sx-list form{display:flex;justify-content:space-between;align-items:center;padding:.45rem .7rem;border-radius:10px;background:var(--surface2)}
+  @media(max-width:600px){.sx-part{grid-template-columns:1fr 70px}}
   @media(max-width:600px){.sx-band{grid-template-columns:60px 70px 1fr}.sx-band .sx-ar{grid-column:1/-1}}
 </style>
 <div class="fin-head"><div>
@@ -40,6 +43,8 @@
     <div><label>…in Arabic</label><input class="sx-ar" name="head_title_ar" value="{{ c.head_title_ar }}" maxlength="60" placeholder="المدير"></div></div>
   <div class="row2"><div><label>Code</label><input name="code" value="{{ c.code }}" maxlength="10"></div><div><label>Phone</label><input name="phone" value="{{ c.phone }}" maxlength="20"></div></div>
   <div><label>Address</label><input name="address" value="{{ c.address }}" maxlength="255"></div>
+  <div><label>Lines under the name on the cumulative report sheet (one per line)</label><textarea name="report_header" rows="4" placeholder="https://yourschool.com&#10;Mobile: +234…, +234…&#10;First Among Equals&#10;No. 1 School Street, Kano">{{ c.report_header }}</textarea>
+    <span class="hint">Used by the “Cumulative report sheet” layout. Empty: the school’s phone, motto and address.</span></div>
   <div><label>Logo (empty: the school’s)</label>{% if c.logo %}<img src="{{ c.logo.url }}" alt="" style="height:60px;display:block;margin:.3rem 0"><label style="display:inline-flex;gap:.4rem;text-transform:none;letter-spacing:0"><input type="checkbox" name="remove_logo" value="1" style="width:auto"> Remove this logo</label>{% endif %}
     <input type="file" name="logo" accept="image/*"></div>
   <label style="display:flex;gap:.5rem;align-items:center;text-transform:none;letter-spacing:0;font-size:.9rem"><input type="checkbox" name="bilingual" value="1" style="width:auto" {% if c.bilingual %}checked{% endif %}> Report sheets in <b>Arabic and English</b></label>
@@ -68,6 +73,26 @@
   </div>{% endfor %}
   <button class="fin-btn fin-btn-gold" type="submit" style="margin-top:.8rem">Save marking</button>
   <p class="hint">A column cannot be lowered below, or switched off from, scores already entered this term in this section.</p>
+</form>
+{% endif %}
+
+<form method="post" class="panel fin-form" style="padding:1.2rem;margin-top:1rem;border-color:rgba(42,143,166,.55)">{% csrf_token %}<input type="hidden" name="action" value="conventional_setup"><input type="hidden" name="tab" value="marking">
+  <h3 style="margin:0 0 .4rem">Conventional College set-up, in one step</h3>
+  <p class="hint" style="margin:0 0 .6rem">Teachers type the 15-column score sheet — ass_1–ass_5 (10 each), note (20), midTm (20), midCBT (20), ass_6–ass_10 (10 each), exam (40), exCBT (30): 230 marks. The report sheet shows <b>Cont Ass</b> (10) = assignments + note ÷ 120 × 10, <b>MidTm</b> (20) = midTm + midCBT ÷ 40 × 20 and <b>Exam</b> (70) = exam + exCBT. It also sets the A1–F9 grading (A1 85+ … F9 below 50) and the cumulative report sheet. Only {{ c.name }} changes.</p>
+  <button class="fin-btn fin-btn-gold" type="submit" onclick="return confirm('Set {{ c.name }} up with the Conventional College score sheet, grading and report sheet?')">Use the Conventional College set-up</button>
+</form>
+{% if scheme_own %}
+<form method="post" class="panel fin-form" style="padding:1.2rem;margin-top:1rem">{% csrf_token %}<input type="hidden" name="action" value="parts_save"><input type="hidden" name="tab" value="marking"><input type="hidden" name="prows" value="{{ part_rows|length }}">
+  <h3 style="margin:0 0 .3rem">Detailed score sheet {% if part_total %}<span class="chip">{{ part_rows|length|add:"-4" }} parts · {{ part_total }} marks</span>{% endif %}</h3>
+  <p class="hint" style="margin:0 0 .6rem">Optional. Teachers type these parts; each report column is worked out from its own parts (marks got ÷ the parts’ total × the column’s marks). Empty all the names and save to let teachers type the report columns themselves.</p>
+  <div class="sx-part hint"><span>Part</span><span>Out of</span><span>Counts towards</span><span>Filled by CBT</span></div>
+  {% for p in part_rows %}<div class="sx-part">
+    <input name="plabel_{{ forloop.counter0 }}" value="{{ p.label|default:'' }}" maxlength="16" placeholder="e.g. ass_1">
+    <input name="pmax_{{ forloop.counter0 }}" type="number" min="1" max="100" value="{{ p.max|default:'' }}">
+    <select name="pcol_{{ forloop.counter0 }}">{% for k, label in active_columns %}<option value="{{ k }}" {% if p.column == k %}selected{% endif %}>{{ label }}</option>{% endfor %}</select>
+    <select name="pcbt_{{ forloop.counter0 }}">{% for v, l in cbt_types %}<option value="{{ v }}" {% if p.cbt == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+  </div>{% endfor %}
+  <button class="fin-btn fin-btn-gold" type="submit">Save the parts</button>
 </form>
 {% endif %}
 
@@ -104,6 +129,8 @@
 </div>
 {% if sheet_own %}
 <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="sheet_save"><input type="hidden" name="tab" value="sheet">
+  <div><label>Layout</label><select name="layout">{% for v, l in layouts %}<option value="{{ v }}" {% if sheet_own.layout == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
+    <span class="hint">The cumulative report sheet is what parents and students open; staff print it from Term Results and Batch Results.</span></div>
   <div><label>Design</label><select name="theme">{% for v, l in themes %}<option value="{{ v }}" {% if sheet_own.theme == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
   <div class="sx-grid">
     <label style="display:flex;gap:.5rem;text-transform:none;letter-spacing:0"><input type="checkbox" name="show_ca_breakdown" style="width:auto" {% if sheet_own.show_ca_breakdown %}checked{% endif %}> Show the CA columns</label>

@@ -19,7 +19,7 @@ def ca_scheme(context, school_class=None):
         cache = AssessmentScheme.for_tenant(tenant)
         if request is not None:
             request._ca_scheme = cache
-    if school_class is not None and getattr(school_class, 'exam_only', False):
+    if school_class not in (None, ''):      # the class's section's own marking, or the exam alone for a no-CA class
         return AssessmentScheme.for_class(school_class, tenant)
     return cache
 
@@ -33,3 +33,12 @@ def score(result, field):
 @register.filter
 def ca_total(result, scheme):
     return sum(getattr(result, c['field'], 0) or 0 for c in scheme.ca_columns)
+
+
+@register.filter
+def part(result, key):
+    """{{ tr|part:'ass_1' }} — a typed part mark on a detailed score sheet ('' when never typed)."""
+    v = (getattr(result, 'parts', None) or {}).get(key)
+    if v is None:
+        return ''
+    return int(v) if float(v) == int(float(v)) else v

@@ -489,6 +489,9 @@ class Campus(models.Model):
                                   help_text='What the head signs as, e.g. Head Teacher, Principal, Mudir.')
     head_title_ar = models.CharField(max_length=60, blank=True, default='')
     bilingual = models.BooleanField(default=False, help_text='Report sheets in Arabic and English.')
+    report_header = models.TextField(blank=True, default='',
+                                     help_text='Lines printed under the name on the cumulative report sheet '
+                                               '(website, phone numbers, motto, address), one per line.')
 
     class Meta:
         ordering = ['name']

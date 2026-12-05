@@ -25,6 +25,9 @@ PRESETS = {
         ('A', 70, 'Distinction'), ('C', 50, 'Credit'), ('P', 40, 'Pass'), ('F', 0, 'Fail')]),
     'school_primary': ('A 80+, B 70+, C 60+, D 50+, E below 50 (as on the Primary report sheet)', [
         ('A', 80, 'Excellent'), ('B', 70, 'Very good'), ('C', 60, 'Good'), ('D', 50, 'Fair'), ('E', 0, 'Poor')]),
+    'conventional': ('Conventional College (A1 85+, B2 80+, B3 75+, C4 70+, C5 65+, C6 60+, D7 55+, E8 50+, F9)', [
+        ('A1', 85, 'Excellent'), ('B2', 80, 'Very good'), ('B3', 75, 'Good'), ('C4', 70, 'Credit'),
+        ('C5', 65, 'Credit'), ('C6', 60, 'Credit'), ('D7', 55, 'Pass'), ('E8', 50, 'Pass'), ('F9', 0, 'Fail')]),
     'islamiyya': ('Islamiyya: Mumtaz, Jayyid jiddan, Jayyid, Maqbul, Rasib', [
         ('A', 90, 'Excellent', 'ممتاز'), ('B', 80, 'Very good', 'جيد جدا'), ('C', 65, 'Good', 'جيد'),
         ('D', 50, 'Pass', 'مقبول'), ('F', 0, 'Fail', 'راسب')]),

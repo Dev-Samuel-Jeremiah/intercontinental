@@ -22,6 +22,7 @@ from users.models import ENROLLED_STATUSES, Class, Student, Subject
 from users.views_profile import can_manage, can_view
 
 from . import analysis, locks
+from . import parts as score_parts
 from .assessment import AssessmentError, clean_score
 from .models import AssessmentScheme, ResultSheetSettings, TermResult
 
@@ -117,7 +118,7 @@ def score_sheet(request):
     from curriculum.progression import offers
     school_class, subject, term = _sheet_target(request, request.GET)
     scheme = AssessmentScheme.for_class(school_class, request.tenant)
-    cols = scheme.columns
+    cols = score_parts.entry_columns(scheme)
     existing = {tr.student_id: tr for tr in TermResult.objects.filter(
         tenant=request.tenant, class_assigned=school_class, subject=subject, term=term, session=term.session)}
     wb = Workbook()
@@ -138,7 +139,7 @@ def score_sheet(request):
         tr = existing.get(st.id)
         not_off = tr.is_not_offering if tr else not offers(st, subject.id)
         ws.append([st.admission_number, st.full_name]
-                  + [(getattr(tr, c['field']) or None) if tr and not not_off else None for c in cols]
+                  + [(_typed(tr, c) if tr and not not_off else None) for c in cols]
                   + ['Y' if not_off else ''])
     last = ws.max_row
     for i, c in enumerate(cols):
@@ -161,6 +162,13 @@ def score_sheet(request):
     return resp
 
 
+def _typed(tr, col):
+    if col.get('part'):
+        v = (tr.parts or {}).get(col['key'])
+        return None if v is None else v
+    return getattr(tr, col['field']) or None
+
+
 def read_sheet(upload, school_class, subject, term, scheme):
     """[(student, {field: score}, not_offering)] or AssessmentError listing every problem."""
     from openpyxl import load_workbook
@@ -170,7 +178,7 @@ def read_sheet(upload, school_class, subject, term, scheme):
         raise AssessmentError("That isn't an Excel file this page can read — download the sheet and fill that in.")
     ws = wb.active
     rows = list(ws.iter_rows(values_only=True))
-    cols = scheme.columns
+    cols = score_parts.entry_columns(scheme)
     header_at = next((i for i, r in enumerate(rows[:6]) if r and str(r[0] or '').strip().lower().startswith('admission')), None)
     if header_at is None:
         raise AssessmentError('The sheet has no "Admission no." header — use the downloaded sheet.')
@@ -200,8 +208,11 @@ def read_sheet(upload, school_class, subject, term, scheme):
             for i, c in enumerate(cols):
                 raw = r[2 + i] if len(r) > 2 + i else None
                 try:
-                    scores[c['field']] = clean_score('' if raw is None else str(raw).strip(), c['max'], c['label'])
-                except AssessmentError as problem:
+                    if c.get('part'):
+                        scores[c['field']] = score_parts.number(raw, c['max'], c['label'])
+                    else:
+                        scores[c['field']] = clean_score('' if raw is None else str(raw).strip(), c['max'], c['label'])
+                except (AssessmentError, score_parts.PartsError) as problem:
                     problems.append(f'Row {n} ({st.full_name}): {problem}')
         out.append((st, scores, not_off))
     if problems:
@@ -220,9 +231,9 @@ def save_sheet(rows, school_class, subject, term, scheme):
                                                  defaults={'class_assigned': school_class})
         tr.class_assigned = school_class
         tr.is_not_offering = not_off
-        for col in AssessmentScheme.COLUMNS:
-            setattr(tr, f'{col}_score', scores.get(f'{col}_score', 0) if not not_off else 0)
-        tr.save()
+        if not not_off:
+            score_parts.apply_typed(tr, scheme, scores)
+        tr.save()                                  # a not-offering row is zeroed by the model
         saved += 1
     return saved
 

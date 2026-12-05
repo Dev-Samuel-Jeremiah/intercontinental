@@ -16,6 +16,8 @@ from django.urls import reverse
 
 from academics.models import AcademicSession, Term
 from results import head_remarks
+from results import parts as score_parts
+from results import views_sheets
 from results.sections import profile as section_profile, skills as section_skills, term_facts
 from academics.utils import get_active_session, get_active_term
 
@@ -639,6 +641,8 @@ def term_results(request):
         'student_place':         student_place,
         'active_term_id':        (get_active_term() or Term()).pk,
         'no_own_classes':        own_classes is not None and not own_classes,
+        'sheet_links':           (views_sheets.links(request.tenant, student.class_assigned, term, student)
+                                  if student else None),
     }
     return render(request, 'results/term_results.html', context)
 
@@ -783,12 +787,13 @@ def manual_score_entry(request):
             return redirect(back)
         tr_ids = set()
         for key in request.POST:
-            for prefix in ('ca1_', 'ca2_', 'ca3_', 'essay_', 'exam_', 'not_offering_'):
+            for prefix in ('ca1_', 'ca2_', 'ca3_', 'essay_', 'exam_', 'not_offering_', 'p_'):
                 if key.startswith(prefix):
                     try:
-                        tr_ids.add(int(key.split('_', 2)[-1]))
+                        tr_ids.add(int(key.rsplit('_', 1)[-1]))
                     except (ValueError, IndexError):
                         pass
+        sheet_parts = score_parts.of(scheme)
 
         # Check every score before saving any, so a typo can't half-save a class.
         pending, problems = [], []
@@ -798,7 +803,20 @@ def manual_score_entry(request):
                                             ).select_related('student'):
             not_offering = f'not_offering_{tr.id}' in request.POST
             tr.is_not_offering = not_offering
-            if not not_offering:
+            if not not_offering and sheet_parts:
+                # A detailed score sheet: the parts are typed, the report columns are worked out from them. A row
+                # scored before the sheet had parts keeps its columns until a part is typed for it.
+                typed = {}
+                for p in sheet_parts:
+                    try:
+                        typed[p['key']] = score_parts.number(request.POST.get(f"p_{p['key']}_{tr.id}"), p['max'],
+                                                             p['label'])
+                    except score_parts.PartsError as problem:
+                        problems.append(f'{tr.student.full_name}: {problem}')
+                if tr.parts is not None or any(v is not None for v in typed.values()):
+                    tr.parts = typed
+                    score_parts.fold(tr, scheme)
+            elif not not_offering:
                 for col in AssessmentScheme.COLUMNS:
                     top = getattr(scheme, f'{col}_max')
                     if not top:
@@ -875,6 +893,11 @@ def manual_score_entry(request):
         'sheet_subject':    next((x for x in subjects if str(x.pk) == str(selected_subject)), None),
         'sheet_term':       term_obj,
         'scheme':           scheme,
+        'sheet_parts':      score_parts.of(scheme),
+        'parts_span':       len(score_parts.of(scheme)) + len(scheme.columns) + 1,
+        'parts_def':        ({col: {'keys': [p['key'] for p in ps], 'out_of': sum(p['max'] for p in ps),
+                                    'top': getattr(scheme, f'{col}_max')}
+                              for col, ps in score_parts.groups(scheme).items()} if score_parts.of(scheme) else None),
         'lock':             lock_for(Term.objects.filter(pk=selected_term).first()) if selected_term else None,
         'now':              timezone.now(),
         'sheet':            _sheet_context(request, selected_class, selected_subject, selected_term),
@@ -1392,6 +1415,10 @@ def parent_result_detail(request, student_id, session_id, term_id):
     if blocked:
         return render(request, 'results/access_gate.html', {'student': student, 'term': term, 'session': session,
                                                              'blocked': blocked, 'school': request.tenant})
+    if views_sheets.is_cumulative(request.tenant, student.class_assigned):
+        page = views_sheets.one_card(request, student, term, session, reverse('results:dashboard'))
+        if page is not None:
+            return page
     context = _result_context_for_student(student, term, session, published_only=True)
     context.update({'readonly': True, 'result_settings': _get_result_settings(request.tenant, student.class_assigned)})
     if not context['results']:
@@ -1425,6 +1452,10 @@ def student_result_detail(request, session_id, term_id):
     if blocked:
         return render(request, 'results/access_gate.html', {'student': student, 'term': term, 'session': session,
                                                              'blocked': blocked, 'school': request.tenant})
+    if views_sheets.is_cumulative(request.tenant, student.class_assigned):
+        page = views_sheets.one_card(request, student, term, session, reverse('results:dashboard'))
+        if page is not None:
+            return page
     context = _result_context_for_student(student, term, session, published_only=True)
     context.update({'readonly': True, 'result_settings': _get_result_settings(request.tenant, student.class_assigned)})
     if not context['results']:
@@ -1897,6 +1928,7 @@ def batch_results(request):
         'total_students':  len(student_cards),
         'result_settings': _get_result_settings(request.tenant, class_obj),
         'letterhead':      section_profile(request.tenant, class_obj),
+        'sheet_links':     views_sheets.links(request.tenant, class_obj, term_obj),
     }
     return render(request, 'results/batch_results.html', context)
 

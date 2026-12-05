@@ -29,6 +29,22 @@ def update_term_result(attempt: ExamAttempt):
     if column == 'exam':
         term_result.raw_exam_score = attempt.score
     scheme = AssessmentScheme.for_class(term_result.class_assigned or student.class_assigned, exam.tenant)
+    from . import parts as score_parts
+    if score_parts.of(scheme):
+        # A detailed score sheet: the CBT fills its own part (e.g. exCBT), and the columns are worked out again
+        part = next((p for p in score_parts.of(scheme) if p.get('cbt') == exam.exam_type), None)
+        lock = lock_for(exam.term)
+        from django.contrib.auth.models import AnonymousUser
+        allowed, _why = may_edit_scores(student.user if student.user_id else AnonymousUser(),
+                                        student.class_assigned, exam.subject, exam.term)
+        if (part and attempt.score <= part['max'] and not term_result.is_not_offering
+                and not (lock and lock.is_locked) and allowed):
+            typed = dict(term_result.parts or {})
+            typed[part['key']] = attempt.score
+            term_result.parts = typed
+            score_parts.fold(term_result, scheme)
+        term_result.save()
+        return term_result
     top = getattr(scheme, f'{column}_max')
     lock = lock_for(exam.term)
     from django.contrib.auth.models import AnonymousUser

@@ -29,6 +29,35 @@ MORE = [
                 'so you can upload them on the right row.',
                 'Teachers see their own classes; administrators see every class.'],
           then=['print_report_cards']),
+    Guide('detailed_score_sheet', 'Enter scores on the Conventional College score sheet (ass_1 … exCBT)',
+          ['results:manual_score_entry'],
+          ask=['ass_1', 'midcbt', 'excbt', 'midtm', 'conventional college scores', 'score sheet 230',
+               'print blank score sheet', 'cumulative score sheet', 'student score sheet', 'cont ass'],
+          who=('teacher', 'form_teacher', 'admin', 'leader'), owner=EXAMS,
+          steps=['Open [[results:manual_score_entry]] and choose the **Class**, **Subject** and **Term**.',
+                 'In a Conventional College class, each learner has a box for every part: ass_1–ass_5, note, midTm, '
+                 'midCBT, ass_6–ass_10, exam and exCBT. Leave a box empty if the learner has no mark for it yet.',
+                 'The gold columns (Cont Ass, MidTm, Exam) and the total are worked out as you type. Click **Save All '
+                 'Scores**.',
+                 'Click **Print blank sheet** for the paper sheet to fill by hand, or **Print with scores**.'],
+          tips=['Cont Ass = (ass_1–ass_10 + note) ÷ 120 × 10; MidTm = (midTm + midCBT) ÷ 40 × 20; Exam = exam + exCBT.',
+                'A learner with no exam or exCBT typed shows **ABS** under Exam on the report sheet.',
+                'The Excel sheet (**Download sheet**) has the same columns.',
+                'Each learner’s cumulative score sheet (every subject, with total and average) and the cumulative report '
+                'sheets print from **Batch Results** or **Term Results** for the class.']),
+    Guide('section_conventional_setup', 'Set up a section with the Conventional College score and report sheets',
+          ['platform_school:campuses'],
+          ask=['conventional college setup', 'cumulative report sheet', 'set up conventional college',
+               'section score sheet parts', 'detailed score sheet setup'],
+          who=('admin',), owner=ADMIN,
+          steps=['Open [[platform_school:campuses]] and click **Results & settings →** beside the section.',
+                 'On the **Marking** tab, click **Use the Conventional College set-up**: it sets the 15-part score sheet, '
+                 'the A1–F9 grading and the cumulative report sheet for that section only.',
+                 'On **Profile**, type the lines under the name on the report sheet (website, phone numbers, motto, '
+                 'address) and set **The head signs as** to Principal.',
+                 'To change the parts later, edit **Detailed score sheet** on the Marking tab; saved scores are '
+                 'worked out again.'],
+          tips=['Other sections keep their own marking and report card.']),
     Guide('skills_behaviour', 'Tick skills and behaviour and write remarks on Term Results', ['results:term_results'],
           ask=['skills and behaviour', 'affective domain', 'psychomotor', 'tick behaviour', 'rate behaviour',
                'subject remark', 'subject teacher comment', 'term results remark', 'skills rating'],

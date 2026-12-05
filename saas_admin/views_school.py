@@ -208,6 +208,7 @@ def campus_detail(request, pk):
     from django.db import transaction
     from academics.utils import get_active_term
     from results import analysis, assessment
+    from results import parts as score_parts
     from results.models import AssessmentScheme, Grading, ResultSheetSettings, Skill
     from results.sections import forget
     t = request.tenant
@@ -226,6 +227,8 @@ def campus_detail(request, pk):
                     if f == 'name' and not val:
                         continue
                     setattr(c, f, val[:Campus._meta.get_field(f).max_length])
+                c.report_header = '\n'.join(ln.strip()[:160] for ln in (request.POST.get('report_header') or '')
+                                            .splitlines() if ln.strip())[:1200]
                 if request.POST.get('kind') in dict(Campus.KINDS):
                     c.kind = request.POST['kind']
                 c.bilingual = bool(request.POST.get('bilingual'))
@@ -251,8 +254,51 @@ def campus_detail(request, pk):
                                           'its classes use it.')
             elif a == 'marking_save':
                 kept = {}
-                assessment.save(t, assessment.parse_form(request.POST, kept), term, kept, campus=c)
+                with transaction.atomic():
+                    saved = assessment.save(t, assessment.parse_form(request.POST, kept), term, kept, campus=c)
+                    if score_parts.of(saved):          # every part must still count towards a column in use
+                        score_parts.clean(saved.parts, saved)
+                    forget()
+                    score_parts.refold(c, term)
                 messages.success(request, 'Marking saved.')
+            elif a == 'conventional_setup':
+                with transaction.atomic():
+                    scheme_c = assessment.save(t, score_parts.CONVENTIONAL['columns'], term, campus=c)
+                    scheme_c.parts = score_parts.CONVENTIONAL['parts']
+                    scheme_c.save()
+                    analysis.save_bands(t, analysis.PRESETS['conventional'][1], campus=c)
+                    rs = ResultSheetSettings.objects.filter(tenant=t, campus=c).first()
+                    if rs is None:
+                        base = ResultSheetSettings.objects.filter(tenant=t, campus__isnull=True).first()
+                        rs = ResultSheetSettings(tenant=t, campus=c)
+                        if base:
+                            for f in ResultSheetSettings._meta.concrete_fields:
+                                if f.name not in ('id', 'campus', 'tenant'):
+                                    setattr(rs, f.attname, getattr(base, f.attname))
+                    rs.layout = 'cumulative'
+                    rs.save()
+                    forget()
+                    score_parts.refold(c, term)
+                    analysis.regrade(t, term)
+                messages.success(request, f'{c.name} now uses the Conventional College score sheet (ass_1 … exCBT, 230 '
+                                          'marks → Cont Ass 10, MidTm 20, Exam 70), the A1–F9 grading and the '
+                                          'cumulative report sheet.')
+            elif a == 'parts_save':
+                own = AssessmentScheme.objects.filter(tenant=t, campus=c).first()
+                if own is None:
+                    raise ValueError('Give the section its own marking first.')
+                rows = [{'label': request.POST.get(f'plabel_{i}'), 'max': request.POST.get(f'pmax_{i}'),
+                         'column': request.POST.get(f'pcol_{i}'), 'cbt': request.POST.get(f'pcbt_{i}')}
+                        for i in range(int(request.POST.get('prows') or 0))]
+                with transaction.atomic():
+                    own.parts = score_parts.clean(rows, own)
+                    own.save()
+                    forget()
+                    n = score_parts.refold(c, term)
+                messages.success(request, ('Score-sheet parts saved.' if own.parts else
+                                           'Teachers now type the report columns themselves.')
+                                 + (f' {n} result{"s" if n != 1 else ""} worked out again.' if n else ''))
+
             elif a == 'marking_school':
                 base = AssessmentScheme.for_tenant(t)
                 structure = {k: (getattr(base, f'{k}_label'), getattr(base, f'{k}_max')) for k in AssessmentScheme.COLUMNS}
@@ -288,6 +334,8 @@ def campus_detail(request, pk):
                 rs = get_object_or_404(ResultSheetSettings, tenant=t, campus=c)
                 if request.POST.get('theme') in dict(ResultSheetSettings.THEME_CHOICES):
                     rs.theme = request.POST['theme']
+                if request.POST.get('layout') in dict(ResultSheetSettings.LAYOUTS):
+                    rs.layout = request.POST['layout']
                 for f in ('show_ca_breakdown', 'show_class_average', 'show_position', 'show_subject_position',
                           'show_skills_section', 'show_behaviour_section'):
                     setattr(rs, f, f in request.POST)
@@ -358,7 +406,7 @@ def campus_detail(request, pk):
                 m = c.staff.update(attendance_session=sess) if request.POST.get('staff_too') else 0
                 messages.success(request, f'{n} class{"es" if n != 1 else ""}' + (f' and {m} staff' if m else '')
                                  + f' now follow {sess or "the school’s main hours"}.')
-        except (ValueError, KeyError, analysis.GradingError, assessment.AssessmentError) as problem:
+        except (ValueError, KeyError, analysis.GradingError, assessment.AssessmentError, score_parts.PartsError) as problem:
             messages.error(request, str(problem))
         forget()
         return redirect(here)
@@ -384,7 +432,12 @@ def campus_detail(request, pk):
         'marking_presets': assessment.PRESETS, 'rec_marking': rec_marking,
         'grading_own': grading_own, 'grading_school': grading_school, 'grading_presets': analysis.PRESETS,
         'rec_grading': rec_grading, 'band_rows': (grading_own or grading_school) + [None] * 3,
-        'sheet_own': sheet_own, 'themes': ResultSheetSettings.THEME_CHOICES,
+        'sheet_own': sheet_own, 'themes': ResultSheetSettings.THEME_CHOICES, 'layouts': ResultSheetSettings.LAYOUTS,
+        'part_rows': score_parts.of(scheme_own) + [None] * 4 if scheme_own else [],
+        'part_total': score_parts.raw_max(scheme_own) if scheme_own else 0,
+        'cbt_types': score_parts.CBT_TYPES,
+        'active_columns': [(k, getattr(scheme, f'{k}_label')) for k in AssessmentScheme.COLUMNS
+                           if getattr(scheme, f'{k}_max')],
         'sheet_school': ResultSheetSettings.objects.filter(tenant=t, campus__isnull=True).first(),
         'skills_own': skills_own, 'skills_school': list(Skill.objects.filter(tenant=t, campus__isnull=True)
                                                         .order_by('category', 'name')),

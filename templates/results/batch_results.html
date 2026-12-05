@@ -828,6 +828,13 @@ body {
     </div>
   </div>
 
+  {% if sheet_links %}<div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;padding:.8rem 1rem;margin:0 0 1rem;border-radius:14px;border:1px solid rgba(42,143,166,.5);background:rgba(42,143,166,.1);font-size:.86rem">
+    <i class="bi bi-layout-text-sidebar-reverse" style="color:#5fc6dc"></i>
+    <span style="flex:1 1 240px">{{ sheet_links.section }} prints its own report sheets.{% if sheet_links.cumulative %} Parents and students see this layout.{% endif %}</span>
+    {% if sheet_links.cumulative %}<a class="btn btn-sm" style="background:#2a8fa6;color:#fff" target="_blank" href="{% url 'results:report_sheets' %}?class={{ sheet_links.class_id }}&term={{ sheet_links.term_id }}{% if sheet_links.student_id %}&student={{ sheet_links.student_id }}{% endif %}"><i class="bi bi-printer"></i> Report sheet{% if not sheet_links.student_id %}s{% endif %}</a>{% endif %}
+    {% if sheet_links.detailed %}<a class="btn btn-sm btn-ghost" target="_blank" href="{% url 'results:student_score_sheets' %}?class={{ sheet_links.class_id }}&term={{ sheet_links.term_id }}{% if sheet_links.student_id %}&student={{ sheet_links.student_id }}{% endif %}"><i class="bi bi-table"></i> Score sheet{% if not sheet_links.student_id %}s{% endif %}</a>{% endif %}
+  </div>{% endif %}
+
   {% if student_cards %}
 
   <!-- ══ SUMMARY BAR ══ -->

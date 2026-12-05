@@ -405,6 +405,10 @@ table td.tl { text-align: left; padding-left: 18px; }
   outline: none;
   transition: border-color .18s, box-shadow .18s;
 }
+.si-part { width: 50px; padding: 7px 3px; }
+.calc { display:inline-block; min-width:44px; padding:6px 4px; border-radius:8px; font-weight:700; font-size:.84rem;
+        color: var(--champagne); background: rgba(244,210,31,.08); }
+th.calc-h { color: var(--champagne); }
 .si:focus {
   border-color: var(--champagne);
   box-shadow: 0 0 0 3px rgba(244,210,31,.1);
@@ -742,6 +746,8 @@ table td.tl { text-align: left; padding-left: 18px; }
     <i class="bi bi-file-earmark-spreadsheet" style="color:#4ade80"></i>
     <span style="flex:1 1 220px;color:rgba(255,255,255,.6)">Prefer Excel? Download this class's sheet, fill it offline, then upload it. Every score is checked before anything is saved.</span>
     <a class="btn btn-blue btn-sm" href="{% url 'results:score_sheet' %}?class={{ selected_class }}&subject={{ selected_subject }}&term={{ selected_term }}"><i class="bi bi-download"></i> Download sheet</a>
+    {% if sheet_parts %}<a class="btn btn-ghost btn-sm" target="_blank" href="{% url 'results:subject_score_sheet' %}?class={{ selected_class }}&subject={{ selected_subject }}&term={{ selected_term }}&blank=1"><i class="bi bi-printer"></i> Print blank sheet</a>
+    <a class="btn btn-ghost btn-sm" target="_blank" href="{% url 'results:subject_score_sheet' %}?class={{ selected_class }}&subject={{ selected_subject }}&term={{ selected_term }}"><i class="bi bi-printer"></i> Print with scores</a>{% endif %}
     <form method="post" action="{% url 'results:score_upload' %}" enctype="multipart/form-data" style="display:flex;gap:.4rem;align-items:center">{% csrf_token %}
       <input type="hidden" name="class" value="{{ selected_class }}"><input type="hidden" name="subject" value="{{ selected_subject }}"><input type="hidden" name="term" value="{{ selected_term }}">
       <input type="file" name="sheet" accept=".xlsx" required style="font-size:.78rem;max-width:200px;color:rgba(255,255,255,.6)">
@@ -836,7 +842,9 @@ table td.tl { text-align: left; padding-left: 18px; }
             <tr>
               <th style="width:30px;">#</th>
               <th class="tl" style="width:220px;">Student</th>
-              {% for c in scheme.columns %}<th>{{ c.label }}<br><small>({{ c.max }})</small></th>{% endfor %}
+              {% if sheet_parts %}{% for p in sheet_parts %}<th>{{ p.label }}<br><small>({{ p.max }})</small></th>{% endfor %}
+              {% for c in scheme.columns %}<th class="calc-h" title="Worked out from its parts">{{ c.label }}<br><small>({{ c.max }})</small></th>{% endfor %}
+              {% else %}{% for c in scheme.columns %}<th>{{ c.label }}<br><small>({{ c.max }})</small></th>{% endfor %}{% endif %}
               <th>CBT Score<br><small style="color:var(--amber);">🔒 locked</small></th>
               <th>Total</th>
               <th>Grade</th>
@@ -862,7 +870,7 @@ table td.tl { text-align: left; padding-left: 18px; }
               </td>
 
               {# Both sets of cells are always there: switching a learner to Offering shows the score boxes at once #}
-                <td class="no-cell" colspan="{{ scheme.columns|length|add:1 }}">
+                <td class="no-cell" colspan="{% if sheet_parts %}{{ parts_span }}{% else %}{{ scheme.columns|length|add:1 }}{% endif %}">
                   <div class="no-overlay">
                     <i class="bi bi-dash-circle-fill"></i> Not Offering This Subject
                   </div>
@@ -870,12 +878,19 @@ table td.tl { text-align: left; padding-left: 18px; }
                 <td class="no-cell"><span style="color:var(--amber);font-weight:800;font-size:.84rem;">ABS</span></td>
                 <td class="no-cell"><span class="gb gABS">ABS</span></td>
                 <td class="no-cell"><span style="color:var(--slate);">—</span></td>
-                {% for c in scheme.columns %}<td class="in-cell">
+                {% if sheet_parts %}{% for p in sheet_parts %}<td class="in-cell">
+                  <input type="number" name="p_{{ p.key }}_{{ tr.id }}" id="p_{{ p.key }}_{{ tr.id }}"
+                         class="si si-part" data-col="p_{{ p.key }}" autocomplete="off" inputmode="decimal" value="{{ tr|part:p.key }}"
+                         min="0" max="{{ p.max }}" step="0.5" oninput="recalc('{{ tr.id }}')"
+                         title="{{ p.label }} — out of {{ p.max }}"{% if tr.is_not_offering %} disabled{% endif %}>
+                </td>{% endfor %}
+                {% for c in scheme.columns %}<td class="in-cell"><span class="calc" id="calc_{{ c.key }}_{{ tr.id }}">{{ tr|score:c.field|floatformat:'-1' }}</span></td>{% endfor %}
+                {% else %}{% for c in scheme.columns %}<td class="in-cell">
                   <input type="number" name="{{ c.key }}_{{ tr.id }}" id="{{ c.key }}_{{ tr.id }}"
                          class="si" data-col="{{ c.key }}" autocomplete="off" inputmode="decimal"{% if c.max > 30 %} style="width:72px;"{% endif %} value="{{ tr|score:c.field|floatformat:'-1' }}"
                          min="0" max="{{ c.max }}" step="0.5" oninput="recalc('{{ tr.id }}')"
                          title="{{ c.label }} — out of {{ c.max }}"{% if tr.is_not_offering %} disabled{% endif %}>
-                </td>{% endfor %}
+                </td>{% endfor %}{% endif %}
                 <td class="in-cell">
                   <span class="cbt-chip {% if row.cbt > 0 %}has-cbt{% else %}no-cbt{% endif %}"
                         title="Locked CBT score — import from CBT Scores page"
@@ -929,6 +944,7 @@ table td.tl { text-align: left; padding-left: 18px; }
                 Class Average
                 <span style="color:var(--slate);font-weight:500;font-size:.78rem;margin-left:4px;">({{ stats.offering }} offering student{{ stats.offering|pluralize }})</span>
               </td>
+              {% if sheet_parts %}<td colspan="{{ sheet_parts|length }}"></td>{% endif %}
               {% for c in scheme.columns %}<td class="avn">{% for k, v in class_avg.items %}{% if k == c.key %}{{ v }}{% endif %}{% endfor %}</td>{% endfor %}
               <td class="avn" style="color:var(--green);">{{ class_avg.cbt|default:"—" }}</td>
               <td class="avn" style="font-size:.9rem;font-weight:800;">{{ class_avg.total }}</td>
@@ -982,6 +998,7 @@ table td.tl { text-align: left; padding-left: 18px; }
 
 </div><!-- /your-wrap -->
 
+{% if parts_def %}{{ parts_def|json_script:"parts-def" }}{% endif %}
 <script>
 let unsaved = 0;
 function markUnsaved() {
@@ -1003,10 +1020,22 @@ function row_over(id) {
   });
 }
 
+const PARTS = JSON.parse(document.getElementById('parts-def')?.textContent || 'null');
 function recalc(id) {
   markUnsaved();
   const v = n => parseFloat(document.getElementById(n + '_' + id)?.value || 0) || 0;
-  const tot = ['ca1','ca2','ca3','essay','exam'].reduce((t, k) => t + v(k), 0);
+  let tot = 0;
+  if (PARTS) {            // a detailed score sheet: each report column is worked out from its parts
+    for (const [col, g] of Object.entries(PARTS)) {
+      const got = g.keys.reduce((t, k) => t + v('p_' + k), 0);
+      const val = g.out_of ? Math.round(got / g.out_of * g.top * 100) / 100 : 0;
+      const el = document.getElementById('calc_' + col + '_' + id);
+      if (el) el.textContent = Math.round(val * 10) / 10;
+      tot += val;
+    }
+  } else {
+    tot = ['ca1','ca2','ca3','essay','exam'].reduce((t, k) => t + v(k), 0);
+  }
   row_over(id);
   const el = document.getElementById('tot_' + id);
   if (el) {
@@ -1027,7 +1056,7 @@ function toggleNotOffering(id) {
   if (icon) icon.className = isNow ? 'bi bi-dash-circle-fill' : 'bi bi-dash-circle';
   if (text) text.textContent = isNow ? 'Not Offering' : 'Offering';
   row.classList.toggle('not-off', isNow);
-  row.querySelectorAll('.si').forEach(i => { i.disabled = isNow; if (isNow) i.value = 0; });
+  row.querySelectorAll('.si').forEach(i => { i.disabled = isNow; if (isNow) i.value = i.classList.contains('si-part') ? '' : 0; });
   if (isNow) {
     const tot = document.getElementById('tot_' + id);
     if (tot) { tot.textContent = 'ABS'; tot.className = 'lt'; }

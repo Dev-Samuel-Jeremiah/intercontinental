@@ -1,0 +1,146 @@
+{% load static %}<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% if cards|length == 1 %}{{ cards.0.student.full_name }} — {% endif %}Report sheet{% if cards|length > 1 %}s{% endif %}</title>
+<style>
+  :root { --teal: #2a8fa6; --teal-d: #1d7184; --red: #e53935; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: #e9eef2; color: #111; font-family: Arial, Helvetica, sans-serif; }
+  .bar { position: sticky; top: 0; z-index: 5; display: flex; gap: .6rem; align-items: center; flex-wrap: wrap;
+         padding: .7rem 1rem; background: #0a1f44; color: #fff; font-size: .9rem; }
+  .bar a, .bar button { color: #0a1f44; background: #f4d21f; border: 0; border-radius: 8px; padding: .45rem .9rem;
+                        font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
+  .bar a.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.35); }
+  .bar span { flex: 1 1 200px; }
+  .empty { max-width: 640px; margin: 3rem auto; padding: 2rem; background: #fff; border-radius: 12px; text-align: center; }
+
+  .page { width: 200mm; min-height: 287mm; margin: 12px auto; background: #fff; position: relative; overflow: hidden;
+          border: 5px solid var(--teal); border-radius: 22px; padding: 5mm 0 4mm; page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  .wm { position: absolute; left: -10%; top: 0; width: 120%; height: 100%; z-index: 0; pointer-events: none;
+        color: rgba(42,143,166,.07); font-size: 34px; font-style: italic; line-height: 43px; white-space: nowrap; }
+  .wm-logo { position: absolute; left: 50%; top: 50%; width: 120mm; margin-left: -60mm; margin-top: -60mm; opacity: .06;
+             z-index: 0; }
+  .in { position: relative; z-index: 1; }
+
+  .head { position: relative; text-align: center; padding: 0 4mm; min-height: 34mm; }
+  .head .logo { position: absolute; left: 4mm; top: 0; width: 34mm; height: 34mm; object-fit: contain; }
+  .school { font-size: 25px; font-weight: 700; letter-spacing: .3px; white-space: nowrap; }
+  .hl { font-size: 15px; margin-top: 2px; }
+  .title { font-size: 17px; font-weight: 700; margin-top: 4px; text-transform: uppercase; }
+
+  .info { width: 100%; border-collapse: collapse; margin-top: 2mm; border-top: 2px solid var(--teal);
+          font-size: 16px; table-layout: fixed; }
+  .info td { padding: 1px 0 1px 3mm; white-space: nowrap; overflow: hidden; }
+  .info td.r { padding-right: 3mm; }
+  .info .v { font-weight: 400; }
+  .info .r { text-align: right; }
+
+  .res { width: 100%; border-collapse: collapse; margin-top: 3mm; font-size: 17px; }
+  .res th { background: var(--teal); color: #fff; font-weight: 400; font-size: 13px; padding: 3px 2px; line-height: 1.15;
+            border-left: 1px solid rgba(255,255,255,.35); }
+  .res td { padding: 2px 3px; border-left: 1px solid #c9d3d8; border-bottom: 1px solid #e2e8eb; text-align: center; }
+  .res td.s { text-align: left; padding-left: 3mm; border-left: 0; }
+  .res tr.low td { color: var(--red); }
+
+  .gd { width: 100%; border-collapse: collapse; margin-top: 8mm; font-size: 13px; }
+  .gd td { padding: 0 3mm; }
+  .gd .line { font-size: 15px; }
+  .rule { border: 0; border-top: 3px solid var(--teal); margin: 2mm 0 0; }
+
+  .traits { width: 100%; border-collapse: collapse; margin-top: 16mm; }
+  .traits > tbody > tr > td { vertical-align: bottom; padding: 0 2mm; }
+  .tt { width: 100%; border-collapse: collapse; font-size: 9px; }
+  .tt th { background: var(--teal); color: #fff; font-weight: 400; padding: 1px 3px; border: 1px solid #333; }
+  .tt td { padding: 1px 3px; border: 1px solid #333; }
+  .tt td.n { text-align: center; width: 18mm; }
+  .scale td { font-size: 8px; }
+
+  .rk { margin: 4mm 2mm 0; }
+  .rk .h { background: var(--teal); color: #fff; text-align: center; font-size: 14px; padding: 3px; border: 1px solid #333; }
+  .rk .b { border: 1px solid #333; border-top: 0; padding: 4px 6px; font-size: 16px; min-height: 26px; }
+
+  .foot { width: 100%; border-collapse: collapse; margin-top: 8mm; font-size: 16px; }
+  .foot td { padding: 1px 4mm; vertical-align: bottom; }
+  .foot img { height: 20mm; }
+  .warn { text-align: center; color: var(--red); font-style: italic; font-size: 15px; margin-top: 1mm; }
+
+  @media print {
+    @page { size: A4 portrait; margin: 5mm; }
+    html, body { background: #fff; }
+    .bar { display: none; }
+    .page { margin: 0 auto; }
+    * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style></head>
+<body>
+{% if not is_pdf %}<div class="bar">
+  <span>{% if single %}Your report sheet{% else %}{{ cards|length }} report sheet{{ cards|length|pluralize }}{% if school_class %} · {{ school_class.name }}{% endif %}{% if term %} · {{ term.name }} {{ term.session.name }}{% endif %}{% endif %}</span>
+  {% if single %}<a href="?download=pdf">Download PDF</a>{% endif %}
+  <button type="button" onclick="window.print()">Print</button>
+  {% if back %}<a class="ghost" href="{{ back }}">Back</a>{% elif staff_view %}<a class="ghost" href="{% url 'results:batch_results' %}?class={{ school_class.pk }}&term={{ term.pk }}&session={{ term.session_id }}">Back</a>{% endif %}
+</div>{% endif %}
+
+{% for c in cards %}{% with lh=c.letterhead st=c.student %}
+<div class="page">
+  <div class="wm">{% for i in "1234567890123456789012345" %}{% firstof lh.name st.tenant.name %} {% firstof lh.name st.tenant.name %}<br>{% endfor %}</div>
+  {% if st.tenant.logo %}<img class="wm-logo" src="{{ st.tenant.logo.url }}" alt="">{% endif %}
+  <div class="in">
+    <div class="head">
+      {% if st.tenant.logo %}<img class="logo" src="{{ st.tenant.logo.url }}" alt="">{% endif %}
+      <div class="school">{% firstof st.tenant.name lh.name as sch %}{{ sch|upper }}</div>
+      {% for ln in c.cum_header %}<div class="hl">{{ ln }}</div>{% endfor %}
+    </div>
+    <div class="title" style="text-align:center">Cumulative report sheet for {{ c.term.name }}, {{ c.session.name }} academic session</div>
+
+    <table class="info">
+      <colgroup><col style="width:26%"><col style="width:20%"><col style="width:16%"><col style="width:9%"><col style="width:22%"><col style="width:7%"></colgroup>
+      <tr><td>NAME:</td><td colspan="3">{{ st.full_name|upper }}</td><td colspan="2" class="r">GRADE:&nbsp; {{ c.cum_grade }}</td></tr>
+      <tr><td>CLASS:</td><td class="v">{{ st.class_assigned.name }}</td><td>Total Score:</td><td class="v">{{ c.cum_total }}</td><td colspan="2">ATTENDANCE</td></tr>
+      <tr><td>StudentID:</td><td class="v">{{ c.cum_student_id }}</td><td>Final Average:</td><td class="v">{{ c.cum_final|floatformat:2 }}</td><td>Time(s) School Open:</td><td class="r">{{ c.school_days_open|default:"0" }}</td></tr>
+      <tr><td>Admission No:</td><td class="v">{{ st.admission_number }}</td><td>Class Average:</td><td class="v">{{ c.cum_class_avg|floatformat:2 }}</td><td>Time(s) Present:</td><td class="r">{{ c.total_present|default:"0" }}</td></tr>
+      <tr><td>No. in Class:</td><td class="v">{{ c.no_in_class }}</td><td>Highest Ave:</td><td class="v">{{ c.cum_high|floatformat:2 }}</td><td>Time(s) Absent:</td><td class="r">{{ c.total_absent|default:"0" }}</td></tr>
+      <tr><td>No. in Combined Stream:</td><td class="v">{{ c.cum_stream }}</td><td>Lowest Ave:</td><td class="v">{{ c.cum_low|floatformat:2 }}</td><td colspan="2"></td></tr>
+    </table>
+
+    <table class="res">
+      <thead><tr>
+        <th style="text-align:center">Subject</th>
+        {% for col in c.scheme.columns %}<th>{{ col.label }}<br>({{ col.max }}%)</th>{% endfor %}
+        <th>Total<br>(100%)</th><th>Pos<br>In<br>Subj</th><th>GRD</th><th>Class<br>Ave</th><th style="width:30mm">Remarks</th>
+      </tr></thead>
+      <tbody>{% for r in c.cum_lines %}<tr{% if r.low %} class="low"{% endif %}>
+        <td class="s">{{ r.subject|upper }}</td>
+        {% for v in r.cols %}<td>{{ v }}</td>{% endfor %}
+        <td>{{ r.total }}</td><td>{{ r.pos }}</td><td>{{ r.grade }}</td><td>{{ r.avg|floatformat:1 }}</td><td>{{ r.remark }}</td>
+      </tr>{% endfor %}</tbody>
+    </table>
+
+    <table class="gd"><tr><td><b>GRADE DETAILS</b></td><td style="text-align:right"><b>SUBJECTS : {{ c.cum_subjects }}</b></td></tr>
+      <tr><td colspan="2" class="line">{{ c.cum_bands }}</td></tr></table>
+    <hr class="rule">
+
+    <table class="traits"><tr>
+      <td style="width:36%"><table class="tt"><tr><th>AFFECTIVE TRAITS</th><th>RATING</th></tr>
+        {% for s, v in c.cum_affective %}<tr><td>{{ s.name }}</td><td class="n">{{ v }}</td></tr>{% endfor %}</table></td>
+      <td style="width:36%"><table class="tt"><tr><th>PSYCHOMOTOR</th><th>RATING</th></tr>
+        {% for s, v in c.cum_psycho %}<tr><td>{{ s.name }}</td><td class="n">{{ v }}</td></tr>{% endfor %}</table></td>
+      <td style="width:28%"><table class="tt scale"><tr><th>SCALE</th></tr>
+        <tr><td>5 - Excellent Degree of Observable Trait</td></tr><tr><td>4 - Good Level of Observable Trait</td></tr>
+        <tr><td>3 - Fair But Acceptable level of Observable Trait</td></tr><tr><td>2 - Poor Level of Observable Trait</td></tr>
+        <tr><td>1 - No Observable Trait</td></tr></table></td>
+    </tr></table>
+
+    <div class="rk"><div class="h">Form Teacher Remarks</div><div class="b">{{ c.class_teacher_remark }}</div></div>
+    <div class="rk" style="margin-top:2mm"><div class="h">{{ lh.head_title|default:"Principal" }} Remarks:</div><div class="b">{{ c.hos_remark }}</div></div>
+
+    <table class="foot"><tr>
+      <td>Form Teacher Name: {{ c.cum_form_teacher }}<br>Next Term Begins: {{ c.resumption_date_next_term|date:"l, j F Y"|default:"" }}</td>
+      <td style="text-align:right">{% if c.head_teacher_signature %}<img src="{{ c.head_teacher_signature }}" alt="">{% endif %}</td>
+    </tr></table>
+    <div class="warn">Any alteration or erasure renders this certificate invalid.</div>
+  </div>
+</div>
+{% endwith %}{% empty %}
+<div class="empty"><h2>No report sheets</h2><p>No learner in this class has results for this term yet.</p></div>
+{% endfor %}
+</body></html>
