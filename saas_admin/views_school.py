@@ -120,18 +120,28 @@ def campuses(request):
                 'phone': (request.POST.get('phone') or '')[:20]})
         elif a == 'assign':
             c = get_object_or_404(Campus, pk=request.POST.get('campus'), tenant=t)
-            for cls in Class.objects.filter(tenant=t, pk__in=request.POST.getlist('classes')):
+            picked = list(Class.objects.filter(tenant=t, pk__in=request.POST.getlist('classes')))
+            for cls in picked:
                 svc.assign_class(c, cls)
-            c.staff.add(*Staff.objects.filter(tenant=t, pk__in=request.POST.getlist('staff')))
+            people = list(Staff.objects.filter(tenant=t, pk__in=request.POST.getlist('staff')))
+            c.staff.add(*people)
             head = Staff.objects.filter(tenant=t, pk=request.POST.get('head') or 0).first()
             if head:
                 c.head = head
                 c.save(update_fields=['head'])
+            from results.sections import forget
+            forget()
+            messages.success(request, f'{c.name}: {len(picked)} class{"es" if len(picked) != 1 else ""} and '
+                                      f'{len(people)} staff added' + (f', head: {head.full_name}' if head else '') + '.')
+            return redirect('platform_school:campuses')
         messages.success(request, 'Saved.')
         return redirect('platform_school:campuses')
+    classes = Class.objects.filter(tenant=t).order_by('name').prefetch_related('campuses')
+    staff = Staff.objects.filter(tenant=t).order_by('full_name').prefetch_related('campuses')
     return render(request, 'saas_admin/school/campuses.html', {
-        'rows': svc.campus_summary(t), 'classes': Class.objects.filter(tenant=t).order_by('name')
-        .prefetch_related('campuses'), 'staff': Staff.objects.filter(tenant=t).order_by('full_name')})
+        'rows': svc.campus_summary(t), 'classes': classes, 'staff': staff,
+        'pick_lists': [('Classes', [(x.pk, x.name, ', '.join(cp.name for cp in x.campuses.all())) for x in classes]),
+                       ('Staff', [(x.pk, x.full_name, ', '.join(cp.name for cp in x.campuses.all())) for x in staff])]})
 
 
 @login_required
@@ -244,6 +254,36 @@ def campus_detail(request, pk):
                     c.logo = None
                 c.save()
                 messages.success(request, 'Section saved.')
+            elif a == 'members':
+                # Take ticked classes and staff out of this section, or move them to another section
+                cls = list(Class.objects.filter(pk__in=request.POST.getlist('class_ids'), campuses=c))
+                stf = list(Staff.objects.filter(pk__in=request.POST.getlist('staff_ids'), campuses=c))
+                drop_head = bool(request.POST.get('head')) and c.head_id
+                if not (cls or stf or drop_head):
+                    raise ValueError('Tick the classes or staff first.')
+                to = None
+                if request.POST.get('do') == 'move':
+                    to = Campus.objects.filter(tenant=t, pk=request.POST.get('to') or 0).exclude(pk=c.pk).first()
+                    if to is None:
+                        raise ValueError('Choose the section to move them to.')
+                with transaction.atomic():
+                    c.classes.remove(*cls)
+                    c.staff.remove(*stf)
+                    if to is not None:
+                        to.classes.add(*cls)
+                        to.staff.add(*stf)
+                    if drop_head:
+                        if to is not None and not to.head_id:
+                            to.head_id = c.head_id
+                            to.save(update_fields=['head'])
+                        c.head = None
+                        c.save(update_fields=['head'])
+                n = len(cls) + len(stf) + (1 if drop_head else 0)
+                names = ', '.join([x.name for x in cls[:4]] + [x.full_name for x in stf[:4]])
+                messages.success(request, f'{n} {"was" if n == 1 else "were"} '
+                                          + (f'moved to {to.name}' if to else f'taken out of {c.name}')
+                                          + f': {names}{"…" if n > 8 else ""}.'
+                                          + ('' if to else ' Classes in no section follow the school’s own settings.'))
             elif a == 'marking_own':
                 base = AssessmentScheme.for_tenant(t)
                 structure = (assessment.PRESETS[request.POST['preset']][1]
@@ -431,7 +471,8 @@ def campus_detail(request, pk):
               .select_related('student').order_by('class_assigned__name', 'student__full_name').first()
               if term else None)
     return render(request, 'saas_admin/school/campus_detail.html', {
-        'sample': sample, 'term': term,
+        'sample': sample, 'term': term, 'section_staff': c.staff.order_by('full_name'),
+        'other_sections': Campus.objects.filter(tenant=t).exclude(pk=c.pk).order_by('name'),
         'layout_now': getattr(sheet_own or ResultSheetSettings.objects.filter(tenant=t, campus__isnull=True).first(),
                               'layout', 'standard'),
         'c': c, 'tab': tab, 'tabs': SECTION_TABS, 'kinds': Campus.KINDS,

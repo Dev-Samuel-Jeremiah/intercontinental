@@ -139,10 +139,52 @@ class ScorePartsTests(TenantTestCase):
         self.assertContains(page, 'nothing to preview on')
         self.sheet(self.maths, {**FULL, 'exam': 35})
         page = self.client.get(f'/account/sections/{self.college.pk}/?tab=sheet', HTTP_HOST=self.h)
-        self.assertContains(page, f'/results/report-sheets/?class={self.jss.pk}&amp;term={self.term.pk}'
-                                  f'&amp;student={self.amina.pk}')
+        self.assertContains(page, f'/results/report-sheets/?class={self.jss.pk}&term={self.term.pk}'
+                                  f'&student={self.amina.pk}')
         self.assertContains(page, 'Standard report card')
         self.assertContains(page, '<option value="cumulative" selected>', html=False)
+
+    def test_classes_and_staff_can_be_removed_or_moved(self):
+        from .factories import make_teacher
+        set_current_tenant(self.school)
+        darun = Campus.objects.create(tenant=self.school, name='Darunnoor College', kind='ISLAMIC_COLLEGE')
+        dn = make_class(self.school, 'JSS 1 AMETHYST DARUN NOOR')
+        teacher = make_teacher(self.school, username='bello', full_name='MALAM BELLO').staff
+        self.college.classes.add(dn)
+        self.college.staff.add(teacher)
+        page = self.client.get(f'/account/sections/{self.college.pk}/', HTTP_HOST=self.h)
+        self.assertContains(page, 'Remove or move classes and staff')
+        url = f'/account/sections/{self.college.pk}/'
+        self.client.post(url, {'action': 'members', 'do': 'move', 'to': darun.pk, 'class_ids': [dn.pk],
+                               'staff_ids': [teacher.pk]}, HTTP_HOST=self.h)
+        set_current_tenant(self.school)
+        self.assertEqual(list(darun.classes.all()), [dn])
+        self.assertEqual(list(darun.staff.all()), [teacher])
+        self.assertFalse(self.college.classes.filter(pk=dn.pk).exists())
+        self.assertTrue(self.college.classes.filter(pk=self.jss.pk).exists())       # the others stay
+        sections.forget()
+        self.assertEqual(sections.section_of(dn), darun)
+        self.client.post(f'/account/sections/{darun.pk}/', {'action': 'members', 'do': 'remove',
+                                                             'class_ids': [dn.pk]}, HTTP_HOST=self.h)
+        set_current_tenant(self.school)
+        self.assertFalse(darun.classes.exists())
+        sections.forget()
+        self.assertIsNone(sections.section_of(dn))
+        # several classes and staff put in a section at once from the Sections page (ticked boxes)
+        r = self.client.post('/account/sections/', {'action': 'assign', 'campus': darun.pk,
+                                                     'classes': [dn.pk, self.jss.pk], 'staff': [teacher.pk]},
+                             HTTP_HOST=self.h, follow=True)
+        self.assertContains(r, 'Darunnoor College: 2 classes and 1 staff added')
+        set_current_tenant(self.school)
+        self.assertEqual(set(darun.classes.values_list('pk', flat=True)), {dn.pk, self.jss.pk})
+        self.assertFalse(self.college.classes.filter(pk=self.jss.pk).exists())        # left its old section
+        self.college.classes.add(self.jss)
+        darun.classes.remove(self.jss)
+        self.assertContains(self.client.get('/account/sections/', HTTP_HOST=self.h), 'type="checkbox" name="classes"')
+        # another section's class can never be touched from here
+        self.client.post(url, {'action': 'members', 'do': 'remove', 'class_ids': [self.g1.pk]}, HTTP_HOST=self.h)
+        set_current_tenant(self.school)
+        self.assertTrue(self.primary.classes.filter(pk=self.g1.pk).exists())
 
     def test_other_sections_keep_their_report_card(self):
         set_current_tenant(self.school)

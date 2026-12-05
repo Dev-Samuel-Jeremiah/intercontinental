@@ -13,6 +13,17 @@
   .sx-col{display:grid;grid-template-columns:auto 1fr 90px;gap:.5rem;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--rim)}
   .sx-band{display:grid;grid-template-columns:70px 90px 1fr 1fr;gap:.5rem;margin-bottom:.4rem}
   .sx-band input{min-width:0}
+  .sx-members{padding:0;margin:0 0 1.2rem}
+  .sx-members summary{cursor:pointer;padding:1rem 1.2rem;font-weight:600;color:var(--white);list-style:revert}
+  .sx-members form{padding:0 1.2rem 1.2rem}
+  .sx-mtools{display:flex;gap:.5rem;align-items:center;flex-wrap:wrap}
+  .sx-mtools input[type=search]{flex:1 1 220px;min-width:0}
+  .sx-mtools select{width:auto;min-width:180px}
+  .sx-mhead{margin:1rem 0 .4rem;font-size:.72rem;letter-spacing:.08em;text-transform:uppercase;color:var(--slate2)}
+  .sx-mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.35rem}
+  .sx-mi{display:flex;gap:.45rem;align-items:center;padding:.45rem .6rem;border-radius:9px;background:var(--surface2);text-transform:none;letter-spacing:0;font-size:.84rem;margin:0;cursor:pointer}
+  .sx-mi input{width:auto;margin:0}
+  .sx-mi:has(input:checked){outline:1px solid var(--champagne)}
   .sx-part{display:grid;grid-template-columns:1fr 80px 1fr 1fr;gap:.5rem;margin-bottom:.4rem}
   .sx-part input,.sx-part select{min-width:0}
   .sx-ar{direction:rtl;text-align:right;font-family:"Noto Naskh Arabic","Amiri",serif}
@@ -28,6 +39,49 @@
   <p class="fin-sub">{{ classes|length }} class{{ classes|length|pluralize:"es" }}{% if c.head %} · head: {{ c.head.full_name }}{% endif %}. Whatever this section does not set for itself, it takes from the school’s own settings.</p>
   <div>{% for cl in classes %}<span class="sx-pill">{{ cl.name }}</span>{% empty %}<span class="hint">No classes yet — put them in this section on the <a href="{% url 'platform_school:campuses' %}">Sections</a> page.</span>{% endfor %}</div>
 </div></div>
+
+{% if classes or section_staff or c.head %}
+<details class="panel sx-members" {% if request.GET.members %}open{% endif %}>
+  <summary><i class="bi bi-people"></i> Remove or move classes and staff <span class="hint">({{ classes|length }} class{{ classes|length|pluralize:"es" }}, {{ section_staff|length }} staff)</span></summary>
+  <form method="post" class="fin-form" id="membersForm">{% csrf_token %}<input type="hidden" name="action" value="members"><input type="hidden" name="tab" value="{{ tab }}">
+    <div class="sx-mtools">
+      <input type="search" id="mFind" placeholder="Find, e.g. DARUN NOOR" autocomplete="off">
+      <button type="button" class="fin-btn" onclick="mTick(true)">Tick all shown</button>
+      <button type="button" class="fin-btn" onclick="mTick(false)">Untick all</button>
+      <span class="hint" id="mCount">0 ticked</span>
+    </div>
+    {% if classes %}<div class="sx-mhead">Classes</div>
+    <div class="sx-mgrid">{% for cl in classes %}<label class="sx-mi"><input type="checkbox" name="class_ids" value="{{ cl.pk }}"> {{ cl.name }}</label>{% endfor %}</div>{% endif %}
+    {% if section_staff or c.head %}<div class="sx-mhead">Staff</div>
+    <div class="sx-mgrid">{% if c.head %}<label class="sx-mi"><input type="checkbox" name="head" value="1"> {{ c.head.full_name }} <em class="hint">(head)</em></label>{% endif %}
+      {% for st in section_staff %}<label class="sx-mi"><input type="checkbox" name="staff_ids" value="{{ st.pk }}"> {{ st.full_name }}</label>{% endfor %}</div>{% endif %}
+    <div class="sx-mtools" style="margin-top:1rem">
+      <button class="fin-btn" name="do" value="remove" type="submit" onclick="return mConfirm('Take the ticked classes and staff out of {{ c.name|escapejs }}?')"><i class="bi bi-x-circle"></i> Remove from {{ c.name }}</button>
+      {% if other_sections %}<select name="to" aria-label="Section to move them to"><option value="">Move to…</option>{% for o in other_sections %}<option value="{{ o.pk }}">{{ o.name }}</option>{% endfor %}</select>
+      <button class="fin-btn fin-btn-gold" name="do" value="move" type="submit" onclick="return mConfirm('Move the ticked classes and staff to the chosen section?')"><i class="bi bi-arrow-right-circle"></i> Move</button>{% endif %}
+    </div>
+    <p class="hint">A class taken out of every section follows the school’s own marking, grading and report sheet. Scores already entered are kept.</p>
+  </form>
+</details>
+<script>
+(function(){
+  const f = document.getElementById('membersForm'); if (!f) return;
+  const boxes = () => [...f.querySelectorAll('input[type=checkbox]')];
+  const count = () => { document.getElementById('mCount').textContent = boxes().filter(b => b.checked).length + ' ticked'; };
+  f.addEventListener('change', count);
+  document.getElementById('mFind').addEventListener('input', e => {
+    const q = e.target.value.trim().toLowerCase();
+    boxes().forEach(b => { b.closest('label').style.display = !q || b.closest('label').textContent.toLowerCase().includes(q) ? '' : 'none'; });
+  });
+  window.mTick = on => { boxes().forEach(b => { if (b.closest('label').style.display !== 'none') b.checked = on; }); count(); };
+  window.mConfirm = msg => {
+    const n = boxes().filter(b => b.checked).length;
+    if (!n) { alert('Tick the classes or staff first.'); return false; }
+    return confirm(msg + ' (' + n + ' ticked)');
+  };
+})();
+</script>
+{% endif %}
 
 <nav class="sx-tabs">{% for key, label in tabs %}<a class="{% if tab == key %}on{% endif %}" href="?tab={{ key }}">{{ label }}</a>{% endfor %}</nav>
 
