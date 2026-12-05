@@ -99,6 +99,8 @@ def profile(tenant, school_class=None):
         'head_title_ar': section.head_title_ar if section else '',
         'bilingual': bool(section and section.bilingual),
         'kind': section.kind if section else '',
+        'grade_ar': ({g.grade: g.description_ar for g in grading_rows(tenant.pk, getattr(school_class, 'pk', school_class))
+                      if g.description_ar} if section and section.bilingual and tenant is not None else {}),
     }
 
 

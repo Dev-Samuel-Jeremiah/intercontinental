@@ -1,3 +1,4 @@
+{% load bilingual %}
 {% load custom_filters assessment %}
 {% load static %}
 <!DOCTYPE html>
@@ -552,6 +553,7 @@
     }
   }
   .school-name-ar{font-family:"Amiri","Noto Naskh Arabic",serif;font-size:1.25em;margin-top:.15rem}
+.ar{font-family:"Amiri","Noto Naskh Arabic",serif;font-weight:600;margin-inline-start:.3em;unicode-bidi:isolate}
 </style>
 
 {% include "results/_print_fit.html" %}
@@ -603,7 +605,7 @@
             <div class="school-motto">{{ lh_motto }}</div>
           {% endif %}
           <span class="school-report-label">
-            {{ term.name }} Term &nbsp;·&nbsp; {{ session.name }} &nbsp;·&nbsp; End of Term Report
+            {{ term.name }}{% if 'term' not in term.name|lower %} Term{% endif %} &nbsp;·&nbsp; {{ session.name }} &nbsp;·&nbsp; {% bi "End of Term Report" %}
           </span>
         </div>
         <div class="letterhead-passport">
@@ -626,42 +628,42 @@
 
     <!-- Student Info -->
     <div class="info-band">
-      <div class="info-cell"><div class="info-cell-label">Full Name</div><div class="info-cell-value">{{ student.full_name }}</div></div>
-      <div class="info-cell"><div class="info-cell-label">Admission No.</div><div class="info-cell-value">{{ student.admission_number }}</div></div>
-      <div class="info-cell"><div class="info-cell-label">Sex</div><div class="info-cell-value">{{ gender }}</div></div>
+      <div class="info-cell"><div class="info-cell-label">{% bi "Full Name" %}</div><div class="info-cell-value">{{ student.full_name }}</div></div>
+      <div class="info-cell"><div class="info-cell-label">{% bi "Admission No." %}</div><div class="info-cell-value">{{ student.admission_number }}</div></div>
+      <div class="info-cell"><div class="info-cell-label">{% bi "Sex" %}</div><div class="info-cell-value">{{ gender }}</div></div>
 
-      <div class="info-cell"><div class="info-cell-label">Class</div><div class="info-cell-value">{{ student.class_assigned.name }}</div></div>
-      <div class="info-cell"><div class="info-cell-label">Term</div><div class="info-cell-value">{{ term.name }}</div></div>
-      <div class="info-cell"><div class="info-cell-label">Session</div><div class="info-cell-value">{{ session.name }}</div></div>
+      <div class="info-cell"><div class="info-cell-label">{% bi "Class" %}</div><div class="info-cell-value">{{ student.class_assigned.name }}</div></div>
+      <div class="info-cell"><div class="info-cell-label">{% bi "Term" %}</div><div class="info-cell-value">{{ term.name }}</div></div>
+      <div class="info-cell"><div class="info-cell-label">{% bi "Session" %}</div><div class="info-cell-value">{{ session.name }}</div></div>
 
-      <div class="info-cell"><div class="info-cell-label">Age</div><div class="info-cell-value">{{ age }}</div></div>
-      <div class="info-cell"><div class="info-cell-label">Class Age Avg</div><div class="info-cell-value">{{ class_age_avg|default:"—" }}</div></div>
-      <div class="info-cell"><div class="info-cell-label">No. in Class</div><div class="info-cell-value">{{ no_in_class }}</div></div>
+      <div class="info-cell"><div class="info-cell-label">{% bi "Age" %}</div><div class="info-cell-value">{{ age }}</div></div>
+      <div class="info-cell"><div class="info-cell-label">{% bi "Class Age Avg" %}</div><div class="info-cell-value">{{ class_age_avg|default:"—" }}</div></div>
+      <div class="info-cell"><div class="info-cell-label">{% bi "No. in Class" %}</div><div class="info-cell-value">{{ no_in_class }}</div></div>
 
-      <div class="info-cell"><div class="info-cell-label">Days School Opened</div><div class="info-cell-value">{{ school_days_open }}</div></div>
-      <div class="info-cell"><div class="info-cell-label">Times Present</div><div class="info-cell-value">{{ total_present }}</div></div>
-      <div class="info-cell"><div class="info-cell-label">Closing Date</div><div class="info-cell-value">{{ term.closing_date|date:"d M Y" }}</div></div>
+      <div class="info-cell"><div class="info-cell-label">{% bi "Days School Opened" %}</div><div class="info-cell-value">{{ school_days_open }}</div></div>
+      <div class="info-cell"><div class="info-cell-label">{% bi "Times Present" %}</div><div class="info-cell-value">{{ total_present }}</div></div>
+      <div class="info-cell"><div class="info-cell-label">{% bi "Closing Date" %}</div><div class="info-cell-value">{{ term.closing_date|date:"d M Y" }}</div></div>
     </div>
 
     <!-- Section: Academic Performance -->
     <div class="paper-section-head">
       <i class="bi bi-table"></i>
-      <span>Academic Performance — Subject Results</span>
+      <span>{% bi "Academic Performance — Subject Results" %}</span>
     </div>
 
     <div class="results-table-wrap">
       <table class="results-table">
         <thead>
           <tr>
-            <th class="col-subj">Subject</th>
+            <th class="col-subj">{% bi "Subject" %}</th>
             {% ca_scheme results.0.class_assigned as ca %}
             {% if result_settings.show_ca_breakdown %}{% for c in ca.ca_columns %}<th>{{ c.label }}{% if c.max %} <small>({{ c.max }})</small>{% endif %}</th>{% endfor %}
             {% elif ca.ca_columns %}<th>CA <small>({{ ca.ca_max }})</small></th>{% endif %}
             {% if ca.essay_max %}<th>{{ ca.essay_label }} <small>({{ ca.essay_max }})</small></th>{% endif %}
             <th>{{ ca.exam_label }} ({{ ca.exam_max }}%)</th>
-            <th>Total (100%)</th>
-            <th>Grade</th>
-            <th style="text-align:left;padding-left:.6rem;min-width:130px;">Remark</th>
+            <th>{% bi "Total (100%)" %}</th>
+            <th>{% bi "Grade" %}</th>
+            <th style="text-align:left;padding-left:.6rem;min-width:130px;">{% bi "Remark" %}</th>
           </tr>
         </thead>
         <tbody>
@@ -679,7 +681,7 @@
               </span>
             </td>
             <td>
-              <span class="grade-pill grade-{{ tr.grade }}">{{ tr.grade }}</span>{% if result_settings.show_subject_position and tr.subject_position %}<div style="font-size:.66rem;opacity:.65;margin-top:2px">{{ tr.subject_position }}</div>{% endif %}
+              <span class="grade-pill grade-{{ tr.grade }}">{{ tr.grade }}</span>{% bi_grade tr.grade %}{% if result_settings.show_subject_position and tr.subject_position %}<div style="font-size:.66rem;opacity:.65;margin-top:2px">{{ tr.subject_position }}</div>{% endif %}
             </td>
             <td style="text-align:left;padding-left:.6rem;">
               <div class="remark-text">{{ tr.remark|default:"—" }}</div>
@@ -693,32 +695,32 @@
     <!-- Totals -->
     <div class="totals-band">
       <div class="totals-cell">
-        <div class="totals-cell-label">Subjects Offered</div>
+        <div class="totals-cell-label">{% bi "Subjects Offered" %}</div>
         <div class="totals-cell-value">{{ results|length }}</div>
       </div>
       <div class="totals-cell">
-        <div class="totals-cell-label">Mark Obtained</div>
+        <div class="totals-cell-label">{% bi "Mark Obtained" %}</div>
         <div class="totals-cell-value">{{ total_obtained|floatformat:2 }}</div>
       </div>
       <div class="totals-cell">
-        <div class="totals-cell-label">Mark Obtainable</div>
+        <div class="totals-cell-label">{% bi "Mark Obtainable" %}</div>
         <div class="totals-cell-value">{{ total_obtainable|floatformat:2 }}</div>
       </div>
       {% if result_settings.show_class_average %}
       <div class="totals-cell">
-        <div class="totals-cell-label">Class Average</div>
+        <div class="totals-cell-label">{% bi "Class Average" %}</div>
         <div class="totals-cell-value">
           {% if results %}{% with first=results|first %}{{ first.class_avg|default:"—" }}{% endwith %}{% else %}—{% endif %}
         </div>
       </div>
       {% endif %}
       <div class="totals-cell highlight">
-        <div class="totals-cell-label">Learner's Average</div>
+        <div class="totals-cell-label">{% bi "Learner's Average" %}</div>
         <div class="totals-cell-value">{{ overall_percentage|floatformat:2 }}%</div>
       </div>
       {% if result_settings.show_position and class_position %}
       <div class="totals-cell">
-        <div class="totals-cell-label">Position</div>
+        <div class="totals-cell-label">{% bi "Position" %}</div>
         <div class="totals-cell-value">{{ class_position }} <small style="font-size:.55em;opacity:.7">of {{ ranked_in_class }}</small></div>
       </div>
       {% endif %}
@@ -729,7 +731,7 @@
     {% if result_settings.show_skills_section or result_settings.show_behaviour_section %}
     <div class="paper-section-head">
       <i class="bi bi-stars"></i>
-      <span>Skills &amp; Behaviour Assessment</span>
+      <span>{% bi "Skills & Behaviour Assessment" %}</span>
     </div>
 
     <div class="sb-wrapper">
@@ -738,13 +740,13 @@
         {% if result_settings.show_skills_section %}
         <div class="sb-col">
           <div class="sb-col-head">
-            <span>Skills</span>
+            <span>{% bi "Skills" %}</span>
             <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
           </div>
           {% for skill in skills %}
           {% if skill.category == "skill" %}
           <div class="sb-row">
-            <span class="sb-name">{{ skill.name }}</span>
+            <span class="sb-name">{% bi_text skill.name skill.name_ar %}</span>
             {% for rate in ratings %}
             <span class="sb-check">
               <input type="checkbox"
@@ -768,13 +770,13 @@
         {% if result_settings.show_behaviour_section %}
         <div class="sb-col">
           <div class="sb-col-head">
-            <span>Behaviour</span>
+            <span>{% bi "Behaviour" %}</span>
             <span>1</span><span>2</span><span>3</span><span>4</span><span>5</span>
           </div>
           {% for skill in skills %}
           {% if skill.category == "behaviour" %}
           <div class="sb-row">
-            <span class="sb-name">{{ skill.name }}</span>
+            <span class="sb-name">{% bi_text skill.name skill.name_ar %}</span>
             {% for rate in ratings %}
             <span class="sb-check">
               <input type="checkbox"
@@ -815,13 +817,13 @@
     <div class="paper-remarks-wrap">
       <div class="paper-remark-col">
         <div class="paper-remark-col-label">
-          <i class="bi bi-person-badge"></i> Class Teacher's Remark
+          <i class="bi bi-person-badge"></i> {% bi "Class Teacher's Remark" %}
         </div>
         <div class="paper-remark-text">{{ class_teacher_remark|default:"No remark provided." }}</div>
       </div>
       <div class="paper-remark-col">
         <div class="paper-remark-col-label">
-          <i class="bi bi-shield-check"></i> {% firstof letterhead.head_title 'Head Teacher' %}'s Remark
+          <i class="bi bi-shield-check"></i> {% firstof letterhead.head_title 'Head Teacher' %}'s Remark{% if letterhead.bilingual and letterhead.head_title_ar %} <span class="ar" dir="rtl" lang="ar">ملاحظة {{ letterhead.head_title_ar }}</span>{% endif %}
         </div>
         <div class="paper-remark-text">{{ hos_remark|default:"No remark provided." }}</div>
       </div>

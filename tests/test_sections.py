@@ -207,3 +207,21 @@ class SectionOperationsTests(SectionTests):
         self.client.force_login(self.admin)
         page = self.client.get('/results/term/', HTTP_HOST=self.h)
         self.assertEqual({c.name for c in page.context['classes']}, {'GRADE 1', 'TAMHIDI A', 'JSS 1'})
+
+
+class BilingualReportTests(SectionTests):
+    """A bilingual section's report sheet shows each heading, grade word and the head's title in Arabic too."""
+
+    def test_arabic_on_the_islamiyya_report_only(self):
+        self.section_post(self.islamiyya, {'action': 'grading_preset', 'preset': 'islamiyya', 'tab': 'grading'})
+        sections.forget()
+        self.result(self.musa, 95)
+        self.result(self.ada, 95)
+        page = self.client.get(f'/results/term/?class={self.tamhidi.pk}&student={self.musa.pk}&term={self.term.pk}',
+                               HTTP_HOST=self.h)
+        for arabic in ('المادة', 'التقدير', 'ممتاز', 'ملاحظة المدير'):
+            self.assertContains(page, arabic)
+        self.assertNotContains(page, '1st Term Term')
+        primary = self.client.get(f'/results/term/?class={self.g1.pk}&student={self.ada.pk}&term={self.term.pk}',
+                                  HTTP_HOST=self.h)
+        self.assertNotContains(primary, 'المادة')
