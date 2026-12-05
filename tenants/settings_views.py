@@ -241,7 +241,7 @@ def school_settings(request):
             else:
                 try:
                     Grading.objects.create(
-                        tenant=tenant, grade=grade,
+                        tenant=tenant, grade=grade, campus=None,
                         min_score=min_score, description=description,
                     )
                     messages.success(request, f"Grade '{grade}' added.")
@@ -254,7 +254,9 @@ def school_settings(request):
             return redirect('school_settings:home')
 
         elif action == 'delete_grade':
-            Grading.objects.filter(pk=request.POST.get('grade_id')).delete()
+            Grading.objects.filter(pk=request.POST.get('grade_id'), campus__isnull=True).delete()
+            from results.sections import forget
+            forget()
             messages.success(request, "Grade removed.")
             return redirect('school_settings:home')
 
@@ -289,20 +291,20 @@ def school_settings(request):
                 messages.error(request, "Name and category are required.")
             else:
                 try:
-                    Skill.objects.create(tenant=tenant, name=name, category=category)
+                    Skill.objects.create(tenant=tenant, name=name, category=category, campus=None)
                     messages.success(request, f"'{name}' added.")
                 except IntegrityError:
                     messages.error(request, f"'{name}' already exists.")
             return redirect('school_settings:home')
 
         elif action == 'delete_skill':
-            Skill.objects.filter(pk=request.POST.get('skill_id')).delete()
+            Skill.objects.filter(pk=request.POST.get('skill_id'), campus__isnull=True).delete()
             messages.success(request, "Removed.")
             return redirect('school_settings:home')
 
         # ── Result Sheet Layout ─────────────────────────────────────────
         elif action == 'save_result_layout':
-            rs, _ = ResultSheetSettings.objects.get_or_create(tenant=tenant)
+            rs, _ = ResultSheetSettings.objects.get_or_create(tenant=tenant, campus=None)
             theme = request.POST.get('theme', '').strip()
             if theme in dict(ResultSheetSettings.THEME_CHOICES):
                 rs.theme = theme
@@ -317,12 +319,12 @@ def school_settings(request):
             messages.success(request, "Result sheet layout updated.")
             return redirect('school_settings:home')
 
-    grading_scale = Grading.objects.all().order_by('-min_score')
+    grading_scale = Grading.objects.filter(campus__isnull=True).order_by('-min_score')     # the school's own
     signature     = HeadTeacherSignature.objects.first()
     subjects      = Subject.objects.all().order_by('name')
-    skills        = Skill.objects.filter(category='skill').order_by('name')
-    behaviours    = Skill.objects.filter(category='behaviour').order_by('name')
-    result_settings, _ = ResultSheetSettings.objects.get_or_create(tenant=tenant)
+    skills        = Skill.objects.filter(category='skill', campus__isnull=True).order_by('name')
+    behaviours    = Skill.objects.filter(category='behaviour', campus__isnull=True).order_by('name')
+    result_settings, _ = ResultSheetSettings.objects.get_or_create(tenant=tenant, campus=None)
     from idcards.models import ReceptionStation
     from safety.services import settings_for
     from saas_admin.models import LandingSlide

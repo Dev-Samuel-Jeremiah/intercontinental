@@ -24,7 +24,8 @@ class ReleaseError(ValueError):
 
 
 def settings_for(tenant):
-    return ResultSheetSettings.objects.filter(tenant=tenant).first() or ResultSheetSettings(tenant=tenant)
+    return (ResultSheetSettings.objects.filter(tenant=tenant, campus__isnull=True).first()
+            or ResultSheetSettings(tenant=tenant))
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -294,8 +295,9 @@ def verify(ref, tenant):
                                           is_not_offering=False).select_related('subject').order_by('subject__name'))
     if not rows:
         return None
-    from .analysis import bands, grade_for
-    band_list = bands(tenant)
+    from .analysis import grade_for
+    from .sections import grading_rows
+    band_list = grading_rows(tenant.pk, student.class_assigned_id)
     for r in rows:
         g = grade_for(r.total_score, band_list)
         r.grade = g.grade if g else ''

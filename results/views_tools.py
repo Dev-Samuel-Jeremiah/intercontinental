@@ -46,7 +46,7 @@ def _can_enter(user):
 def grading(request):
     if not can_manage(request.user):
         return _deny(request, 'administrators can change grading and deadlines')
-    rs, _ = ResultSheetSettings.objects.get_or_create(tenant=request.tenant)
+    rs, _ = ResultSheetSettings.objects.get_or_create(tenant=request.tenant, campus=None)
     active_session = get_active_session()
     terms = list(Term.objects.filter(tenant=request.tenant, session=active_session).order_by('start_date', 'name')) \
         if active_session else []

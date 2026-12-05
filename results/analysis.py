@@ -23,6 +23,11 @@ PRESETS = {
         ('A', 80, 'Excellent'), ('B', 65, 'Very good'), ('C', 50, 'Good'), ('D', 40, 'Fair'), ('E', 0, 'Needs help')]),
     'bece': ('BECE (Distinction, Credit, Pass, Fail)', [
         ('A', 70, 'Distinction'), ('C', 50, 'Credit'), ('P', 40, 'Pass'), ('F', 0, 'Fail')]),
+    'school_primary': ('A 80+, B 70+, C 60+, D 50+, E below 50 (as on the Primary report sheet)', [
+        ('A', 80, 'Excellent'), ('B', 70, 'Very good'), ('C', 60, 'Good'), ('D', 50, 'Fair'), ('E', 0, 'Poor')]),
+    'islamiyya': ('Islamiyya: Mumtaz, Jayyid jiddan, Jayyid, Maqbul, Rasib', [
+        ('A', 90, 'Excellent', 'ممتاز'), ('B', 80, 'Very good', 'جيد جدا'), ('C', 65, 'Good', 'جيد'),
+        ('D', 50, 'Pass', 'مقبول'), ('F', 0, 'Fail', 'راسب')]),
 }
 
 
@@ -35,8 +40,15 @@ def whole(score):
     return int(Decimal(str(score or 0)).quantize(Decimal('1'), rounding=ROUND_HALF_UP))
 
 
-def bands(tenant):
-    return list(Grading.objects.filter(tenant=tenant).order_by('-min_score'))
+def bands(tenant, campus=None):
+    """A grading scale, highest first: the school's (campus None) or a section's own."""
+    return list(Grading.objects.filter(tenant=tenant, campus=campus).order_by('-min_score'))
+
+
+def class_bands(school_class):
+    """The grading scale a class uses: its section's own, or the school's."""
+    from .sections import grading_rows
+    return grading_rows(school_class.tenant_id, school_class.pk)
 
 
 def grade_for(score, band_list):
@@ -60,39 +72,44 @@ def parse_bands(data):
             raise GradingError(f'Grade {grade}: the lowest mark must be a number.')
         if not 0 <= low <= 100:
             raise GradingError(f'Grade {grade}: the lowest mark must be between 0 and 100.')
-        rows.append((grade, low, (data.get(f'desc_{i}') or '').strip()[:255]))
+        rows.append((grade, low, (data.get(f'desc_{i}') or '').strip()[:255], (data.get(f'ar_{i}') or '').strip()[:120]))
     return rows
 
 
 def check_bands(rows):
     if len(rows) < 2:
         raise GradingError('A grading scale needs at least two bands.')
-    grades = [g for g, _, _ in rows]
+    grades = [r[0] for r in rows]
     if len(set(grades)) != len(grades):
         raise GradingError('Each grade can only appear once.')
-    lows = [Decimal(str(m)) for _, m, _ in rows]
+    lows = [Decimal(str(r[1])) for r in rows]
     if len(set(lows)) != len(lows):
         raise GradingError('Two bands start at the same mark.')
     if min(lows) != 0:
         raise GradingError('The lowest band must start at 0, so every score gets a grade.')
 
 
-def save_bands(tenant, rows):
+def save_bands(tenant, rows, campus=None):
     check_bands(rows)
-    Grading.objects.filter(tenant=tenant).delete()
-    for grade, low, desc in rows:
-        Grading.objects.create(tenant=tenant, grade=grade, min_score=low, description=desc)
+    Grading.objects.filter(tenant=tenant, campus=campus).delete()
+    for row in rows:
+        grade, low, desc = row[:3]
+        Grading.objects.create(tenant=tenant, grade=grade, min_score=low, description=desc, campus=campus,
+                               description_ar=row[3] if len(row) > 3 else '')
+    from .sections import forget
+    forget()
 
 
 def regrade(tenant, term=None):
     """Re-store grade and remark on saved results after the scale changes. Returns how many changed."""
-    band_list = bands(tenant)
+    from .sections import forget, grading_rows
+    forget()
     qs = TermResult.objects.filter(tenant=tenant, is_not_offering=False)
     if term:
         qs = qs.filter(term=term)
     changed = 0
-    for tr in qs.only('id', 'total_score', 'grade', 'remark'):
-        g = grade_for(tr.total_score, band_list)
+    for tr in qs.only('id', 'total_score', 'grade', 'remark', 'class_assigned_id'):
+        g = grade_for(tr.total_score, grading_rows(tenant.pk, tr.class_assigned_id))   # each class's section scale
         grade, remark = (g.grade, g.description or g.grade) if g else (None, None)
         if (grade, remark) != (tr.grade, tr.remark):
             TermResult.objects.filter(pk=tr.pk).update(grade=grade, remark=remark)
@@ -150,7 +167,7 @@ def broadsheet(school_class, term, session):
     """Students × subjects grid with totals, averages and positions."""
     rows = list(_class_rows(school_class, term, session))
     subjects = sorted({tr.subject for tr in rows}, key=lambda s: s.name)
-    band_list = bands(school_class.tenant)
+    band_list = class_bands(school_class)   # the class's section scale (or the school's)
     cells = defaultdict(dict)
     for tr in rows:
         g = grade_for(tr.total_score, band_list)
@@ -174,7 +191,7 @@ def subject_analysis(school_class, term, session, rows=None, pass_mark=None):
         from curriculum.progression import policy_for
         pass_mark = float(policy_for(school_class.tenant).subject_pass_mark)
     rows = rows if rows is not None else list(_class_rows(school_class, term, session))
-    band_list = bands(school_class.tenant)
+    band_list = class_bands(school_class)   # the class's section scale (or the school's)
     by_subject = defaultdict(list)
     for tr in rows:
         by_subject[tr.subject].append(tr.total_score or 0)

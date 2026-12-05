@@ -57,7 +57,7 @@ def build_bundle(bundle_id):
     previous_urlconf = get_urlconf()
     set_urlconf('lms_project.tenant_urls')      # report cards link to school pages; no request here to say so
     try:
-        settings_obj = _get_result_settings(bundle.tenant)
+        settings_obj = _get_result_settings(bundle.tenant, bundle.school_class)
         students = Student.objects.filter(tenant_id=bundle.tenant_id, class_assigned=bundle.school_class,
                                           status__in=ENROLLED_STATUSES).order_by('full_name')
         buf, n = io.BytesIO(), 0

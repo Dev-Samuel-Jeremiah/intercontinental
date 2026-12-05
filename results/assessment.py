@@ -71,7 +71,16 @@ def check(structure):
         raise AssessmentError('Two columns have the same name.')
 
 
-def conflicts(tenant, term, structure):
+def _classes_using(tenant, campus):
+    """Class ids that use a scheme: a section's classes, or (campus None) every class whose section has none."""
+    from saas_admin.models import Campus
+    if campus is not None:
+        return list(campus.classes.values_list('pk', flat=True)), False
+    own = AssessmentScheme.objects.filter(tenant=tenant, campus__isnull=False).values_list('campus_id', flat=True)
+    return list(Campus.objects.filter(pk__in=own).values_list('classes', flat=True)), True
+
+
+def conflicts(tenant, term, structure, campus=None):
     """
     Results already entered this term that wouldn't fit the new structure:
     {column label: number of results}. A column can't be switched off or
@@ -81,6 +90,8 @@ def conflicts(tenant, term, structure):
         return {}
     qs = TermResult.objects.filter(tenant=tenant, term=term, is_not_offering=False) \
         .exclude(class_assigned__exam_only=True)        # classes with no CA keep their own exam out of 100
+    ids, leave_out = _classes_using(tenant, campus)
+    qs = qs.exclude(class_assigned_id__in=ids) if leave_out else qs.filter(class_assigned_id__in=ids)
     out = {}
     for key, (label, top) in structure.items():
         n = qs.filter(**{f'{key}_score__gt': top}).count()
@@ -89,10 +100,11 @@ def conflicts(tenant, term, structure):
     return out
 
 
-def save(tenant, structure, term=None, kept=None):
-    """Save the structure. A column going Off remembers its marks (from `kept`, or its old maximum)."""
+def save(tenant, structure, term=None, kept=None, campus=None):
+    """Save the structure (the school's, or a section's own). A column going Off remembers its marks (from
+    `kept`, or its old maximum)."""
     check(structure)
-    clash = conflicts(tenant, term, structure)
+    clash = conflicts(tenant, term, structure, campus)
     if clash:
         parts = []
         for label, (n, top) in clash.items():
@@ -101,7 +113,8 @@ def save(tenant, structure, term=None, kept=None):
                          f'{label} ({n} result{"s" if n != 1 else ""} above {top})')
         raise AssessmentError('Some scores entered this term do not fit: ' + '; '.join(parts) + '. Clear or correct '
                               'those scores in score entry first, or make this change at the start of next term.')
-    scheme = AssessmentScheme.objects.filter(tenant=tenant).first() or AssessmentScheme(tenant=tenant)
+    scheme = (AssessmentScheme.objects.filter(tenant=tenant, campus=campus).first()
+              or AssessmentScheme(tenant=tenant, campus=campus))
     for key, (label, top) in structure.items():
         old = getattr(scheme, f'{key}_max') if scheme.pk else 0
         setattr(scheme, f'{key}_label', label)

@@ -10,6 +10,7 @@ urlpatterns = [
     path('account/data/<int:pk>/download/', v.export_file, name='export_file'),
     path('account/backups/<int:pk>/download/', v.backup_file, name='backup_file'),
     path('account/sections/', v.campuses, name='campuses'),
+    path('account/sections/<int:pk>/', v.campus_detail, name='campus_detail'),
     path('account/section/', v.pick_campus, name='pick_campus'),
     path('help/', v.help_home, name='help'),
     path('help/<slug:slug>/', v.help_article, name='help_article'),

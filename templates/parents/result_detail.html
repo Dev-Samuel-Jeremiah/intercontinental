@@ -551,7 +551,8 @@
       -webkit-print-color-adjust: exact; print-color-adjust: exact;
     }
   }
-  </style>
+  .school-name-ar{font-family:"Amiri","Noto Naskh Arabic",serif;font-size:1.25em;margin-top:.15rem}
+</style>
 
 {% include "results/_print_fit.html" %}
 </head>
@@ -590,16 +591,16 @@
     <div class="letterhead">
       <div class="letterhead-body">
         <div class="letterhead-logo">
-          {% if tenant.logo %}
-            <img src="{{ tenant.logo.url }}" alt="{{ tenant.name }}">
+          {% if letterhead.logo or tenant.logo %}
+            <img src="{% firstof letterhead.logo tenant.logo.url %}" alt="">
           {% else %}
             <div class="letterhead-initials">{{ tenant.name|slice:":2"|upper }}</div>
           {% endif %}
         </div>
         <div class="letterhead-identity">
-          <div class="school-name-main">{{ tenant.name|upper }}</div>
-          {% if tenant.motto %}
-            <div class="school-motto">{{ tenant.motto }}</div>
+          <div class="school-name-main">{% firstof letterhead.name tenant.name as lh_name %}{{ lh_name|upper }}{% if letterhead.name_ar %}<div class="school-name-ar" dir="rtl" lang="ar">{{ letterhead.name_ar }}</div>{% endif %}</div>
+          {% firstof letterhead.motto tenant.motto as lh_motto %}{% if lh_motto %}
+            <div class="school-motto">{{ lh_motto }}</div>
           {% endif %}
           <span class="school-report-label">
             {{ term.name }} Term &nbsp;·&nbsp; {{ session.name }} &nbsp;·&nbsp; End of Term Report
@@ -808,7 +809,7 @@
     <!-- Section: Remarks -->
     <div class="paper-section-head">
       <i class="bi bi-chat-quote"></i>
-      <span>Teacher &amp; Head of School Remarks</span>
+      <span>Teacher &amp; {% firstof letterhead.head_title 'Head of School' %} Remarks</span>
     </div>
 
     <div class="paper-remarks-wrap">
@@ -820,7 +821,7 @@
       </div>
       <div class="paper-remark-col">
         <div class="paper-remark-col-label">
-          <i class="bi bi-shield-check"></i> Head Teacher's Remark
+          <i class="bi bi-shield-check"></i> {% firstof letterhead.head_title 'Head Teacher' %}'s Remark
         </div>
         <div class="paper-remark-text">{{ hos_remark|default:"No remark provided." }}</div>
       </div>
@@ -832,7 +833,7 @@
         <img src="{{ head_teacher_signature }}" class="sig-img" alt="Signature">
       {% endif %}
       <div class="sig-line"></div>
-      <div class="sig-label">Head Teacher's Signature &amp; School Stamp</div>
+      <div class="sig-label">{% firstof letterhead.head_title 'Head Teacher' %}'s Signature &amp; School Stamp</div>
     </div>
 
     <!-- Next term -->

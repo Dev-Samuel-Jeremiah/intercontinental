@@ -16,6 +16,7 @@ from django.urls import reverse
 
 from academics.models import AcademicSession, Term
 from results import head_remarks
+from results.sections import profile as section_profile, skills as section_skills
 from academics.utils import get_active_session, get_active_term
 
 from users.models import Attendance, Class, ClassSubject, Staff, Student, Subject
@@ -137,16 +138,19 @@ def _can_mark_attendance(user):
 
 
 
-def _get_grading_list():
+def _get_grading_list(school_class=None):
+    """The grading scale for a class's section (or the school's), highest first."""
     from tenants.middleware import get_current_tenant
+    from .sections import grading_rows
     tenant = get_current_tenant()
-    qs = Grading.objects.filter(tenant=tenant) if tenant else Grading.objects.all()
-    return list(qs.order_by('-min_score'))
+    if tenant is None:
+        return list(Grading.objects.all().order_by('-min_score'))
+    return grading_rows(tenant.pk, getattr(school_class, 'pk', school_class))
 
-def _get_result_settings(tenant):
-    """Fetch (or lazily create) this school's result-sheet layout preferences."""
-    rs, _ = ResultSheetSettings.objects.get_or_create(tenant=tenant)
-    return rs
+def _get_result_settings(tenant, school_class=None):
+    """The report-sheet layout for a class's section, or the school's own."""
+    from .sections import result_settings
+    return result_settings(tenant, school_class)
 
 
 def _resolve_grade(score, grading_list):
@@ -315,7 +319,7 @@ def _result_context_for_student(student, term, session, published_only=False):
     # Keep only subjects the student is actually offering
     results = [r for r in all_results if not getattr(r, 'is_not_offering', False)]
 
-    grading_list = _get_grading_list()
+    grading_list = _get_grading_list(student.class_assigned)
     remark_dict  = {
         r.subject_id: r.remark
         for r in SubjectTeacherRemark.objects.filter(
@@ -341,7 +345,7 @@ def _result_context_for_student(student, term, session, published_only=False):
     tr_obj  = TeacherRemark.objects.filter(student=student, term=term, session=session).first()
     hos_obj = HosRemark.objects.filter(student=student, term=term, session=session).first()
 
-    skills = Skill.objects.all().order_by('category')
+    skills = section_skills(student.tenant, student.class_assigned)
     assessment_dict = {
         a.skill_id: a.score
         for a in SkillAssessment.objects.filter(student=student, term=term, session=session)
@@ -355,6 +359,7 @@ def _result_context_for_student(student, term, session, published_only=False):
         'school_days_open':      term.number_of_school_days or 0,
         'total_present':         _get_days_present(student, term, session),
         'total_absent':          _get_days_absent(student, term, session),
+        'letterhead':            section_profile(student.tenant, student.class_assigned),
         'class_teacher_remark':  tr_obj.remark  if tr_obj  else '',
         'hos_remark':            (hos_obj.remark if hos_obj and hos_obj.remark.strip()
                                   else head_remarks.ensure(student, term, session)),
@@ -544,7 +549,7 @@ def term_results(request):
         class_age_avg = _class_age_avg(student.class_assigned)
 
         # Enrich results
-        grading_list = _get_grading_list()
+        grading_list = _get_grading_list(student.class_assigned)
         remark_dict  = {
             r.subject_id: r.remark
             for r in SubjectTeacherRemark.objects.filter(
@@ -574,7 +579,7 @@ def term_results(request):
                 student_place = (i + 1, len(ids))
 
         # Skills & behaviour
-        skills = Skill.objects.all().order_by('category')
+        skills = section_skills(request.tenant, student.class_assigned)
         assessment_dict = {
             a.skill_id: a.score
             for a in SkillAssessment.objects.filter(student=student, term=term, session=session)
@@ -617,7 +622,8 @@ def term_results(request):
         'assessment_dict':       assessment_dict,
         'ratings':               ratings,
         'resumption_date_next_term': resumption_date_next_term,
-        'result_settings':       _get_result_settings(request.tenant),
+        'result_settings':       _get_result_settings(request.tenant, student.class_assigned if student else None),
+        'letterhead':            section_profile(request.tenant, student.class_assigned if student else None),
         'prev_student':          prev_student,
         'next_student':          next_student,
         'student_place':         student_place,
@@ -1072,7 +1078,7 @@ def cumulative_results(request):
         qs = qs.filter(session=session_obj)
 
     student_obj  = get_object_or_404(Student, id=selected_student) if selected_student else None
-    grading_list = _get_grading_list()
+    grading_list = _get_grading_list(student_obj.class_assigned if student_obj else None)
     results      = []
     total_obtained = 0
 
@@ -1377,7 +1383,7 @@ def parent_result_detail(request, student_id, session_id, term_id):
         return render(request, 'results/access_gate.html', {'student': student, 'term': term, 'session': session,
                                                              'blocked': blocked, 'school': request.tenant})
     context = _result_context_for_student(student, term, session, published_only=True)
-    context.update({'readonly': True, 'result_settings': _get_result_settings(request.tenant)})
+    context.update({'readonly': True, 'result_settings': _get_result_settings(request.tenant, student.class_assigned)})
     if not context['results']:
         context.update({'results': None, 'message': 'Results have not been published yet.'})
         return render(request, 'parents/result_detail.html', context)
@@ -1410,7 +1416,7 @@ def student_result_detail(request, session_id, term_id):
         return render(request, 'results/access_gate.html', {'student': student, 'term': term, 'session': session,
                                                              'blocked': blocked, 'school': request.tenant})
     context = _result_context_for_student(student, term, session, published_only=True)
-    context.update({'readonly': True, 'result_settings': _get_result_settings(request.tenant)})
+    context.update({'readonly': True, 'result_settings': _get_result_settings(request.tenant, student.class_assigned)})
     if not context['results']:
         context.update({'results': None, 'message': 'Results have not been published yet.'})
         return render(request, 'students/result_detail.html', context)
@@ -1438,8 +1444,8 @@ def skills_behaviour_view(request, student_id, term_id, session_id):
         'student':        student,
         'term':           term,
         'session':        session,
-        'skills':         Skill.objects.filter(category='skill'),
-        'behaviours':     Skill.objects.filter(category='behaviour'),
+        'skills':         section_skills(request.tenant, student.class_assigned).filter(category='skill'),
+        'behaviours':     section_skills(request.tenant, student.class_assigned).filter(category='behaviour'),
         'assessment_map': assessment_map,
         'ratings':        [5, 4, 3, 2, 1],
     })
@@ -1484,7 +1490,7 @@ def teacher_score_view(request):
 
     rows        = []
     class_stats = {}
-    grading_list = _get_grading_list()
+    grading_list = _get_grading_list(selected_class if str(selected_class or "").isdigit() else None)
     subject_obj  = None
     class_obj    = None
 
@@ -1872,7 +1878,8 @@ def batch_results(request):
         'class_obj':       class_obj,
         'student_cards':   student_cards,
         'total_students':  len(student_cards),
-        'result_settings': _get_result_settings(request.tenant),
+        'result_settings': _get_result_settings(request.tenant, class_obj),
+        'letterhead':      section_profile(request.tenant, class_obj),
     }
     return render(request, 'results/batch_results.html', context)
 

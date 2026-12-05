@@ -1,0 +1,144 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ c.name }} · Section{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .sx-tabs{display:flex;gap:.4rem;flex-wrap:wrap;margin:0 0 1.2rem}
+  .sx-tabs a{padding:.55rem 1rem;border-radius:11px;font-size:.84rem;font-weight:600;text-decoration:none;color:var(--slate2);border:1px solid var(--rim2);background:var(--surface)}
+  .sx-tabs a.on{background:var(--champagne);border-color:var(--champagne);color:#0a1f44}
+  .sx-state{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding:1rem 1.2rem;border-radius:14px;margin-bottom:1rem;border:1px solid var(--rim2);background:var(--surface)}
+  .sx-state b{color:var(--white)}
+  .sx-state.own{border-color:var(--green-border);background:var(--green-dim)}
+  .sx-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:.8rem}
+  .sx-col{display:grid;grid-template-columns:auto 1fr 90px;gap:.5rem;align-items:center;padding:.5rem 0;border-bottom:1px solid var(--rim)}
+  .sx-band{display:grid;grid-template-columns:70px 90px 1fr 1fr;gap:.5rem;margin-bottom:.4rem}
+  .sx-band input{min-width:0}
+  .sx-ar{direction:rtl;text-align:right;font-family:"Noto Naskh Arabic","Amiri",serif}
+  .sx-pill{display:inline-block;padding:.2rem .6rem;border-radius:99px;font-size:.72rem;font-weight:600;border:1px solid var(--rim2);color:var(--slate2);margin:.1rem}
+  .sx-list{display:grid;gap:.3rem}
+  .sx-list form{display:flex;justify-content:space-between;align-items:center;padding:.45rem .7rem;border-radius:10px;background:var(--surface2)}
+  @media(max-width:600px){.sx-band{grid-template-columns:60px 70px 1fr}.sx-band .sx-ar{grid-column:1/-1}}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow"><a href="{% url 'platform_school:campuses' %}" style="color:inherit">Sections</a> · {{ c.get_kind_display }}</div>
+  <h1 class="fin-title">{{ c.name }}{% if c.name_ar %} <em class="sx-ar" style="font-size:.75em">{{ c.name_ar }}</em>{% endif %}</h1>
+  <p class="fin-sub">{{ classes|length }} class{{ classes|length|pluralize:"es" }}{% if c.head %} · head: {{ c.head.full_name }}{% endif %}. Whatever this section does not set for itself, it takes from the school’s own settings.</p>
+  <div>{% for cl in classes %}<span class="sx-pill">{{ cl.name }}</span>{% empty %}<span class="hint">No classes yet — put them in this section on the <a href="{% url 'platform_school:campuses' %}">Sections</a> page.</span>{% endfor %}</div>
+</div></div>
+
+<nav class="sx-tabs">{% for key, label in tabs %}<a class="{% if tab == key %}on{% endif %}" href="?tab={{ key }}">{{ label }}</a>{% endfor %}</nav>
+
+{% if tab == 'profile' %}
+<form method="post" enctype="multipart/form-data" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}
+  <input type="hidden" name="action" value="profile"><input type="hidden" name="tab" value="profile">
+  <div class="row2"><div><label>Section name</label><input name="name" value="{{ c.name }}" maxlength="120" required></div>
+    <div><label>Kind of section</label><select name="kind">{% for v, l in kinds %}<option value="{{ v }}" {% if c.kind == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div></div>
+  <div class="row2"><div><label>Name on its report sheets</label><input name="report_name" value="{{ c.report_name }}" maxlength="160" placeholder="{{ request.tenant.name }}"></div>
+    <div><label>Arabic name</label><input class="sx-ar" name="name_ar" value="{{ c.name_ar }}" maxlength="160" placeholder="دار النور"></div></div>
+  <div><label>Motto (empty: the school’s)</label><input name="motto" value="{{ c.motto }}" maxlength="255"></div>
+  <div class="row2"><div><label>The head signs as</label><input name="head_title" value="{{ c.head_title }}" maxlength="60" placeholder="Head Teacher, Principal, Mudir…"></div>
+    <div><label>…in Arabic</label><input class="sx-ar" name="head_title_ar" value="{{ c.head_title_ar }}" maxlength="60" placeholder="المدير"></div></div>
+  <div class="row2"><div><label>Code</label><input name="code" value="{{ c.code }}" maxlength="10"></div><div><label>Phone</label><input name="phone" value="{{ c.phone }}" maxlength="20"></div></div>
+  <div><label>Address</label><input name="address" value="{{ c.address }}" maxlength="255"></div>
+  <div><label>Logo (empty: the school’s)</label>{% if c.logo %}<img src="{{ c.logo.url }}" alt="" style="height:60px;display:block;margin:.3rem 0"><label style="display:inline-flex;gap:.4rem;text-transform:none;letter-spacing:0"><input type="checkbox" name="remove_logo" value="1" style="width:auto"> Remove this logo</label>{% endif %}
+    <input type="file" name="logo" accept="image/*"></div>
+  <label style="display:flex;gap:.5rem;align-items:center;text-transform:none;letter-spacing:0;font-size:.9rem"><input type="checkbox" name="bilingual" value="1" style="width:auto" {% if c.bilingual %}checked{% endif %}> Report sheets in <b>Arabic and English</b></label>
+  <button class="fin-btn fin-btn-gold" type="submit">Save</button>
+</form>
+
+{% elif tab == 'marking' %}
+<div class="sx-state {% if scheme_own %}own{% endif %}">
+  <div>{% if scheme_own %}<b>{{ c.name }} has its own marking.</b>{% else %}<b>Uses the school’s marking:</b> {% for k, label, top in columns %}{% if top %}{{ label }} {{ top }}{% if not forloop.last %} + {% endif %}{% endif %}{% endfor %}.{% endif %}</div>
+  {% if scheme_own %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="marking_school"><input type="hidden" name="tab" value="marking"><button class="fin-btn" onclick="return confirm('Use the school’s marking for this section again?')">Use the school’s again</button></form>{% endif %}
+</div>
+{% if not scheme_own %}
+<form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="marking_own"><input type="hidden" name="tab" value="marking">
+  <h3 style="margin:0 0 .6rem">Give {{ c.name }} its own marking</h3>
+  <div><label>Start from</label><select name="preset"><option value="">The school’s current marking</option>
+    {% for key, p in marking_presets.items %}<option value="{{ key }}" {% if key == rec_marking %}selected{% endif %}>{{ p.0 }}{% if key == rec_marking %} — suggested{% endif %}</option>{% endfor %}</select></div>
+  <button class="fin-btn fin-btn-gold" type="submit">Create</button>
+</form>
+{% else %}
+<form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="marking_save"><input type="hidden" name="tab" value="marking"><input type="hidden" name="toggles" value="1">
+  <h3 style="margin:0 0 .4rem">Columns (they must add up to 100)</h3>
+  {% for key, label, top in columns %}<div class="sx-col">
+    <label style="display:flex;gap:.4rem;align-items:center;text-transform:none;letter-spacing:0"><input type="checkbox" name="{{ key }}_on" value="1" style="width:auto" {% if top or key == 'exam' %}checked{% endif %} {% if key == 'exam' %}disabled{% endif %}> On</label>
+    <input name="{{ key }}_label" value="{{ label }}" maxlength="24">
+    <input name="{{ key }}_max" type="number" min="0" max="100" value="{{ top }}">
+  </div>{% endfor %}
+  <button class="fin-btn fin-btn-gold" type="submit" style="margin-top:.8rem">Save marking</button>
+  <p class="hint">A column cannot be lowered below, or switched off from, scores already entered this term in this section.</p>
+</form>
+{% endif %}
+
+{% elif tab == 'grading' %}
+<div class="sx-state {% if grading_own %}own{% endif %}">
+  <div>{% if grading_own %}<b>{{ c.name }} has its own grading.</b>{% else %}<b>Uses the school’s grading:</b> {% for g in grading_school %}{{ g.grade }} {{ g.min_score|floatformat:"0" }}+{% if not forloop.last %}, {% endif %}{% empty %}none set yet{% endfor %}.{% endif %}</div>
+  {% if grading_own %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="grading_school"><input type="hidden" name="tab" value="grading"><button class="fin-btn" onclick="return confirm('Use the school’s grading for this section again? Grades are worked out again.')">Use the school’s again</button></form>{% endif %}
+</div>
+<div class="fin-grid">
+  <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="grading_save"><input type="hidden" name="tab" value="grading">
+    <h3 style="margin:0 0 .6rem">{% if grading_own %}Edit the bands{% else %}Give {{ c.name }} its own bands{% endif %}</h3>
+    <div class="sx-band hint"><span>Grade</span><span>From mark</span><span>Remark</span><span>Arabic remark</span></div>
+    {% for g in band_rows %}<div class="sx-band">
+      <input name="grade_{{ forloop.counter0 }}" value="{{ g.grade|default:'' }}" maxlength="2">
+      <input name="min_{{ forloop.counter0 }}" type="number" min="0" max="100" step="0.5" value="{% if g %}{{ g.min_score|floatformat:'-1' }}{% endif %}">
+      <input name="desc_{{ forloop.counter0 }}" value="{{ g.description|default:'' }}" maxlength="255">
+      <input class="sx-ar" name="ar_{{ forloop.counter0 }}" value="{{ g.description_ar|default:'' }}" maxlength="120">
+    </div>{% endfor %}
+    <button class="fin-btn fin-btn-gold" type="submit">Save grading</button>
+    <p class="hint">Leave a row empty to drop it. The lowest band must start at 0. Saving works out this term’s grades again for this section.</p>
+  </form>
+  <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="grading_preset"><input type="hidden" name="tab" value="grading">
+    <h3 style="margin:0 0 .6rem">Or use a ready-made scale</h3>
+    {% for key, p in grading_presets.items %}<label style="display:flex;gap:.5rem;align-items:flex-start;text-transform:none;letter-spacing:0;font-size:.88rem;margin:.35rem 0"><input type="radio" name="preset" value="{{ key }}" style="width:auto;margin-top:.2rem" {% if key == rec_grading %}checked{% endif %}><span>{{ p.0 }}{% if key == rec_grading %} <span class="chip">suggested</span>{% endif %}</span></label>{% endfor %}
+    <button class="fin-btn" type="submit" onclick="return confirm('Replace {{ c.name }}’s grading with this scale?')">Use this scale</button>
+  </form>
+</div>
+
+{% elif tab == 'sheet' %}
+<div class="sx-state {% if sheet_own %}own{% endif %}">
+  <div>{% if sheet_own %}<b>{{ c.name }} has its own report sheet settings.</b>{% else %}<b>Uses the school’s report sheet settings</b> (design: {{ sheet_school.get_theme_display|default:"Classic Gold" }}).{% endif %}</div>
+  {% if sheet_own %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="sheet_school"><input type="hidden" name="tab" value="sheet"><button class="fin-btn">Use the school’s again</button></form>
+  {% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="sheet_own"><input type="hidden" name="tab" value="sheet"><button class="fin-btn fin-btn-gold">Give it its own</button></form>{% endif %}
+</div>
+{% if sheet_own %}
+<form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="sheet_save"><input type="hidden" name="tab" value="sheet">
+  <div><label>Design</label><select name="theme">{% for v, l in themes %}<option value="{{ v }}" {% if sheet_own.theme == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></div>
+  <div class="sx-grid">
+    <label style="display:flex;gap:.5rem;text-transform:none;letter-spacing:0"><input type="checkbox" name="show_ca_breakdown" style="width:auto" {% if sheet_own.show_ca_breakdown %}checked{% endif %}> Show the CA columns</label>
+    <label style="display:flex;gap:.5rem;text-transform:none;letter-spacing:0"><input type="checkbox" name="show_class_average" style="width:auto" {% if sheet_own.show_class_average %}checked{% endif %}> Show the class average</label>
+    <label style="display:flex;gap:.5rem;text-transform:none;letter-spacing:0"><input type="checkbox" name="show_position" style="width:auto" {% if sheet_own.show_position %}checked{% endif %}> Show the position in class</label>
+    <label style="display:flex;gap:.5rem;text-transform:none;letter-spacing:0"><input type="checkbox" name="show_subject_position" style="width:auto" {% if sheet_own.show_subject_position %}checked{% endif %}> Show the position in each subject</label>
+    <label style="display:flex;gap:.5rem;text-transform:none;letter-spacing:0"><input type="checkbox" name="show_skills_section" style="width:auto" {% if sheet_own.show_skills_section %}checked{% endif %}> Show the skills section</label>
+    <label style="display:flex;gap:.5rem;text-transform:none;letter-spacing:0"><input type="checkbox" name="show_behaviour_section" style="width:auto" {% if sheet_own.show_behaviour_section %}checked{% endif %}> Show the behaviour section</label>
+  </div>
+  <div><label>Note at the bottom of every report sheet</label><input name="footer_note" value="{{ sheet_own.footer_note }}" maxlength="255"></div>
+  <button class="fin-btn fin-btn-gold" type="submit">Save</button>
+</form>
+{% endif %}
+
+{% elif tab == 'skills' %}
+<div class="sx-state {% if skills_own %}own{% endif %}">
+  <div>{% if skills_own %}<b>{{ c.name }} has its own skills &amp; behaviour list.</b>{% else %}<b>Uses the school’s list</b> ({{ skills_school|length }} item{{ skills_school|length|pluralize }}).{% endif %}</div>
+  {% if skills_own %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="skills_school"><input type="hidden" name="tab" value="skills"><button class="fin-btn" onclick="return confirm('Use the school’s list again? This section’s own list is removed.')">Use the school’s again</button></form>
+  {% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="skills_own"><input type="hidden" name="tab" value="skills"><button class="fin-btn fin-btn-gold">Give it its own (start from the school’s)</button></form>{% endif %}
+</div>
+{% if skills_own %}
+<div class="fin-grid">
+  <div class="panel" style="padding:1.2rem"><div class="sx-list">
+    {% for sk in skills_own %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="skill_remove"><input type="hidden" name="tab" value="skills"><input type="hidden" name="skill" value="{{ sk.pk }}">
+      <span><b>{{ sk.name }}</b>{% if sk.name_ar %} · <span class="sx-ar">{{ sk.name_ar }}</span>{% endif %} <span class="chip">{{ sk.get_category_display }}</span></span>
+      <button class="fin-btn fin-btn-sm" title="Remove" onclick="return confirm('Remove {{ sk.name }}?')"><i class="bi bi-trash"></i></button></form>{% endfor %}
+  </div></div>
+  <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="skill_add"><input type="hidden" name="tab" value="skills">
+    <h3 style="margin:0 0 .6rem">Add one</h3>
+    <div><label>Name</label><input name="name" maxlength="100" required placeholder="Tajweed, Neatness, Punctuality…"></div>
+    <div><label>Arabic name (optional)</label><input class="sx-ar" name="name_ar" maxlength="100"></div>
+    <div><label>Kind</label><select name="category"><option value="skill">Skill</option><option value="behaviour">Behaviour</option></select></div>
+    <button class="fin-btn fin-btn-gold" type="submit">Add</button>
+  </form>
+</div>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -20,10 +20,13 @@ class Grading(TenantModelMixin, models.Model):
     grade       = models.CharField(max_length=2)
     min_score   = models.DecimalField(max_digits=5, decimal_places=2)
     description = models.CharField(max_length=255, blank=True)
+    description_ar = models.CharField(max_length=120, blank=True)
+    campus = models.ForeignKey('saas_admin.Campus', on_delete=models.CASCADE, null=True, blank=True, related_name='+',
+                               help_text='The section this applies to; empty = the whole school.')
 
     class Meta:
         ordering        = ['-min_score']
-        unique_together = ('tenant', 'grade', 'min_score')
+        unique_together = ('tenant', 'campus', 'grade', 'min_score')
 
     def __str__(self):
         return f"{self.grade} ({self.min_score}+)"
@@ -83,12 +86,9 @@ class TermResult(TenantModelMixin, models.Model):
     def calculate_grade_and_remark(self):
         if self.is_not_offering:
             return 'ABS', 'Not Offering'
-        grading = (
-            Grading.objects
-            .filter(tenant_id=self.tenant_id, min_score__lte=Decimal(str(self.total_score)))
-            .order_by('-min_score')
-            .first()
-        )
+        from .sections import grading_rows
+        grading = next((g for g in grading_rows(self.tenant_id, self.class_assigned_id)
+                        if g.min_score <= Decimal(str(self.total_score))), None)
         if grading:
             return grading.grade, grading.description or grading.grade
         return None, None
@@ -196,7 +196,10 @@ class Skill(TenantModelMixin, models.Model):
         ('behaviour', 'Behaviour'),
     ]
     name     = models.CharField(max_length=100)
+    name_ar  = models.CharField(max_length=100, blank=True)
     category = models.CharField(max_length=20, choices=CATEGORY_CHOICES)
+    campus = models.ForeignKey('saas_admin.Campus', on_delete=models.CASCADE, null=True, blank=True, related_name='+',
+                               help_text='The section this applies to; empty = the whole school.')
 
     def __str__(self):
         return f"{self.name} ({self.get_category_display()})"
@@ -247,6 +250,8 @@ class ResultSheetSettings(TenantModelMixin, models.Model):
     ]
 
     theme = models.CharField(max_length=30, choices=THEME_CHOICES, default='classic_gold')
+    campus = models.ForeignKey('saas_admin.Campus', on_delete=models.CASCADE, null=True, blank=True, related_name='+',
+                               help_text='The section this applies to; empty = the whole school.')
 
     show_ca_breakdown = models.BooleanField(
         default=True,
@@ -381,6 +386,8 @@ class AssessmentScheme(TenantModelMixin, models.Model):
     ca3_kept = models.PositiveSmallIntegerField(default=0)
     essay_kept = models.PositiveSmallIntegerField(default=0)
     exam_kept = models.PositiveSmallIntegerField(default=0)
+    campus = models.ForeignKey('saas_admin.Campus', on_delete=models.CASCADE, null=True, blank=True, related_name='+',
+                               help_text='The section this applies to; empty = the whole school.')
     updated_at = models.DateTimeField(auto_now=True)
 
     objects = TenantManager()
@@ -393,13 +400,17 @@ class AssessmentScheme(TenantModelMixin, models.Model):
         """The school's scheme, or an unsaved default one."""
         if tenant is None:
             return cls()
-        return cls.objects.filter(tenant=tenant).first() or cls(tenant=tenant)
+        return cls.objects.filter(tenant=tenant, campus__isnull=True).first() or cls(tenant=tenant)
 
     @classmethod
     def for_class(cls, school_class, tenant=None):
         """The structure a class uses: the school's, or — for a class that does no CA — the exam alone out of 100.
         The exam-only version is never saved; it only changes what the class's score sheets and report cards use."""
-        base = cls.for_tenant(tenant if tenant is not None else getattr(school_class, 'tenant', None))
+        tenant = tenant if tenant is not None else getattr(school_class, 'tenant', None)
+        from .sections import section_of
+        section = section_of(school_class)
+        base = (cls.objects.filter(tenant=tenant, campus=section).first() if section else None) \
+            or cls.for_tenant(tenant)
         if school_class is None or not getattr(school_class, 'exam_only', False):
             return base
         import copy

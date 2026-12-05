@@ -188,3 +188,154 @@ def dismiss_notice(request, pk):
     NoticeDismissal.objects.get_or_create(notice=n, user=request.user)
     return JsonResponse({'ok': True}) if request.headers.get('x-requested-with') else \
         redirect(request.META.get('HTTP_REFERER') or 'dashboard:router')
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# One section: its profile and how its results run (results/sections.py)
+# ─────────────────────────────────────────────────────────────────────────────
+
+SECTION_TABS = [('profile', 'Profile'), ('marking', 'Marking (CA & exam)'), ('grading', 'Grading'),
+                ('sheet', 'Report sheet'), ('skills', 'Skills & behaviour')]
+RECOMMENDED = {      # (marking preset, grading preset) offered first for each kind of section
+    'ISLAMIYYA': ('two_tests', 'islamiyya'), 'NURSERY': ('two_tests', 'school_primary'),
+    'PRIMARY': ('two_tests', 'school_primary'), 'SECONDARY': ('waec_style', 'waec'),
+    'ISLAMIC_COLLEGE': ('waec_style', 'waec'), 'OTHER': ('two_tests', 'letters')}
+
+
+@admin_only
+def campus_detail(request, pk):
+    from django.db import transaction
+    from academics.utils import get_active_term
+    from results import analysis, assessment
+    from results.models import AssessmentScheme, Grading, ResultSheetSettings, Skill
+    from results.sections import forget
+    t = request.tenant
+    c = get_object_or_404(Campus, pk=pk, tenant=t)
+    tab = request.POST.get('tab') or request.GET.get('tab') or 'profile'
+    term = get_active_term()
+    here = f"{request.path}?tab={tab}"
+
+    if request.method == 'POST':
+        a = request.POST.get('action')
+        try:
+            if a == 'profile':
+                for f in ('name', 'code', 'address', 'phone', 'report_name', 'name_ar', 'motto', 'head_title',
+                          'head_title_ar'):
+                    val = (request.POST.get(f) or '').strip()
+                    if f == 'name' and not val:
+                        continue
+                    setattr(c, f, val[:Campus._meta.get_field(f).max_length])
+                if request.POST.get('kind') in dict(Campus.KINDS):
+                    c.kind = request.POST['kind']
+                c.bilingual = bool(request.POST.get('bilingual'))
+                if request.FILES.get('logo'):
+                    from users.records import RecordError, check_upload
+                    try:
+                        if check_upload(request.FILES['logo']) == '.pdf':
+                            raise RecordError('The logo must be a picture (JPG, PNG or WEBP).')
+                    except RecordError as problem:
+                        raise ValueError(str(problem))
+                    c.logo = request.FILES['logo']
+                if request.POST.get('remove_logo'):
+                    c.logo = None
+                c.save()
+                messages.success(request, 'Section saved.')
+            elif a == 'marking_own':
+                base = AssessmentScheme.for_tenant(t)
+                structure = (assessment.PRESETS[request.POST['preset']][1]
+                             if request.POST.get('preset') in assessment.PRESETS
+                             else {k: (getattr(base, f'{k}_label'), getattr(base, f'{k}_max')) for k in AssessmentScheme.COLUMNS})
+                assessment.save(t, structure, term, campus=c)
+                messages.success(request, f'{c.name} now has its own marking. Score sheets and report cards in '
+                                          'its classes use it.')
+            elif a == 'marking_save':
+                kept = {}
+                assessment.save(t, assessment.parse_form(request.POST, kept), term, kept, campus=c)
+                messages.success(request, 'Marking saved.')
+            elif a == 'marking_school':
+                base = AssessmentScheme.for_tenant(t)
+                structure = {k: (getattr(base, f'{k}_label'), getattr(base, f'{k}_max')) for k in AssessmentScheme.COLUMNS}
+                if assessment.conflicts(t, term, structure, c):
+                    raise ValueError('Some scores entered this term in this section do not fit the school’s marking. '
+                                     'Correct them first, or switch at the start of next term.')
+                AssessmentScheme.objects.filter(tenant=t, campus=c).delete()
+                messages.success(request, f'{c.name} uses the school’s marking again.')
+            elif a in ('grading_save', 'grading_preset'):
+                rows = (analysis.PRESETS[request.POST['preset']][1] if a == 'grading_preset'
+                        else analysis.parse_bands(request.POST))
+                with transaction.atomic():
+                    analysis.save_bands(t, rows, campus=c)
+                    n = analysis.regrade(t, term)
+                messages.success(request, f'Grading saved for {c.name}. {n} grade{"s" if n != 1 else ""} worked out again.')
+            elif a == 'grading_school':
+                with transaction.atomic():
+                    Grading.objects.filter(tenant=t, campus=c).delete()
+                    forget()
+                    analysis.regrade(t, term)
+                messages.success(request, f'{c.name} uses the school’s grading again.')
+            elif a == 'sheet_own':
+                base = ResultSheetSettings.objects.filter(tenant=t, campus__isnull=True).first()
+                own = ResultSheetSettings(tenant=t, campus=c)
+                if base:
+                    for f in ResultSheetSettings._meta.concrete_fields:
+                        if f.name not in ('id', 'campus', 'tenant'):
+                            setattr(own, f.attname, getattr(base, f.attname))
+                ResultSheetSettings.objects.filter(tenant=t, campus=c).delete()
+                own.save()
+                messages.success(request, f'{c.name} now has its own report sheet settings.')
+            elif a == 'sheet_save':
+                rs = get_object_or_404(ResultSheetSettings, tenant=t, campus=c)
+                if request.POST.get('theme') in dict(ResultSheetSettings.THEME_CHOICES):
+                    rs.theme = request.POST['theme']
+                for f in ('show_ca_breakdown', 'show_class_average', 'show_position', 'show_subject_position',
+                          'show_skills_section', 'show_behaviour_section'):
+                    setattr(rs, f, f in request.POST)
+                rs.footer_note = (request.POST.get('footer_note') or '').strip()[:255]
+                rs.save()
+                messages.success(request, 'Report sheet settings saved.')
+            elif a == 'sheet_school':
+                ResultSheetSettings.objects.filter(tenant=t, campus=c).delete()
+                messages.success(request, f'{c.name} uses the school’s report sheet settings again.')
+            elif a == 'skills_own':
+                if not Skill.objects.filter(tenant=t, campus=c).exists():
+                    for sk in Skill.objects.filter(tenant=t, campus__isnull=True):
+                        Skill.objects.create(tenant=t, campus=c, name=sk.name, name_ar=sk.name_ar, category=sk.category)
+                messages.success(request, f'{c.name} now has its own skills & behaviour list (copied from the school’s).')
+            elif a == 'skill_add':
+                name = (request.POST.get('name') or '').strip()[:100]
+                cat = request.POST.get('category')
+                if not name or cat not in ('skill', 'behaviour'):
+                    raise ValueError('Give the name and choose Skill or Behaviour.')
+                Skill.objects.create(tenant=t, campus=c, name=name, category=cat,
+                                     name_ar=(request.POST.get('name_ar') or '').strip()[:100])
+                messages.success(request, f'“{name}” added.')
+            elif a == 'skill_remove':
+                Skill.objects.filter(tenant=t, campus=c, pk=request.POST.get('skill') or 0).delete()
+                messages.success(request, 'Removed.')
+            elif a == 'skills_school':
+                Skill.objects.filter(tenant=t, campus=c).delete()
+                messages.success(request, f'{c.name} uses the school’s skills & behaviour list again.')
+        except (ValueError, KeyError, analysis.GradingError, assessment.AssessmentError) as problem:
+            messages.error(request, str(problem))
+        forget()
+        return redirect(here)
+
+    scheme_own = AssessmentScheme.objects.filter(tenant=t, campus=c).first()
+    scheme = scheme_own or AssessmentScheme.for_tenant(t)
+    grading_own = list(Grading.objects.filter(tenant=t, campus=c).order_by('-min_score'))
+    grading_school = list(Grading.objects.filter(tenant=t, campus__isnull=True).order_by('-min_score'))
+    sheet_own = ResultSheetSettings.objects.filter(tenant=t, campus=c).first()
+    skills_own = list(Skill.objects.filter(tenant=t, campus=c).order_by('category', 'name'))
+    rec_marking, rec_grading = RECOMMENDED.get(c.kind, RECOMMENDED['OTHER'])
+    return render(request, 'saas_admin/school/campus_detail.html', {
+        'c': c, 'tab': tab, 'tabs': SECTION_TABS, 'kinds': Campus.KINDS,
+        'classes': c.classes.order_by('name'), 'scheme': scheme, 'scheme_own': scheme_own,
+        'columns': [(k, getattr(scheme, f'{k}_label'), getattr(scheme, f'{k}_max')) for k in AssessmentScheme.COLUMNS],
+        'marking_presets': assessment.PRESETS, 'rec_marking': rec_marking,
+        'grading_own': grading_own, 'grading_school': grading_school, 'grading_presets': analysis.PRESETS,
+        'rec_grading': rec_grading, 'band_rows': (grading_own or grading_school) + [None] * 3,
+        'sheet_own': sheet_own, 'themes': ResultSheetSettings.THEME_CHOICES,
+        'sheet_school': ResultSheetSettings.objects.filter(tenant=t, campus__isnull=True).first(),
+        'skills_own': skills_own, 'skills_school': list(Skill.objects.filter(tenant=t, campus__isnull=True)
+                                                        .order_by('category', 'name')),
+    })

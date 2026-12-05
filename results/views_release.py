@@ -100,7 +100,7 @@ def approvals(request):
 def release_settings(request):
     if not can_manage(request.user):
         return _deny(request, 'administrators can change how results are released')
-    cfg, _ = ResultSheetSettings.objects.get_or_create(tenant=request.tenant)
+    cfg, _ = ResultSheetSettings.objects.get_or_create(tenant=request.tenant, campus=None)
     if request.method == 'POST':
         action = request.POST.get('action')
         try:

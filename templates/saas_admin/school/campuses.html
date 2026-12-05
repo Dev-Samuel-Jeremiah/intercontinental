@@ -5,12 +5,12 @@
 <div class="fin-head"><div>
   <div class="fin-eyebrow">Administration</div>
   <h1 class="fin-title"><em>Sections</em></h1>
-  <p class="fin-sub">The school's sections — Nursery &amp; Primary, Secondary and Darun. Put each class and staff member in a section to see headcounts per section. A class belongs to one section; a staff member can teach in several.</p>
+  <p class="fin-sub">The school's sections. Open a section to set how its results run: its own marking, grading, report sheet and skills. Put each class and staff member in a section to see headcounts per section. A class belongs to one section; a staff member can teach in several.</p>
 </div></div>
 <div class="fin-grid">
   <div style="display:grid;gap:1.2rem">
     <div class="panel"><div class="panel-b"><table class="tbl"><thead><tr><th>Section</th><th class="num">Classes</th><th class="num">Students</th><th class="num">Staff</th></tr></thead><tbody>
-      {% for r in rows %}<tr><td class="name">{{ r.campus.name }}{% if r.campus.code %} <span class="chip">{{ r.campus.code }}</span>{% endif %}<br><small class="hint">{{ r.campus.address }}{% if r.campus.head %} · head: {{ r.campus.head.full_name }}{% endif %}</small></td><td class="num">{{ r.classes }}</td><td class="num">{{ r.students }}</td><td class="num">{{ r.staff }}</td></tr>{% empty %}<tr><td class="empty">No sections yet. Add one on the right.</td></tr>{% endfor %}
+      {% for r in rows %}<tr><td class="name"><a href="{% url 'platform_school:campus_detail' r.campus.pk %}" style="color:inherit"><b>{{ r.campus.name }}</b></a> <a class="chip" href="{% url 'platform_school:campus_detail' r.campus.pk %}">Results &amp; settings →</a>{% if r.campus.code %} <span class="chip">{{ r.campus.code }}</span>{% endif %}<br><small class="hint">{{ r.campus.address }}{% if r.campus.head %} · head: {{ r.campus.head.full_name }}{% endif %}</small></td><td class="num">{{ r.classes }}</td><td class="num">{{ r.students }}</td><td class="num">{{ r.staff }}</td></tr>{% empty %}<tr><td class="empty">No sections yet. Add one on the right.</td></tr>{% endfor %}
     </tbody></table></div></div>
     {% if rows %}<form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="assign">
       <h3 style="margin:0 0 .6rem">Put classes and staff in a section</h3>

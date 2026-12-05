@@ -474,6 +474,22 @@ class Campus(models.Model):
     staff = models.ManyToManyField('users.Staff', blank=True, related_name='campuses')
     active = models.BooleanField(default=True)
 
+    # How the section runs and how its report sheets look (see results/sections.py). Empty = the school's own.
+    KINDS = [('ISLAMIYYA', 'Islamiyya (Qur’anic & Islamic studies)'), ('NURSERY', 'Nursery'),
+             ('PRIMARY', 'Primary school'), ('SECONDARY', 'Secondary college'),
+             ('ISLAMIC_COLLEGE', 'Islamic college'), ('OTHER', 'Other')]
+    kind = models.CharField(max_length=20, choices=KINDS, default='OTHER')
+    name_ar = models.CharField('Arabic name', max_length=160, blank=True)
+    report_name = models.CharField(max_length=160, blank=True,
+                                   help_text='The name at the top of this section’s report sheets (empty: the school’s).')
+    motto = models.CharField(max_length=255, blank=True, help_text='Empty: the school’s motto.')
+    logo = models.ImageField(upload_to='section_logos/', blank=True, null=True,
+                             help_text='Empty: the school’s logo.')
+    head_title = models.CharField(max_length=60, blank=True, default='',
+                                  help_text='What the head signs as, e.g. Head Teacher, Principal, Mudir.')
+    head_title_ar = models.CharField(max_length=60, blank=True, default='')
+    bilingual = models.BooleanField(default=False, help_text='Report sheets in Arabic and English.')
+
     class Meta:
         ordering = ['name']
         unique_together = ('tenant', 'name')
