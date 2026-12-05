@@ -127,6 +127,14 @@
   {% if sheet_own %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="sheet_school"><input type="hidden" name="tab" value="sheet"><button class="fin-btn">Use the school’s again</button></form>
   {% else %}<form method="post">{% csrf_token %}<input type="hidden" name="action" value="sheet_own"><input type="hidden" name="tab" value="sheet"><button class="fin-btn fin-btn-gold">Give it its own</button></form>{% endif %}
 </div>
+<div class="panel" style="padding:1.2rem;margin-bottom:1rem;display:flex;gap:.7rem;align-items:center;flex-wrap:wrap">
+  <div style="flex:1 1 260px"><b style="color:var(--white)">Preview</b>
+    <div class="hint">{% if sample %}On {{ sample.student.full_name }} ({{ sample.class_assigned.name }}), {{ term.name }} {{ term.session.name }} — the learner’s real scores, with this section’s settings.{% else %}No learner in {{ c.name }} has results for {{ term.name|default:"this term" }} yet, so there is nothing to preview on.{% endif %}</div></div>
+  {% if sample %}
+  <a class="fin-btn {% if layout_now != 'cumulative' %}fin-btn-gold{% endif %}" target="_blank" href="{% url 'results:term_results' %}?class={{ sample.class_assigned_id }}&student={{ sample.student_id }}&term={{ term.pk }}&session={{ term.session_id }}"><i class="bi bi-eye"></i> Standard report card</a>
+  <a class="fin-btn {% if layout_now == 'cumulative' %}fin-btn-gold{% endif %}" target="_blank" href="{% url 'results:report_sheets' %}?class={{ sample.class_assigned_id }}&term={{ term.pk }}&student={{ sample.student_id }}"><i class="bi bi-eye"></i> Cumulative report sheet</a>
+  {% endif %}
+</div>
 {% if sheet_own %}
 <form method="post" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}<input type="hidden" name="action" value="sheet_save"><input type="hidden" name="tab" value="sheet">
   <div><label>Layout</label><select name="layout">{% for v, l in layouts %}<option value="{{ v }}" {% if sheet_own.layout == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>

@@ -134,6 +134,16 @@ class ScorePartsTests(TenantTestCase):
         self.assertContains(mine, 'Cumulative report sheet')
         self.assertContains(mine, 'Download PDF')
 
+    def test_the_report_sheet_tab_previews_both_layouts(self):
+        page = self.client.get(f'/account/sections/{self.college.pk}/?tab=sheet', HTTP_HOST=self.h)
+        self.assertContains(page, 'nothing to preview on')
+        self.sheet(self.maths, {**FULL, 'exam': 35})
+        page = self.client.get(f'/account/sections/{self.college.pk}/?tab=sheet', HTTP_HOST=self.h)
+        self.assertContains(page, f'/results/report-sheets/?class={self.jss.pk}&amp;term={self.term.pk}'
+                                  f'&amp;student={self.amina.pk}')
+        self.assertContains(page, 'Standard report card')
+        self.assertContains(page, '<option value="cumulative" selected>', html=False)
+
     def test_other_sections_keep_their_report_card(self):
         set_current_tenant(self.school)
         TermResult.objects.create(tenant=self.school, student=self.ada, class_assigned=self.g1, subject=self.maths,

@@ -425,7 +425,15 @@ def campus_detail(request, pk):
     terms = list(Term.objects.select_related('session').order_by('-session__name', 'start_date')[:9])
     date_rows = [{'term': tm, 'own': own_dates.get(tm.pk)} for tm in terms]
     hours_now = sorted({str(cl.attendance_session or 'School’s main hours') for cl in c.classes.select_related('attendance_session')})
+    # A learner of this section with results this term, to preview its report sheet on
+    from results.models import TermResult
+    sample = (TermResult.objects.filter(class_assigned__in=c.classes.all(), term=term, is_not_offering=False)
+              .select_related('student').order_by('class_assigned__name', 'student__full_name').first()
+              if term else None)
     return render(request, 'saas_admin/school/campus_detail.html', {
+        'sample': sample, 'term': term,
+        'layout_now': getattr(sheet_own or ResultSheetSettings.objects.filter(tenant=t, campus__isnull=True).first(),
+                              'layout', 'standard'),
         'c': c, 'tab': tab, 'tabs': SECTION_TABS, 'kinds': Campus.KINDS,
         'classes': c.classes.order_by('name'), 'scheme': scheme, 'scheme_own': scheme_own,
         'columns': [(k, getattr(scheme, f'{k}_label'), getattr(scheme, f'{k}_max')) for k in AssessmentScheme.COLUMNS],
