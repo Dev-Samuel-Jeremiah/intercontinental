@@ -362,7 +362,8 @@ def find_duplicates(tenant, include_left=False):
 
     Pairs an administrator has already marked as different are left out.
     """
-    qs = Student.objects.filter(tenant=tenant).select_related('class_assigned')
+    qs = Student.objects.filter(tenant=tenant, merged_into__isnull=True).exclude(status='Duplicate') \
+        .select_related('class_assigned')
     if not include_left:
         qs = qs.filter(status__in=ENROLLED_STATUSES)
     students = list(qs)

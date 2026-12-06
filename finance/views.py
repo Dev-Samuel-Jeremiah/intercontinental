@@ -72,7 +72,8 @@ def _get_student_for_parent(request):
     u = request.user.username
     if u.startswith("parent_"):
         try:
-            return Student.objects.select_related("class_assigned").get(id=int(u.split("_")[1]))
+            from users.merge import current
+            return current(Student.objects.select_related("class_assigned").get(id=int(u.split("_")[1])))
         except (ValueError, Student.DoesNotExist):
             return None
     email = request.user.email
@@ -92,7 +93,8 @@ def _get_all_children(request):
     u = request.user.username
     if u.startswith("parent_"):
         try:
-            primary = Student.objects.get(id=int(u.split("_")[1]))
+            from users.merge import current
+            primary = current(Student.objects.get(id=int(u.split("_")[1])))
             if primary.parent_email:
                 return done(Student.objects.filter(parent_email=primary.parent_email))
             return done(Student.objects.filter(id=primary.id))

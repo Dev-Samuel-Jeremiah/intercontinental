@@ -154,7 +154,8 @@ def with_linked(students):
     from django.db.models import Q
     ids = list(students.values_list('pk', flat=True))
     mains = set(students.exclude(main_record__isnull=True).values_list('main_record_id', flat=True))
-    return Student.objects.filter(Q(pk__in=ids) | Q(pk__in=mains) | Q(main_record_id__in=set(ids) | mains))
+    return Student.objects.filter(Q(pk__in=ids) | Q(pk__in=mains) | Q(main_record_id__in=set(ids) | mains)) \
+        .filter(merged_into__isnull=True)                    # a merged duplicate is never shown as a child
 
 
 def family_view(children, selected):

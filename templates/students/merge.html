@@ -1,0 +1,65 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Merge records{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .mg-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem}
+  @media(max-width:760px){.mg-grid{grid-template-columns:1fr}}
+  .mg-card{padding:1.1rem 1.2rem;border-radius:16px;border:2px solid var(--rim2);background:var(--surface)}
+  .mg-card.keep{border-color:var(--champagne);background:rgba(244,210,31,.05)}
+  .mg-card h3{margin:.2rem 0 .3rem;color:var(--white);font-size:1.1rem}
+  .mg-tag{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.06em;text-transform:uppercase;padding:.2rem .6rem;border-radius:99px}
+  .mg-card.keep .mg-tag{background:var(--champagne);color:#0a1f44}
+  .mg-card.other .mg-tag{background:rgba(232,112,112,.15);color:#e87070}
+  .mg-meta{color:var(--slate2);font-size:.85rem;line-height:1.6}
+  .mg-holds{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.6rem}
+  .mg-holds span{font-size:.74rem;padding:.2rem .55rem;border-radius:99px;border:1px solid var(--rim2);color:var(--slate2)}
+  .mg-swap{margin-top:.8rem}
+  .mg-tbl td,.mg-tbl th{vertical-align:middle}
+  .mg-tbl label{display:flex;gap:.4rem;align-items:center;text-transform:none;letter-spacing:0;font-size:.85rem;margin:0;cursor:pointer}
+  .mg-tbl input{width:auto;margin:0}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow"><a href="{% url 'users:duplicates' %}" style="color:inherit">Possible duplicates</a> · Students</div>
+  <h1 class="fin-title">Merge <em>records</em></h1>
+  <p class="fin-sub">The same child entered twice. Keep the record the child really uses; everything on the other one — results, remarks, attendance, fees and wallet money, documents, library, health, CBT — moves onto it. The other record is marked <b>Duplicate</b> (not “left the school”), its login is switched off, and it points to the kept record.</p>
+</div></div>
+
+<div class="mg-grid">
+  {% with s=kept %}<div class="mg-card keep">
+    <span class="mg-tag">Keep</span>
+    <h3>{{ s.student.full_name }}</h3>
+    <div class="mg-meta">{{ s.student.admission_number }} · {{ s.student.class_assigned.name|default:"No class" }}{% if s.section %} · {{ s.section.name }}{% endif %}<br>
+      {% if s.student.date_of_birth %}Born {{ s.student.date_of_birth|date:"j M Y" }} · {% endif %}{{ s.student.parent_phone|default:"no parent phone" }}<br>
+      {% if s.signed_in %}Last signed in {{ s.signed_in|date:"j M Y" }}{% else %}Never signed in{% endif %}</div>
+    <div class="mg-holds">{% for k, v in s.holds.items %}<span>{{ k }}: {{ v }}</span>{% empty %}<span>Holds nothing yet</span>{% endfor %}</div>
+  </div>{% endwith %}
+  {% with s=other %}<div class="mg-card other">
+    <span class="mg-tag">Merge into the kept record</span>
+    <h3>{{ s.student.full_name }}</h3>
+    <div class="mg-meta">{{ s.student.admission_number }} · {{ s.student.class_assigned.name|default:"No class" }}{% if s.section %} · {{ s.section.name }}{% endif %}<br>
+      {% if s.student.date_of_birth %}Born {{ s.student.date_of_birth|date:"j M Y" }} · {% endif %}{{ s.student.parent_phone|default:"no parent phone" }}<br>
+      {% if s.signed_in %}Last signed in {{ s.signed_in|date:"j M Y" }}{% else %}Never signed in{% endif %}</div>
+    <div class="mg-holds">{% for k, v in s.holds.items %}<span>{{ k }}: {{ v }}</span>{% empty %}<span>Holds nothing yet</span>{% endfor %}</div>
+    <a class="fin-btn fin-btn-sm mg-swap" href="?a={{ a.pk }}&b={{ b.pk }}&keep={{ other.student.pk }}"><i class="bi bi-arrow-left-right"></i> Keep this one instead</a>
+  </div>{% endwith %}
+</div>
+
+<form method="post" class="panel" style="padding:1.1rem 1.2rem">{% csrf_token %}
+  <input type="hidden" name="a" value="{{ a.pk }}"><input type="hidden" name="b" value="{{ b.pk }}"><input type="hidden" name="keep" value="{{ kept.student.pk }}">
+  {% if conflicts %}
+  <h3 style="margin:0 0 .3rem;color:var(--white)">Both records have a score for these subjects</h3>
+  <p class="hint" style="margin:0 0 .7rem">Choose which score to keep. The other stays on the duplicate record.</p>
+  <div style="overflow-x:auto"><table class="tbl mg-tbl"><thead><tr><th>Subject</th><th>Term</th><th>{{ kept.student.admission_number }} (kept)</th><th>{{ other.student.admission_number }}</th></tr></thead><tbody>
+    {% for c in conflicts %}<tr><td>{{ c.subject.name }}</td><td>{{ c.term.name }}</td>
+      <td><label><input type="radio" name="r_{{ c.key }}" value="kept" {% if not c.prefer_other %}checked{% endif %}> {{ c.kept.total_score|floatformat:"-1" }}{% if c.kept.grade %} · {{ c.kept.grade }}{% endif %}</label></td>
+      <td><label><input type="radio" name="r_{{ c.key }}" value="other" {% if c.prefer_other %}checked{% endif %}> {{ c.other.total_score|floatformat:"-1" }}{% if c.other.grade %} · {{ c.other.grade }}{% endif %}</label></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="hint" style="margin:0 0 .4rem"><i class="bi bi-check2-circle"></i> No two scores clash: every result moves across as it is.</p>{% endif %}
+  <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-top:1rem">
+    <button class="fin-btn fin-btn-gold" type="submit" name="do" value="merge" onclick="return confirm('Merge {{ other.student.admission_number|escapejs }} into {{ kept.student.full_name|escapejs }} ({{ kept.student.admission_number|escapejs }})? This cannot be undone from this page.')"><i class="bi bi-intersect"></i> Merge into {{ kept.student.admission_number }}</button>
+    <a class="fin-btn" href="{% url 'users:duplicates' %}">Cancel</a>
+    <span class="hint">Two different children with the same name? Go back and click <b>Different students</b> instead.</span>
+  </div>
+</form>
+{% endblock %}

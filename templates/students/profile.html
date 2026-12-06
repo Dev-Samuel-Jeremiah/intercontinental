@@ -123,6 +123,7 @@
       {{ student.status }}{% if student.status_changed_on and student.status != 'Active' %} · since {{ student.status_changed_on|date:"j M Y" }}{% endif %}
     </span>
     {% if student.status_reason and student.status != 'Active' %}<div class="hint" style="margin-top:.4rem">{{ student.status_reason }}</div>{% endif %}
+    {% if student.merged_into %}<div class="sp-medalert" style="background:rgba(244,210,31,.1);border-color:rgba(244,210,31,.4);color:var(--gold-ink-lt, var(--champagne-lt))"><i class="bi bi-intersect"></i> This record was a duplicate and has been merged into <a href="{% url 'users:student_profile' student.merged_into.pk %}" style="color:inherit;text-decoration:underline">{{ student.merged_into.full_name }} ({{ student.merged_into.admission_number }})</a>. Anything that could not move is still listed here.</div>{% endif %}
     {% if other_sections %}<div class="sp-linked"><i class="bi bi-diagram-2"></i> Same child, also in:
       {% for o in other_sections %}<a href="{% url 'users:student_profile' o.pk %}">{{ o.admission_number }} · {{ o.class_assigned.name|default:"no class" }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
       {% if can_manage %}<form method="post" action="{% url 'users:enrolment_unlink' student.pk %}" style="display:inline" onsubmit="return confirm('Unlink this record? The two records will be treated as different children.')">{% csrf_token %}<button class="sp-unlink" type="submit">Unlink</button></form>{% endif %}

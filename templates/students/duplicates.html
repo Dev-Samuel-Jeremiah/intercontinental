@@ -93,6 +93,7 @@
       <span><b>{{ p.b.full_name }}</b><br><span class="hint">{{ p.b.admission_number }} · {{ p.b.class_assigned.name|default:"no class" }} · {{ p.b.status }}</span>{% if p.b_section %}<br><span class="chip">{{ p.b_section.name }}</span>{% endif %}<br><span class="hint">{% if p.b.date_of_birth %}born {{ p.b.date_of_birth|date:"j M Y" }} · {% endif %}{{ p.b.parent_phone|default:"no phone" }}</span></span>
     </a>
     <form method="post" class="dp-acts">{% csrf_token %}<input type="hidden" name="first" value="{{ p.a.id }}"><input type="hidden" name="second" value="{{ p.b.id }}">
+      <a class="fin-btn fin-btn-sm {% if not p.two_sections %}fin-btn-gold{% endif %}" href="{% url 'users:merge_records' %}?a={{ p.a.id }}&b={{ p.b.id }}" title="The same child entered twice: keep one record and move everything onto it"><i class="bi bi-intersect"></i> Merge…</a>
       <button class="fin-btn fin-btn-sm {% if p.two_sections %}fin-btn-gold{% endif %}" type="submit" name="do" value="link" title="One child in two sections: sign in once, switch between them"><i class="bi bi-link-45deg"></i> Same child — link sections</button>
       <button class="fin-btn fin-btn-sm" type="submit" name="do" value="different"><i class="bi bi-check2"></i> Different students</button></form>
   </div>

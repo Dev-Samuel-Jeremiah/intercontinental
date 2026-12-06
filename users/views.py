@@ -347,7 +347,9 @@ def parent_dashboard(request):
     if username.startswith("parent_"):
         try:
             sid = int(username.split("_")[1])
-            students = Student.objects.filter(id=sid)
+            from users.merge import current
+            first = current(Student.objects.filter(id=sid).first())
+            students = Student.objects.filter(id=first.pk if first else sid)
         except (ValueError, IndexError):
             students = Student.objects.none()
     else:

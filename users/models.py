@@ -314,7 +314,8 @@ class Class(TenantModelMixin, models.Model):
 
 
 STATUS_OPTIONS  = [('Active','Active'),('Suspended','Suspended'),('Withdrawn','Withdrawn'),
-                   ('Graduated','Graduated'),('Deceased','Deceased')]
+                   ('Graduated','Graduated'),('Deceased','Deceased'),
+                   ('Duplicate','Duplicate (merged into another record)')]
 # Still on the roll: counted in classes, registers, results and messages.
 # A suspended student is away for a while, not gone.
 ENROLLED_STATUSES = ('Active', 'Suspended')
@@ -358,6 +359,9 @@ class Student(TenantModelMixin, models.Model):
     # child signs in once and switches between them (users/enrolments.py).
     main_record      = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,
                                          related_name='linked_records')
+    # The same child entered twice in one section: this record was merged into `merged_into` (users/merge.py)
+    merged_into      = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,
+                                         related_name='merged_records')
     created_at       = models.DateTimeField(auto_now_add=True)
     objects = TenantManager()
     class Meta:
@@ -1092,3 +1096,17 @@ class PersonalDetails(models.Model):
 
     def __str__(self):
         return f'Personal details — {self.user}'
+
+
+class StudentMerge(TenantModelMixin, models.Model):
+    """One record of a child entered twice, merged into the other: what moved, by whom, when."""
+    kept = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='merges_kept')
+    merged = models.ForeignKey(Student, on_delete=models.CASCADE, related_name='merges_into')
+    summary = models.JSONField(default=dict)
+    by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['-at']

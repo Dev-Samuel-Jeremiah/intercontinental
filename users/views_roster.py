@@ -385,3 +385,44 @@ def bulk_photos(request):
         total=Count('id'), missing=Count('id', filter=Q(passport='') | Q(passport__isnull=True)))
     return render(request, 'students/bulk_photos.html', {'report': report, 'stats': stats,
                                                          'limit': MAX_BULK_PHOTOS})
+
+
+@login_required
+def merge_records(request):
+    """Merge a child entered twice: choose the record to keep, check what moves, then merge."""
+    from . import merge as M
+    if not can_manage(request.user):
+        return _deny(request, 'merge student records')
+    data = request.POST if request.method == 'POST' else request.GET
+    a = get_object_or_404(Student.objects.select_related('class_assigned', 'user'), pk=data.get('a') or 0)
+    b = get_object_or_404(Student.objects.select_related('class_assigned', 'user'), pk=data.get('b') or 0)
+    keep = data.get('keep')
+    if str(keep) not in (str(a.pk), str(b.pk)):
+        # suggest the record the family uses: signed in more recently, else the one holding more
+        def score(s):
+            return (bool(s.user_id and s.user.last_login), sum(M.holdings(s).values()), -s.pk)
+        keep = max((a, b), key=score).pk
+    kept, other = (a, b) if str(keep) == str(a.pk) else (b, a)
+    conflicts = M.result_conflicts(kept, other)
+    if request.method == 'POST' and request.POST.get('do') == 'merge':
+        chosen = {c['key'] for c in conflicts if request.POST.get(f"r_{c['key']}") == 'other'}
+        try:
+            log = M.merge(kept, other, request.user, chosen)
+        except M.MergeError as problem:
+            messages.error(request, str(problem))
+            return redirect(f"{request.path}?a={a.pk}&b={b.pk}&keep={kept.pk}")
+        moved = sum(log.summary['moved'].values())
+        stayed = sum(log.summary['stayed'].values())
+        messages.success(request, f'Merged: {other.admission_number} into {kept.full_name} ({kept.admission_number}). '
+                                  f'{moved} item{"s" if moved != 1 else ""} moved'
+                                  + (f'; {stayed} left on {other.admission_number} because {kept.admission_number} '
+                                     f'already had them' if stayed else '') + '.'
+                                  + (' ' + ' '.join(log.summary['notes']) if log.summary['notes'] else ''))
+        return redirect('users:student_profile', kept.pk)
+    from results.sections import section_of
+    side = lambda s: {'student': s, 'holds': M.holdings(s),                                   # noqa: E731
+                      'section': section_of(s.class_assigned) if s.class_assigned_id else None,
+                      'signed_in': s.user.last_login if s.user_id else None}
+    return render(request, 'students/merge.html', {
+        'a': a, 'b': b, 'kept': side(kept), 'other': side(other), 'conflicts': conflicts,
+    })
