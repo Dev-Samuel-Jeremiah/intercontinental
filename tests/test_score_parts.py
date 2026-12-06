@@ -139,7 +139,7 @@ class ScorePartsTests(TenantTestCase):
         self.assertContains(report, 'A1 = 85-100, B2 = 80-84')
         self.assertContains(report, 'First Among Equals')
         # the staff pages point to them
-        self.assertContains(self.client.get(f'/results/batch-results/?{q}&session={self.session.pk}',
+        self.assertContains(self.client.get(f'/results/batch-results/?{q}&session={self.session.pk}&layout=standard',
                                             HTTP_HOST=self.h), '/results/report-sheets/')
         # the learner opens the same layout once results are published
         set_current_tenant(self.school)
