@@ -26,13 +26,13 @@
   <div style="overflow-x:auto"><table class="tbl">
     <thead><tr><th>Student</th><th>Document</th><th>Expires</th><th></th></tr></thead>
     <tbody>
-      {% for d in expired %}
+      {% paginate expired 50 key="ep" %}{% for d in expired %}
       <tr><td><a href="{% url 'users:student_profile' d.student.id %}#documents" style="color:var(--white)"><b>{{ d.student.full_name }}</b></a><br><span class="hint">{{ d.student.admission_number }} · {{ d.student.class_assigned.name|default:"no class" }}</span></td>
         <td>{{ d.display_name }}<br><span class="hint">{{ d.get_doc_type_display }}</span></td>
         <td><span class="chip red">expired {{ d.expires_on|date:"j M Y" }}</span></td>
         <td><a class="fin-btn fin-btn-sm" href="{% url 'users:student_profile' d.student.id %}#documents">Open</a></td></tr>
       {% endfor %}
-      {% for d in soon %}
+      {% paginate soon 50 key="sp" %}{% for d in soon %}
       <tr><td><a href="{% url 'users:student_profile' d.student.id %}#documents" style="color:var(--white)"><b>{{ d.student.full_name }}</b></a><br><span class="hint">{{ d.student.admission_number }} · {{ d.student.class_assigned.name|default:"no class" }}</span></td>
         <td>{{ d.display_name }}<br><span class="hint">{{ d.get_doc_type_display }}</span></td>
         <td><span class="chip amber">in {{ d.days_to_expiry }} day{{ d.days_to_expiry|pluralize }}</span><br><span class="hint">{{ d.expires_on|date:"j M Y" }}</span></td>
@@ -40,6 +40,6 @@
       {% endfor %}
       {% if not expired and not soon %}<tr><td colspan="4" class="empty"><i class="bi bi-check2-circle"></i><p>Nothing has expired or expires in the next {{ days }} days.</p></td></tr>{% endif %}
     </tbody>
-  </table></div>
+  </table>{% pager key="ep" %}{% pager key="sp" %}</div>
 </div>
 {% endblock %}

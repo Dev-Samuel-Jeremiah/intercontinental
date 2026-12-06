@@ -2051,5 +2051,10 @@ def advanced_subject_assignment(request):
         'teacher_summary': teacher_summary,
         'class_matrix':   class_matrix,
         'all_assignments': all_assignments,
+        # the list of assignments: searched on the server and shown 50 a page (there are thousands)
+        'assign_q': (aq := ' '.join((request.GET.get('aq') or '').split())[:60]),
+        'assign_rows': sorted((a for a in all_assignments if not aq or all(
+            w in f"{a.staff.full_name} {a.subject.name} {a.school_class.name}".lower() for w in aq.lower().split())),
+            key=lambda a: (a.staff.full_name, a.school_class.name, a.subject.name)),
     }
     return render(request, 'admin/advanced_subject_assignment.html', context)

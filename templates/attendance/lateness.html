@@ -19,12 +19,12 @@
 </div>
 <div class="panel"><div style="overflow-x:auto"><table class="tbl">
   <thead><tr><th>Student</th><th>Class</th><th style="text-align:right">Days late</th><th style="text-align:right">Minutes</th><th style="text-align:right">Average</th><th>Dates</th></tr></thead>
-  <tbody>{% for r in rows %}
+  <tbody>{% paginate rows 50 %}{% for r in rows %}
     <tr><td><a href="{% url 'users:student_profile' r.student.id %}#attendance" style="color:var(--white)"><b>{{ r.student.full_name }}</b></a></td>
       <td>{{ r.student.class_assigned.name|default:"—" }}</td>
       <td class="money" style="text-align:right;color:{% if r.days >= 5 %}var(--red){% else %}var(--amber){% endif %}">{{ r.days }}</td>
       <td class="money" style="text-align:right">{{ r.minutes }}</td><td style="text-align:right" class="hint">{{ r.average }} min</td>
       <td class="hint">{% for d in r.dates %}{{ d|date:"j" }}{% if not forloop.last %}, {% endif %}{% endfor %}</td></tr>
   {% empty %}<tr><td colspan="6" class="empty"><i class="bi bi-alarm"></i><p>Nobody was late this month. Lateness is recorded when students scan in at the gate.</p></td></tr>{% endfor %}</tbody>
-</table></div></div>
+</table>{% pager %}</div></div>
 {% endblock %}

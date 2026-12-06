@@ -17,11 +17,11 @@
   {% if items %}<a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'quality:progress_print' %}?{% if f %}f={{ f }}&amp;{% endif %}{% if cls %}class={{ cls.pk }}{% endif %}" target="_blank"><i class="bi bi-printer"></i> Print these {{ items|length }}</a>{% endif %}</div>
   <div class="panel-b" style="padding:0">
   {% if items %}<table class="tbl"><thead><tr><th>Class</th><th>Teacher</th><th>Fortnight</th><th>Approved by</th><th></th></tr></thead><tbody>
-  {% for r in items %}<tr><td class="name">{{ r.school_class.name }}<div class="hint">{{ r.subject.name|default:"Form class" }}</div></td><td>{{ r.teacher.full_name }}</td>
+  {% paginate items 50 %}{% for r in items %}<tr><td class="name">{{ r.school_class.name }}<div class="hint">{{ r.subject.name|default:"Form class" }}</div></td><td>{{ r.teacher.full_name }}</td>
     <td>{{ r.fortnight }} <span class="hint">· {{ r.starts|date:"j M" }} – {{ r.ends|date:"j M" }}</span></td>
     <td>{{ r.hod.full_name|default:"—" }}<div class="hint">{{ r.forwarded_at|date:"j M, g:i A" }}</div></td>
     <td style="text-align:right"><a class="fin-btn fin-btn-sm" href="{% url 'quality:progress_view' r.pk %}">Open</a></td></tr>{% endfor %}
-  </tbody></table>
+  </tbody></table>{% pager %}
   {% else %}<p class="empty"><i class="bi bi-inbox"></i>No approved progress reports{% if f %} for fortnight {{ f }}{% endif %} yet.</p>{% endif %}
 </div></div>
 {% endblock %}

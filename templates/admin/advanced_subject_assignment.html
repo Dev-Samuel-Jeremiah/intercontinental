@@ -1023,10 +1023,10 @@
           </div>
           <h2>All Current Assignments</h2>
         </div>
-        <div class="search-wrap" style="max-width:240px;">
+        <form method="get" class="search-wrap" style="max-width:280px;" role="search">
           <i class="bi bi-search"></i>
-          <input type="text" placeholder="Search…" oninput="filterTable('assign-table', this.value)">
-        </div>
+          <input type="search" name="aq" value="{{ assign_q }}" placeholder="Search teacher, subject or class… (Enter)" aria-label="Search assignments">
+        </form>
       </div>
       <div style="overflow:auto;">
         <table class="matrix-table" id="assign-table">
@@ -1039,7 +1039,8 @@
             </tr>
           </thead>
           <tbody id="assign-tbody">
-            {% for ssc in all_assignments %}
+            {% paginate assign_rows 50 key="ap" %}
+            {% for ssc in assign_rows %}
             <tr id="arow-{{ ssc.id }}">
               <td style="color:var(--white);font-weight:500;">{{ ssc.staff.full_name }}</td>
               <td>{{ ssc.subject.name }}</td>
@@ -1066,6 +1067,7 @@
             {% endfor %}
           </tbody>
         </table>
+        <div style="padding:0 1rem">{% pager key="ap" %}</div>
       </div>
     </div>
   </div>

@@ -57,7 +57,7 @@
 
 {% if view == 'teacher' %}
 <div class="tc-grid">
-  {% for r in rows %}<div class="tc-card">
+  {% paginate rows 24 %}{% for r in rows %}<div class="tc-card">
     <div class="tc-top"><div class="tc-av">{{ r.staff.full_name|slice:":1" }}</div><div><b>{{ r.staff.full_name }}</b><small>{{ r.staff.get_role_display }}</small></div></div>
     <div class="tc-nums">
       {% for c in r.form_classes %}<span class="form"><i class="bi bi-house-heart"></i> Form teacher · {{ c.name }}</span>{% endfor %}
@@ -67,6 +67,7 @@
     {% for c in r.classes %}<div class="tc-row"><span class="c">{{ c.school_class.name }}</span><span class="s">{% for s in c.subjects %}{{ s.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</span></div>{% endfor %}
   </div>{% empty %}<div class="panel"><div class="panel-b empty">No teachers match.</div></div>{% endfor %}
 </div>
+{% pager %}
 {% else %}
 <div class="tc-grid">
   {% for c in classes %}<div class="tc-card">

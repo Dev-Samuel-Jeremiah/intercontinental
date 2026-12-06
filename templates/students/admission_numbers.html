@@ -41,14 +41,14 @@
   <div class="panel"><table class="tbl an-tbl"><thead><tr>
     <th style="width:42px"><input type="checkbox" id="anAll" aria-label="Tick all"></th><th>Student</th><th>Class</th><th>Admission number</th><th></th>
   </tr></thead><tbody>
-  {% for s in students %}<tr>
+  {% paginate students 50 %}{% for s in students %}<tr>
     <td><input type="checkbox" name="pick" value="{{ s.pk }}" aria-label="Tick {{ s.full_name }}"></td>
     <td class="name">{{ s.full_name }}</td>
     <td>{{ s.class_assigned.name|default:"—" }}</td>
     <td class="an-num">{{ s.admission_number }}</td>
     <td>{% if s.in_format %}<span class="an-ok"><i class="bi bi-check-circle"></i> In the format</span>{% else %}<span class="an-no"><i class="bi bi-dash-circle"></i> Not in the format</span>{% endif %}</td>
   </tr>{% empty %}<tr><td colspan="5" class="empty"><i class="bi bi-check2-all"></i>{% if show == 'all' %}No students yet.{% else %}Every student already has a number in the school's format.{% endif %}</td></tr>{% endfor %}
-  </tbody></table></div>
+  </tbody></table>{% pager %}</div>
 </form>
 <script>
   (function () {
