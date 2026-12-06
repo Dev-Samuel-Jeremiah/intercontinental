@@ -201,6 +201,21 @@ class ScorePartsTests(TenantTestCase):
         set_current_tenant(self.school)
         self.assertTrue(self.primary.classes.filter(pk=self.g1.pk).exists())
 
+    def test_batch_results_shows_the_sections_report_sheet(self):
+        self.sheet(self.maths, {**FULL, 'exam': 35, 'exCBT': 15})
+        q = f'class={self.jss.pk}&term={self.term.pk}&session={self.session.pk}'
+        page = self.client.get(f'/results/batch-results/?{q}', HTTP_HOST=self.h)
+        self.assertContains(page, 'Cumulative report sheet for 1st Term')
+        self.assertContains(page, 'Standard report cards')
+        standard = self.client.get(f'/results/batch-results/?{q}&layout=standard', HTTP_HOST=self.h)
+        self.assertNotContains(standard, 'Cumulative report sheet for')
+        set_current_tenant(self.school)
+        TermResult.objects.create(tenant=self.school, student=self.ada, class_assigned=self.g1, subject=self.maths,
+                                  term=self.term, session=self.session, exam_score=60)
+        primary = self.client.get(f'/results/batch-results/?class={self.g1.pk}&term={self.term.pk}'
+                                  f'&session={self.session.pk}', HTTP_HOST=self.h)
+        self.assertNotContains(primary, 'Cumulative report sheet for')          # no layout set: standard cards
+
     def test_other_sections_keep_their_report_card(self):
         set_current_tenant(self.school)
         TermResult.objects.create(tenant=self.school, student=self.ada, class_assigned=self.g1, subject=self.maths,

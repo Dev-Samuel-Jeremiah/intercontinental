@@ -244,13 +244,23 @@ def report_sheets(request):
     learners = Student.objects.filter(class_assigned=school_class, status__in=ENROLLED_STATUSES).order_by('full_name')
     if str(request.GET.get('student') or '').isdigit():
         learners = learners.filter(pk=request.GET['student'])
+    return render_cards(request, class_cards(school_class, term, learners), school_class=school_class, term=term,
+                        staff_view=True)
+
+
+def class_cards(school_class, term, learners=None):
+    """The cumulative report sheets of a class's learners who have results this term."""
+    from .views import _result_context_for_student
+    session = term.session
+    if learners is None:
+        learners = Student.objects.filter(class_assigned=school_class, status__in=ENROLLED_STATUSES).order_by('full_name')
     shared = stats_for(school_class, term, session)
     cards = []
     for st in learners:
         ctx = _result_context_for_student(st, term, session)
         if ctx['results']:
             cards.append(card(ctx, shared))
-    return render_cards(request, cards, school_class=school_class, term=term, staff_view=True)
+    return cards
 
 
 def one_card(request, student, term, session, template_back=''):

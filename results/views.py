@@ -1907,6 +1907,13 @@ def batch_results(request):
 
     if selected_class and session_obj and term_obj:
         class_obj = classes.filter(id=selected_class).first() if str(selected_class).isdigit() else None
+        # A section with its own report-sheet layout (e.g. Conventional College's cumulative report sheet) shows
+        # that layout here; ?layout=standard shows the standard cards instead.
+        if class_obj and request.GET.get('layout') != 'standard' and views_sheets.is_cumulative(request.tenant, class_obj):
+            return views_sheets.render_cards(
+                request, views_sheets.class_cards(class_obj, term_obj), school_class=class_obj, term=term_obj,
+                staff_view=True, from_batch=True, classes=classes,
+                terms=Term.objects.select_related('session').order_by('-start_date', '-id')[:9])
         if class_obj:
             students = Student.objects.filter(
                 class_assigned=class_obj,

@@ -11,6 +11,8 @@
                         font: inherit; font-weight: 700; text-decoration: none; cursor: pointer; }
   .bar a.ghost { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.35); }
   .bar span { flex: 1 1 200px; }
+  .bar .pick { display: flex; gap: .4rem; flex-wrap: wrap; }
+  .bar select { padding: .4rem .5rem; border-radius: 8px; border: 1px solid rgba(255,255,255,.3); background: #13294f; color: #fff; font: inherit; max-width: 220px; }
   .empty { max-width: 640px; margin: 3rem auto; padding: 2rem; background: #fff; border-radius: 12px; text-align: center; }
 
   .page { width: 200mm; min-height: 287mm; margin: 12px auto; background: #fff; position: relative; overflow: hidden;
@@ -77,7 +79,14 @@
   <span>{% if single %}Your report sheet{% else %}{{ cards|length }} report sheet{{ cards|length|pluralize }}{% if school_class %} · {{ school_class.name }}{% endif %}{% if term %} · {{ term.name }} {{ term.session.name }}{% endif %}{% endif %}</span>
   {% if single %}<a href="?download=pdf">Download PDF</a>{% endif %}
   <button type="button" onclick="window.print()">Print</button>
-  {% if back %}<a class="ghost" href="{{ back }}">Back</a>{% elif staff_view %}<a class="ghost" href="{% url 'results:batch_results' %}?class={{ school_class.pk }}&term={{ term.pk }}&session={{ term.session_id }}">Back</a>{% endif %}
+  {% if from_batch %}<form method="get" class="pick" action="{% url 'results:batch_results' %}">
+    <select name="class" aria-label="Class" onchange="this.form.submit()">{% for c in classes %}<option value="{{ c.pk }}" {% if c.pk == school_class.pk %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+    <select name="term" aria-label="Term" onchange="this.form.submit()">{% for t in terms %}<option value="{{ t.pk }}" {% if t.pk == term.pk %}selected{% endif %}>{{ t.name }} {{ t.session.name }}</option>{% endfor %}</select>
+  </form>
+  <a class="ghost" href="{% url 'results:student_score_sheets' %}?class={{ school_class.pk }}&term={{ term.pk }}">Score sheets</a>
+  <a class="ghost" href="{% url 'results:batch_results' %}?class={{ school_class.pk }}&term={{ term.pk }}&session={{ term.session_id }}&layout=standard">Standard report cards</a>
+  <a class="ghost" href="{% url 'dashboard:router' %}">Dashboard</a>
+  {% elif back %}<a class="ghost" href="{{ back }}">Back</a>{% elif staff_view %}<a class="ghost" href="{% url 'results:batch_results' %}?class={{ school_class.pk }}&term={{ term.pk }}&session={{ term.session_id }}&layout=standard">Back</a>{% endif %}
 </div>{% endif %}
 
 {% for c in cards %}{% with lh=c.letterhead st=c.student %}
