@@ -1,0 +1,130 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Linked children{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .lk-find{padding:1rem 1.1rem;margin-bottom:1rem;display:grid;gap:.8rem}
+  .lk-search{position:relative;display:flex;gap:.5rem;align-items:center}
+  .lk-search>i{position:absolute;left:.9rem;color:var(--slate2);pointer-events:none}
+  .lk-search input{flex:1;min-width:0;padding:.75rem 2.4rem;border-radius:12px;border:1px solid var(--rim2);background:var(--surface2);color:var(--white);font:inherit;font-size:.95rem}
+  .lk-search input:focus{outline:none;border-color:var(--champagne);box-shadow:0 0 0 3px rgba(244,210,31,.12)}
+  .lk-clear{position:absolute;right:6.2rem;color:var(--slate2);padding:.3rem}
+  .lk-sug{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;margin:0;padding:.35rem;list-style:none;border-radius:12px;border:1px solid var(--rim2);background:var(--surface2, #0f2547);box-shadow:0 18px 40px -12px rgba(0,0,0,.6);max-height:320px;overflow:auto}
+  .lk-sug li{display:flex;justify-content:space-between;gap:.8rem;align-items:center;padding:.55rem .7rem;border-radius:9px;cursor:pointer;color:var(--white);font-size:.88rem}
+  .lk-sug li small{color:var(--slate2);font-size:.72rem;white-space:nowrap}
+  .lk-sug li mark{background:none;color:var(--champagne);font-weight:700}
+  .lk-sug li.on,.lk-sug li:hover{background:rgba(244,210,31,.1)}
+  .lk-filters{display:flex;gap:.6rem;flex-wrap:wrap;align-items:center}
+  .lk-filters select{width:auto;max-width:100%;padding:.45rem .6rem;border-radius:9px;background:var(--surface2);color:var(--white);border:1px solid var(--rim2);font:inherit;font-size:.84rem}
+  .lk-filters .grow{flex:1}
+  .lk-chips{display:flex;gap:.4rem;flex-wrap:wrap}
+  .lk-chip{padding:.35rem .75rem;border-radius:99px;border:1px solid var(--rim2);color:var(--slate2);text-decoration:none;font-size:.8rem}
+  .lk-chip b{color:var(--white);margin-left:.25rem}
+  .lk-chip.on{background:var(--champagne);border-color:var(--champagne);color:#0a1f44}.lk-chip.on b{color:#0a1f44}
+  .lk-row{display:grid;grid-template-columns:minmax(180px,1fr) 3fr;gap:1rem;align-items:start;padding:1rem 1.1rem;border-bottom:1px solid var(--rim)}
+  .lk-child{display:flex;gap:.7rem;align-items:center}
+  .lk-child img,.lk-child .ini{width:44px;height:52px;border-radius:10px;object-fit:cover;flex:none}
+  .lk-child .ini{display:flex;align-items:center;justify-content:center;background:rgba(244,210,31,.14);color:var(--gold-ink-lt, var(--champagne-lt));font-weight:700}
+  .lk-child b{color:var(--white)}
+  .lk-recs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:.5rem}
+  .lk-rec{padding:.6rem .75rem;border-radius:11px;border:1px solid var(--rim2);background:var(--surface2);font-size:.82rem;display:grid;gap:.15rem}
+  .lk-rec.main{border-color:rgba(244,210,31,.45)}
+  .lk-rec a{color:var(--white);text-decoration:none;font-weight:600}
+  .lk-rec .sec{color:var(--gold-ink-lt, var(--champagne-lt));font-weight:600}
+  .lk-rec .meta{color:var(--slate2)}
+  .lk-rec form{margin:0}
+  .lk-rec button{background:none;border:0;padding:0;color:var(--slate2);font:inherit;font-size:.74rem;cursor:pointer;text-decoration:underline}
+  @media(max-width:720px){.lk-row{grid-template-columns:1fr}.lk-search button{display:none}.lk-clear{right:.5rem}}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow"><a href="{% url 'users:duplicates' %}" style="color:inherit">Possible duplicates</a> · Students</div>
+  <h1 class="fin-title">Linked <em>children</em></h1>
+  <p class="fin-sub">{{ total }} child{{ total|pluralize:"ren" }} in more than one section. Each record keeps its own class, results, attendance and fees; the child signs in once and switches between them, and parents see the child once.</p>
+</div>
+<a class="fin-btn" href="{% url 'users:duplicates' %}?show=isl"><i class="bi bi-link-45deg"></i> Link more</a></div>
+
+<form method="get" class="panel lk-find" role="search" autocomplete="off">
+  <div class="lk-search">
+    <i class="bi bi-search"></i>
+    <input type="search" name="q" id="lkQ" value="{{ q }}" placeholder="Search a name, admission number or class…" aria-label="Search linked children" aria-autocomplete="list" aria-controls="lkSug" aria-expanded="false" role="combobox">
+    {% if q %}<a class="lk-clear" href="?{% if section_id %}section={{ section_id }}&{% endif %}per={{ per }}" aria-label="Clear the search"><i class="bi bi-x-lg"></i></a>{% endif %}
+    <button class="fin-btn fin-btn-gold" type="submit">Search</button>
+    <ul class="lk-sug" id="lkSug" role="listbox" hidden></ul>
+  </div>
+  <div class="lk-filters">
+    <select name="section" onchange="this.form.submit()" aria-label="Section"><option value="">All sections</option>{% for s, n in sections %}<option value="{{ s.pk }}" {% if s.pk == section_id %}selected{% endif %}>{{ s.name }} ({{ n }})</option>{% endfor %}</select>
+    <select name="class" onchange="this.form.submit()" aria-label="Class"><option value="">All classes</option>{% for c in classes %}<option value="{{ c.pk }}" {% if c.pk == class_id %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select>
+    <span class="grow"></span>
+    <span class="hint">Show <select name="per" onchange="this.form.submit()" aria-label="Children per page"><option value="25" {% if per == 25 %}selected{% endif %}>25</option><option value="50" {% if per == 50 %}selected{% endif %}>50</option><option value="100" {% if per == 100 %}selected{% endif %}>100</option></select> a page</span>
+  </div>
+  {% if sections %}<div class="lk-chips">
+    <a class="lk-chip{% if not section_id %} on{% endif %}" href="?per={{ per }}{% if q %}&q={{ q|urlencode }}{% endif %}">All <b>{{ total }}</b></a>
+    {% for s, n in sections %}<a class="lk-chip{% if s.pk == section_id %} on{% endif %}" href="?section={{ s.pk }}&per={{ per }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ s.name }} <b>{{ n }}</b></a>{% endfor %}
+  </div>{% endif %}
+</form>
+
+<div class="panel">
+  {% paginate rows per %}
+  {% for r in rows %}
+  <div class="lk-row">
+    <div class="lk-child">
+      {% if r.child.passport %}<img src="{{ r.child.passport.url }}" alt="">{% else %}<span class="ini">{{ r.child.full_name|slice:":1"|upper }}</span>{% endif %}
+      <div><b>{{ r.child.full_name }}</b><br><span class="hint">{{ r.records|length }} sections{% if r.child.parent_phone %} · {{ r.child.parent_phone }}{% endif %}</span></div>
+    </div>
+    <div class="lk-recs">
+      {% for i in r.records %}<div class="lk-rec{% if i.main %} main{% endif %}">
+        <span class="sec"><i class="bi bi-building"></i> {{ i.section.name|default:"No section" }}{% if i.main %} <span class="hint">· main record</span>{% endif %}</span>
+        <a href="{% url 'users:student_profile' i.student.pk %}">{{ i.student.class_assigned.name|default:"No class" }}</a>
+        <span class="meta">{{ i.student.admission_number }} · {{ i.student.status }}</span>
+        {% if can_manage %}<form method="post" action="{% url 'users:enrolment_unlink' i.student.pk %}" onsubmit="return confirm('Unlink {{ i.student.admission_number|escapejs }} from this child? The records will be treated as different children.')">{% csrf_token %}<input type="hidden" name="next" value="{{ request.get_full_path }}"><button type="submit">Unlink</button></form>{% endif %}
+      </div>{% endfor %}
+    </div>
+  </div>
+  {% empty %}
+  <div class="empty"><i class="bi bi-diagram-2"></i><p>{% if q or section_id or class_id %}No linked child matches.{% else %}No children are linked yet. Link them on <a href="{% url 'users:duplicates' %}?show=isl">Possible duplicates</a>.{% endif %}</p></div>
+  {% endfor %}
+  <div style="padding:0 1rem">{% pager %}</div>
+</div>
+
+<script>
+(function(){
+  const q = document.getElementById('lkQ'), list = document.getElementById('lkSug');
+  if (!q || !list) return;
+  let timer = null, items = [], at = -1, asked = '';
+  const esc = t => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+  const mark = (text, typed) => { const i = text.toUpperCase().indexOf(typed.toUpperCase());
+    return i < 0 ? esc(text) : esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + typed.length)) + '</mark>' + esc(text.slice(i + typed.length)); };
+  const close = () => { list.hidden = true; q.setAttribute('aria-expanded', 'false'); at = -1; };
+  const pick = v => { q.value = v; close(); q.form.submit(); };
+  q.addEventListener('input', () => {
+    clearTimeout(timer);
+    const typed = q.value.trim();
+    if (typed.length < 2) { close(); return; }
+    timer = setTimeout(() => {
+      asked = typed;
+      const u = new URL(location.href); u.searchParams.set('suggest', typed); u.searchParams.delete('page');
+      fetch(u, {headers: {'X-Requested-With': 'fetch'}}).then(r => r.json()).then(d => {
+        if (asked !== q.value.trim()) return;
+        items = d.items || [];
+        if (!items.length) { close(); return; }
+        list.innerHTML = items.map((it, i) => `<li role="option" id="lkS${i}" data-v="${esc(it.value)}"><span>${mark(it.value, typed)}</span><small>${esc(it.hint || it.kind)}</small></li>`).join('');
+        list.hidden = false; q.setAttribute('aria-expanded', 'true'); at = -1;
+      }).catch(close);
+    }, 180);
+  });
+  q.addEventListener('keydown', e => {
+    if (list.hidden) return;
+    const lis = [...list.children];
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      at = (at + (e.key === 'ArrowDown' ? 1 : -1) + lis.length) % lis.length;
+      lis.forEach((li, i) => li.classList.toggle('on', i === at));
+      q.setAttribute('aria-activedescendant', 'lkS' + at);
+    } else if (e.key === 'Enter' && at >= 0) { e.preventDefault(); pick(lis[at].dataset.v); }
+    else if (e.key === 'Escape') close();
+  });
+  list.addEventListener('mousedown', e => { const li = e.target.closest('li'); if (li) { e.preventDefault(); pick(li.dataset.v); } });
+  q.addEventListener('blur', () => setTimeout(close, 120));
+})();
+</script>
+{% endblock %}

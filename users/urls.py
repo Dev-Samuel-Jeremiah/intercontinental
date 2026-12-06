@@ -68,6 +68,7 @@ urlpatterns = [
     path("parent/dashboard/", parent_dashboard, name="parent_dashboard"),
     path("section/switch/", views_enrolments.switch, name="enrolment_switch"),
     path("students/<int:pk>/unlink-section/", views_enrolments.unlink, name="enrolment_unlink"),
+    path("students/linked/", views_enrolments.linked, name="linked_children"),
 
 
 

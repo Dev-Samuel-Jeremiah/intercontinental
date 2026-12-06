@@ -41,7 +41,10 @@
     <h1 class="fin-title">Possible <em>duplicates</em></h1>
     <p class="fin-sub">Records that look like the same child entered twice. Open both, keep the right one, and withdraw the other — or mark them as different.</p>
   </div>
-  <a class="fin-btn" href="?all={% if include_left %}0{% else %}1{% endif %}"><i class="bi bi-funnel"></i> {% if include_left %}Only students on the roll{% else %}Include students who have left{% endif %}</a>
+  <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+    <a class="fin-btn fin-btn-gold" href="{% url 'users:linked_children' %}"><i class="bi bi-diagram-2"></i> Linked children ({{ linked_count }})</a>
+    <a class="fin-btn" href="?all={% if include_left %}0{% else %}1{% endif %}"><i class="bi bi-funnel"></i> {% if include_left %}Only students on the roll{% else %}Include students who have left{% endif %}</a>
+  </div>
 </div>
 <form method="get" class="panel dp-find" role="search" autocomplete="off">
   {% if include_left %}<input type="hidden" name="all" value="1">{% endif %}
@@ -83,7 +86,8 @@
       {% if p.a.passport %}<img src="{{ p.a.passport.url }}" alt="">{% else %}<span class="ini">{{ p.a.full_name|slice:":1"|upper }}</span>{% endif %}
       <span><b>{{ p.a.full_name }}</b><br><span class="hint">{{ p.a.admission_number }} · {{ p.a.class_assigned.name|default:"no class" }} · {{ p.a.status }}</span>{% if p.a_section %}<br><span class="chip">{{ p.a_section.name }}</span>{% endif %}<br><span class="hint">{% if p.a.date_of_birth %}born {{ p.a.date_of_birth|date:"j M Y" }} · {% endif %}{{ p.a.parent_phone|default:"no phone" }}</span></span>
     </a>
-    <div class="vs">{% for r in p.reasons %}<span class="chip {% if p.score >= 3 %}red{% else %}amber{% endif %}" style="display:inline-block;margin:.15rem">{{ r }}</span>{% endfor %}</div>
+    <div class="vs">{% for r in p.reasons %}<span class="chip {% if p.score >= 3 %}red{% else %}amber{% endif %}" style="display:inline-block;margin:.15rem">{{ r }}</span>{% endfor %}
+      {% if p.same_section %}<span class="chip red" style="display:inline-block;margin:.15rem" title="Both records are in {{ p.a_section.name }}: probably the same child entered twice — keep one and withdraw the other">Same section — likely entered twice</span>{% elif p.two_sections %}<span class="chip green" style="display:inline-block;margin:.15rem">Two sections</span>{% endif %}</div>
     <a class="st" href="{% url 'users:student_profile' p.b.id %}" target="_blank" rel="noopener">
       {% if p.b.passport %}<img src="{{ p.b.passport.url }}" alt="">{% else %}<span class="ini">{{ p.b.full_name|slice:":1"|upper }}</span>{% endif %}
       <span><b>{{ p.b.full_name }}</b><br><span class="hint">{{ p.b.admission_number }} · {{ p.b.class_assigned.name|default:"no class" }} · {{ p.b.status }}</span>{% if p.b_section %}<br><span class="chip">{{ p.b_section.name }}</span>{% endif %}<br><span class="hint">{% if p.b.date_of_birth %}born {{ p.b.date_of_birth|date:"j M Y" }} · {% endif %}{{ p.b.parent_phone|default:"no phone" }}</span></span>

@@ -251,6 +251,7 @@ def duplicates(request):
             sec = section_of(p[side].class_assigned) if p[side].class_assigned_id else None
             p[f'{side}_section'] = sec
         p['two_sections'] = bool(p['a_section'] and p['b_section'] and p['a_section'].pk != p['b_section'].pk)
+        p['same_section'] = bool(p['a_section'] and p['b_section'] and p['a_section'].pk == p['b_section'].pk)
         p['islamiyya'] = p['two_sections'] and any(
             s.kind == 'ISLAMIYYA' or 'ISLAMIYYA' in s.name.upper() for s in (p['a_section'], p['b_section']))
         p['text'] = ' '.join(
@@ -271,6 +272,7 @@ def duplicates(request):
     per = int(request.GET.get('per')) if request.GET.get('per') in ('25', '50', '100') else 25
     return render(request, 'students/duplicates.html', {
         'pairs': pairs, 'include_left': include_left, 'counts': counts, 'show': show, 'q': q, 'per': per,
+        'linked_count': Student.objects.filter(linked_records__isnull=False).distinct().count(),
     })
 
 

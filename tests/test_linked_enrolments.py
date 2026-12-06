@@ -150,3 +150,17 @@ class LinkedEnrolmentTests(TenantTestCase):
         sug = self.client.get('/students/duplicates/?suggest=abb', HTTP_HOST=self.h).json()
         self.assertEqual(sug['items'][0]['value'], 'ABBAS ABBA USMAN')
         self.assertEqual(self.client.get('/students/duplicates/?suggest=a', HTTP_HOST=self.h).json(), {'items': []})
+
+    def test_linked_children_page_lists_searches_and_filters(self):
+        self.link_from_duplicates_page()
+        page = self.client.get('/students/linked/', HTTP_HOST=self.h)
+        self.assertContains(page, 'ABBAS ABBA USMAN')
+        self.assertContains(page, 'SUPER LEGEND LEGENDARY LIGHT CIRCLE')
+        self.assertContains(page, 'TAMHIDI F')
+        self.assertContains(page, 'main record')
+        self.assertContains(self.client.get('/students/duplicates/', HTTP_HOST=self.h), 'Linked children (1)')
+        self.assertContains(self.client.get(f'/students/linked/?section={self.isl.pk}', HTTP_HOST=self.h),
+                            'ABBAS ABBA USMAN')
+        self.assertNotContains(self.client.get('/students/linked/?q=nobody', HTTP_HOST=self.h), 'ABBAS ABBA USMAN')
+        sug = self.client.get('/students/linked/?suggest=tamh', HTTP_HOST=self.h).json()
+        self.assertEqual(sug['items'][0], {'value': 'TAMHIDI F', 'kind': 'class', 'hint': ''})
