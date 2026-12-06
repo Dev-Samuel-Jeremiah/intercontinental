@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_achievements, views_attendance, views_import, views_login_slips, views_me, views_numbers, views_profile, views_records, views_roster, views_staff_logins
+from . import views, views_achievements, views_enrolments, views_attendance, views_import, views_login_slips, views_me, views_numbers, views_profile, views_records, views_roster, views_staff_logins
 from users.views import parent_login, parent_dashboard
 
 app_name = "users"
@@ -66,6 +66,8 @@ urlpatterns = [
 
     path("parent/login/", parent_login, name="parent_login"),
     path("parent/dashboard/", parent_dashboard, name="parent_dashboard"),
+    path("section/switch/", views_enrolments.switch, name="enrolment_switch"),
+    path("students/<int:pk>/unlink-section/", views_enrolments.unlink, name="enrolment_unlink"),
 
 
 

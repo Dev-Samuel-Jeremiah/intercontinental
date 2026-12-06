@@ -24,7 +24,7 @@
     {% for row in rows %}
     <div class="db-card c6">
       <div class="db-card-h"><div class="pr-kid"><span class="ph">{% if row.student.passport %}<img src="{{ row.student.passport.url }}" alt="">{% else %}{{ row.student.full_name|slice:":1"|upper }}{% endif %}</span>
-        <div><h3 style="margin:0">{{ row.student.full_name }}</h3><span class="hint">{{ row.student.class_assigned.name|default:"No class" }}</span></div></div></div>
+        <div><h3 style="margin:0">{{ row.student.full_name }}</h3><span class="hint">{% if row.section %}<i class="bi bi-diagram-2"></i> {{ row.section }}{% else %}{{ row.student.class_assigned.name|default:"No class" }}{% endif %}</span></div></div></div>
       {% for d in row.pdfs %}<div class="db-row"><span class="ico"><i class="bi bi-file-earmark-pdf-fill"></i></span><div class="t"><b>{{ d.title }}</b><span>{{ d.term.name }} · {{ d.session.name }} · from the class teacher</span></div>
         <span class="end" style="display:flex;gap:.4rem"><a class="db-tag acc" href="{% url 'results:report_pdf_file' d.pk %}" target="_blank" rel="noopener"><i class="bi bi-eye"></i> View</a><a class="db-tag acc" href="{% url 'results:report_pdf_file' d.pk %}?download=1"><i class="bi bi-download"></i> Download</a></span></div>{% endfor %}
       {% if row.periods %}

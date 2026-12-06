@@ -1,0 +1,11 @@
+{% if enrolment_switch %}
+<div class="enr-switch" role="group" aria-label="Your sections">
+  <span class="enr-l"><i class="bi bi-diagram-2"></i> Your sections</span>
+  {% for o in enrolment_switch %}
+  {% if o.current %}<span class="enr-o on" aria-current="true"><b>{{ o.section }}</b><small>{{ o.student.class_assigned.name|default:"" }}</small></span>
+  {% else %}<form method="post" action="{% url 'users:enrolment_switch' %}">{% csrf_token %}<input type="hidden" name="student" value="{{ o.student.pk }}"><input type="hidden" name="next" value="{{ request.get_full_path }}">
+    <button type="submit" class="enr-o"><b>{{ o.section }}</b><small>{{ o.student.class_assigned.name|default:"" }}</small></button></form>{% endif %}
+  {% endfor %}
+</div>
+{% include "users/_enrolment_style.html" %}
+{% endif %}

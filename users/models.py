@@ -353,6 +353,11 @@ class Student(TenantModelMixin, models.Model):
                                         help_text='National Identification Number (11 digits).')
     house            = models.ForeignKey('House', on_delete=models.SET_NULL, null=True, blank=True,
                                          related_name='members')
+    # The same child enrolled in two sections (e.g. Conventional and Islamiyya): this record is one of the child's
+    # enrolments, the main one being `main_record`. Each keeps its own class, results, attendance and fees; the
+    # child signs in once and switches between them (users/enrolments.py).
+    main_record      = models.ForeignKey('self', on_delete=models.SET_NULL, null=True, blank=True,
+                                         related_name='linked_records')
     created_at       = models.DateTimeField(auto_now_add=True)
     objects = TenantManager()
     class Meta:

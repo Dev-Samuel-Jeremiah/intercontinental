@@ -364,6 +364,8 @@ def parent_dashboard(request):
     first = students.first()
     if first and first.parent_email:
         students = Student.objects.filter(Q(pk__in=students.values('pk')) | Q(parent_email=first.parent_email))
+    from users import enrolments
+    students = enrolments.with_linked(students)          # a child in two sections: both records
     selected_student_id = request.GET.get("student")
     if selected_student_id:
         student = get_object_or_404(students, id=selected_student_id)
@@ -469,6 +471,7 @@ def parent_dashboard(request):
         "active_session": active_session,
         "active_term": active_term,
     }
+    context.update(enrolments.family_view(list(students.order_by('id')), student))
     if student:                                  # next term's fees, once the school has published them
         from finance.scope import upcoming
         nt, nt_fees = upcoming(student)

@@ -39,12 +39,17 @@
     {% if ins.progress %}<div class="db-term"><small>Week {{ ins.progress.week }} of {{ ins.progress.weeks }}</small><div class="bar"><span style="width:{{ ins.progress.percent }}%"></span></div><small>term ends {{ ins.progress.ends|date:"j M" }}</small></div>{% endif %}
   </section>
 
-  <div class="pc-kids">{% for c in ins.cards %}<a class="pc-kid{% if c.student.id == student.id %} on{% endif %}" href="?student={{ c.student.id }}">
+  {% if child_sections %}{% include "users/_enrolment_style.html" %}<div class="enr-switch" role="group" aria-label="{{ student.full_name }}'s sections">
+    <span class="enr-l"><i class="bi bi-diagram-2"></i> {{ student.full_name }} is in {{ child_sections|length }} sections</span>
+    {% for o in child_sections %}<a class="enr-o{% if o.current %} on{% endif %}" href="?student={{ o.student.pk }}"{% if o.current %} aria-current="true"{% endif %}><b>{{ o.section }}</b><small>{{ o.student.class_assigned.name|default:"" }}</small></a>{% endfor %}
+  </div>{% endif %}
+
+  <div class="pc-kids">{% for c in ins.cards %}{% if c.student.id not in linked_hidden %}<a class="pc-kid{% if c.student.id == shown_child_id %} on{% endif %}" href="?student={{ c.student.id }}">
     <span class="ph">{% if c.student.passport %}<img src="{{ c.student.passport.url }}" alt="">{% else %}{{ c.student.full_name|slice:":1"|upper }}{% endif %}</span>
     <div style="min-width:0"><b>{{ c.student.full_name }}</b><span class="hint">{{ c.student.class_assigned.name|default:"No class" }}</span>
       <div class="m">{% if c.att.rate is not None %}<span class="db-tag {% if c.att.rate >= 90 %}green{% elif c.att.rate >= 75 %}amber{% else %}red{% endif %}">{{ c.att.rate }}% present</span>{% endif %}
         {% if c.average is not None %}<span class="db-tag acc">avg {{ c.average }}</span>{% endif %}
-        {% if c.fees.balance %}<span class="db-tag red">₦{{ c.fees.balance|floatformat:"0g" }} owing</span>{% elif c.fees.due %}<span class="db-tag green">Fees paid</span>{% endif %}</div></div></a>{% endfor %}</div>
+        {% if c.fees.balance %}<span class="db-tag red">₦{{ c.fees.balance|floatformat:"0g" }} owing</span>{% elif c.fees.due %}<span class="db-tag green">Fees paid</span>{% endif %}{% if c.student.linked_records.exists %}<span class="db-tag acc"><i class="bi bi-diagram-2"></i> {{ c.student.linked_records.count|add:1 }} sections</span>{% endif %}</div></div></a>{% endif %}{% endfor %}</div>
 
   <div class="db-kpis">
     <div class="db-kpi"><span class="ic"><i class="bi bi-calendar-check-fill"></i></span><div class="v">{% if ins.att.rate is not None %}{{ ins.att.rate }}%{% else %}—{% endif %}</div><div class="l">Attendance this term</div><div class="s">{{ ins.att.absent|default:0 }} day{{ ins.att.absent|pluralize }} absent · <a href="{% url 'users:parent_absences' %}" style="color:var(--acc2)">explain an absence</a></div></div>

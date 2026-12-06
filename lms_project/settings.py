@@ -119,6 +119,8 @@ MIDDLEWARE = [
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'tenants.middleware.TenantMiddleware',
+    # A child in two sections (Conventional and Islamiyya) sees the section they switched to
+    'users.enrolments.EnrolmentMiddleware',
     # The superuser's maintenance switch (Django admin home page): closes the site to everyone else
     'maintenance.middleware.MaintenanceModeMiddleware',
     'lms_project.middleware.OneSessionPerBrowserMiddleware',
@@ -159,6 +161,7 @@ TEMPLATES = [{
         'taskdesk.context.counts',
         'birthdays.context.today_count',
         'teaching.my_class.context',
+        'users.enrolments.context',
     ],
         'builtins': ['dashboard.templatetags.paging'],     # {% paginate %} / {% pager %} on every page
     },

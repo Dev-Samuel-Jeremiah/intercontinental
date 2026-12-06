@@ -68,10 +68,12 @@ def student_profile_view(request, student_id):
                                         include_health=bool(health and health['nurse']), include_documents=manage)
 
     from .account import shared_view
+    from . import enrolments
     return render(request, 'students/profile.html', {
         'student': student, 'personal_view': shared_view(student.user) if manage else [],
         'can_manage': manage, 'can_see_fees': fees_allowed,
         'siblings': student_profile.siblings(student),
+        'other_sections': [r for r in enrolments.group(student, on_roll=False) if r.pk != student.pk],
         'results': student_profile.results_history(student),
         'attendance': student_profile.attendance_summary(student, term),
         'fees': student_profile.fees_summary(student, session, term) if fees_allowed else None,

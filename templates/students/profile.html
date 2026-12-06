@@ -123,6 +123,11 @@
       {{ student.status }}{% if student.status_changed_on and student.status != 'Active' %} · since {{ student.status_changed_on|date:"j M Y" }}{% endif %}
     </span>
     {% if student.status_reason and student.status != 'Active' %}<div class="hint" style="margin-top:.4rem">{{ student.status_reason }}</div>{% endif %}
+    {% if other_sections %}<div class="sp-linked"><i class="bi bi-diagram-2"></i> Same child, also in:
+      {% for o in other_sections %}<a href="{% url 'users:student_profile' o.pk %}">{{ o.admission_number }} · {{ o.class_assigned.name|default:"no class" }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}
+      {% if can_manage %}<form method="post" action="{% url 'users:enrolment_unlink' student.pk %}" style="display:inline" onsubmit="return confirm('Unlink this record? The two records will be treated as different children.')">{% csrf_token %}<button class="sp-unlink" type="submit">Unlink</button></form>{% endif %}
+    </div>
+    <style>.sp-linked{margin-top:.5rem;font-size:.84rem;color:var(--slate2)}.sp-linked a{color:var(--gold-ink-lt, var(--champagne-lt))}.sp-unlink{margin-left:.4rem;background:none;border:1px solid var(--rim2);border-radius:8px;color:var(--slate2);font:inherit;font-size:.75rem;padding:.15rem .5rem;cursor:pointer}</style>{% endif %}
     {% for r in roles %}{% if r.is_current %}<span class="sp-status" style="background:rgba(244,210,31,.12);color:var(--gold-ink-lt, var(--champagne-lt));border:1px solid rgba(244,210,31,.35);margin-left:.3rem"><i class="bi bi-star-fill"></i> {{ r.title }}</span>{% endif %}{% endfor %}
     {% if support.adjustments %}<div class="hint" style="margin-top:.45rem;color:var(--amber)"><i class="bi bi-heart-pulse"></i> {{ support.adjustments|join:" · " }}</div>{% endif %}
     {% if health.alerts %}<div class="sp-medalert"><i class="bi bi-exclamation-triangle-fill"></i> {{ health.alerts|join:" · " }}</div>{% endif %}

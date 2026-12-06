@@ -85,20 +85,22 @@ def _get_all_children(request):
     Rule: siblings = students sharing the same parent_email.
     The shared wallet belongs to the oldest sibling (lowest id).
     """
+    from users.enrolments import with_linked     # a child in two sections: both records
+
+    def done(qs):
+        return with_linked(qs).select_related("class_assigned").order_by("id")
     u = request.user.username
     if u.startswith("parent_"):
         try:
             primary = Student.objects.get(id=int(u.split("_")[1]))
             if primary.parent_email:
-                return Student.objects.filter(
-                    parent_email=primary.parent_email
-                ).select_related("class_assigned").order_by("id")
-            return Student.objects.filter(id=primary.id).select_related("class_assigned")
+                return done(Student.objects.filter(parent_email=primary.parent_email))
+            return done(Student.objects.filter(id=primary.id))
         except (ValueError, Student.DoesNotExist):
             return Student.objects.none()
     email = request.user.email
     if email:
-        return Student.objects.filter(parent_email=email).select_related("class_assigned").order_by("id")
+        return done(Student.objects.filter(parent_email=email))
     return Student.objects.none()
 
 

@@ -1371,7 +1371,13 @@ def parent_view_results(request):
         children = [c for c in children if c.pk == int(chosen)] + [c for c in children if c.pk != int(chosen)]
     from .report_pdfs import for_family
     pdfs = for_family(children)
-    rows = [{'student': c, 'periods': _published_periods(c), 'pdfs': pdfs.get(c.pk, [])} for c in children]
+    # A child in two sections: both sections' report cards, side by side and labelled by section
+    from users import enrolments
+    first = children[0].pk if children else None
+    linked = {c.pk for c in children if c.main_record_id} | {c.main_record_id for c in children if c.main_record_id}
+    children.sort(key=lambda c: (0 if first in (c.pk, c.main_record_id) else 1, c.main_record_id or c.pk, c.pk))
+    rows = [{'student': c, 'periods': _published_periods(c), 'pdfs': pdfs.get(c.pk, []),
+             'section': enrolments.label(c) if c.pk in linked else ''} for c in children]
     return render(request, 'parents/results.html', {'rows': rows})
 
 

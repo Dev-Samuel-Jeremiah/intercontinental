@@ -208,14 +208,53 @@ def duplicates(request):
     if not can_manage(request.user):
         return _deny(request, 'review duplicate records')
     if request.method == 'POST':
+        from . import enrolments
+        if request.POST.get('do') == 'link_many':
+            # Ticked pairs: the same child in two sections (e.g. Conventional and Islamiyya)
+            done = 0
+            for pair in request.POST.getlist('pair')[:500]:
+                try:
+                    first, second = (int(x) for x in pair.split('-', 1))
+                except ValueError:
+                    continue
+                a, b = Student.objects.filter(pk=first).first(), Student.objects.filter(pk=second).first()
+                if a and b:
+                    try:
+                        enrolments.link(a, b, request.user)
+                        done += 1
+                    except enrolments.LinkError:
+                        pass
+            if done:
+                messages.success(request, f'{done} child{"ren" if done != 1 else ""} linked: each now signs in once '
+                                          'and switches between their sections; parents see each child once.')
+            else:
+                messages.error(request, 'Tick the pairs that are the same child first.')
+            return redirect(request.get_full_path())
         a = get_object_or_404(Student, pk=request.POST.get('first'))
         b = get_object_or_404(Student, pk=request.POST.get('second'))
+        if request.POST.get('do') == 'link':
+            try:
+                main = enrolments.link(a, b, request.user)
+                messages.success(request, f'{main.full_name}: one child in two sections — '
+                                          + ' and '.join(enrolments.label(r) for r in enrolments.group(main)) + '.')
+            except enrolments.LinkError as problem:
+                messages.error(request, str(problem))
+            return redirect(request.get_full_path())
         roster.dismiss_duplicate(request.tenant, a, b, request.user)
         messages.success(request, f'Marked {a.full_name} and {b.full_name} as different students.')
         return redirect(request.get_full_path())
     include_left = request.GET.get('all') == '1'
+    from results.sections import section_of
+    pairs = roster.find_duplicates(request.tenant, include_left)
+    for p in pairs:                       # each record's section, to spot the same child in two sections
+        for side in ('a', 'b'):
+            sec = section_of(p[side].class_assigned) if p[side].class_assigned_id else None
+            p[f'{side}_section'] = sec
+        p['two_sections'] = bool(p['a_section'] and p['b_section'] and p['a_section'].pk != p['b_section'].pk)
+        p['islamiyya'] = p['two_sections'] and 'ISLAMIYYA' in (p['a_section'].kind, p['b_section'].kind)
     return render(request, 'students/duplicates.html', {
-        'pairs': roster.find_duplicates(request.tenant, include_left), 'include_left': include_left,
+        'pairs': pairs, 'include_left': include_left,
+        'islamiyya_pairs': sum(1 for p in pairs if p['islamiyya']),
     })
 
 

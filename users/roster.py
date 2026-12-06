@@ -374,6 +374,8 @@ def find_duplicates(tenant, include_left=False):
     def flag(a, b, reason, score):
         if a.pk == b.pk:
             return
+        if (a.main_record_id or a.pk) == (b.main_record_id or b.pk):      # already linked as one child
+            return
         a, b = (a, b) if a.pk < b.pk else (b, a)
         if (a.pk, b.pk) in dismissed:
             return
