@@ -150,6 +150,12 @@ class FeeStructure(TenantModelMixin, models.Model):
     # Who pays it: every learner, only new intakes (in their first term) or only returning learners
     AUDIENCES = [('ALL', 'Every learner'), ('NEW', 'New intakes only'), ('RETURNING', 'Returning learners only')]
     applies_to   = models.CharField(max_length=10, choices=AUDIENCES, default='ALL')
+    # A year group: every class at this level (e.g. "UPPER KG" covers all the Upper KG arms)
+    level        = models.CharField(max_length=40, blank=True, default='',
+                                    help_text='Every class at this level (empty: by class, section or the whole school).')
+    # Learners who also attend Darunnoor Islamiyya pay one price (Darun Noor), the others another (Conventional)
+    ISLAMIYYA = [('', 'Every learner'), ('WITH', 'Also in Darunnoor Islamiyya'), ('WITHOUT', 'Not in Darunnoor Islamiyya')]
+    islamiyya    = models.CharField(max_length=10, choices=ISLAMIYYA, blank=True, default='')
     inclusions   = models.TextField(blank=True, default='',
                                     help_text='What the fee covers, one item per line (e.g. "Uniforms — 2 sets").')
     attachment   = models.FileField(upload_to='fee_documents/%Y/', blank=True, null=True,

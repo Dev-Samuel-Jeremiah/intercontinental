@@ -138,3 +138,59 @@ class NextTermFeesTests(TenantTestCase):
         self.assertEqual(scope.upcoming(self.ada), (None, []))
         self.parent()
         self.assertNotContains(self.client.get('/finance/wallet/', HTTP_HOST=self.h), 'id="next-term"')
+
+
+class LevelAndIslamiyyaFeesTests(TenantTestCase):
+    """Upper KG fees for every arm of the level; Darun Noor price for pupils also in Darunnoor Islamiyya."""
+
+    def setUp(self):
+        super().setUp()
+        from saas_admin.models import Campus
+        self.school = make_school('alpha')
+        self.admin = make_admin(self.school)
+        self.kg_a = make_class(self.school, 'UPPER KG ANGELICA')
+        self.kg_b = make_class(self.school, 'UPPER KG OASIS ACADEMY')
+        self.tamhidi = make_class(self.school, 'TAMHIDI F')
+        set_current_tenant(self.school)
+        for c in (self.kg_a, self.kg_b):
+            c.level = 'UPPER KG'
+            c.save()
+        isl = Campus.objects.create(tenant=self.school, name='Darunnoor Islamiyya')       # kind not set yet
+        isl.classes.add(self.tamhidi)
+        self.ada = make_student(self.school, 'KG/1', full_name='ADA OBI', school_class=self.kg_a)
+        self.abbas = make_student(self.school, 'KG/2', full_name='ABBAS USMAN', school_class=self.kg_b)
+        self.abbas_isl = make_student(self.school, 'IS/2', full_name='ABBAS USMAN', school_class=self.tamhidi)
+        set_current_tenant(self.school)
+        from users import enrolments
+        enrolments.link(self.abbas, self.abbas_isl)
+        today = timezone.localdate()
+        self.session = AcademicSession.objects.create(tenant=self.school, name='2026/2027', is_active=True)
+        Term.objects.create(tenant=self.school, name='1st Term', session=self.session, is_active=True,
+                            start_date=today - timedelta(days=60), end_date=today + timedelta(days=10))
+        self.second = Term.objects.create(tenant=self.school, name='2nd Term', session=self.session,
+                                          start_date=today + timedelta(days=30))
+        sections.forget()
+        self.h = self.host(self.school)
+        self.client.force_login(self.admin)
+        for name, amount, isl_choice in (('Upper KG (Darun Noor) returning', '630000', 'WITH'),
+                                         ('Upper KG (Conventional) returning', '490000', 'WITHOUT')):
+            self.client.post('/finance/admin/fees/', {'action': 'add', 'name': name, 'amount': amount, 'category': 'FEE',
+                                                      'term_id': self.second.pk, 'level': 'UPPER KG',
+                                                      'applies_to': 'RETURNING', 'islamiyya': isl_choice},
+                             HTTP_HOST=self.h)
+        sections.forget()
+        set_current_tenant(self.school)
+
+    def test_each_pupil_sees_their_own_price_for_their_level(self):
+        _, ada_fees = scope.upcoming(self.ada)
+        _, abbas_fees = scope.upcoming(self.abbas)
+        self.assertEqual([f.amount for f in ada_fees], [Decimal('490000')])            # conventional only
+        self.assertEqual([f.amount for f in abbas_fees], [Decimal('630000')])          # also in Islamiyya
+        self.assertEqual(FeeStructure.objects.get(amount=Decimal('630000')).level, 'UPPER KG')
+        self.assertTrue(scope.in_islamiyya(self.abbas))
+        self.assertFalse(scope.in_islamiyya(self.ada))
+        # the Islamiyya record itself is not an Upper KG class: no Upper KG fee
+        self.assertEqual(scope.upcoming(self.abbas_isl)[1], [])
+        page = self.client.get('/finance/admin/fees/', HTTP_HOST=self.h)
+        self.assertContains(page, 'UPPER KG (level)')
+        self.assertContains(page, 'Also in Darunnoor Islamiyya')

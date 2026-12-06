@@ -1050,6 +1050,9 @@ def manage_fees(request):
                 inclusions="\n".join(ln.strip()[:120] for ln in (request.POST.get("inclusions") or "").splitlines()
                                      if ln.strip())[:2000],
                 attachment=doc or None,
+                level=("" if request.POST.get("school_class") else
+                       " ".join((request.POST.get("level") or "").upper().split())[:40]),
+                islamiyya=(request.POST.get("islamiyya") if request.POST.get("islamiyya") in ("WITH", "WITHOUT") else ""),
                 name=request.POST.get("name","").strip(),
                 description=request.POST.get("description","").strip(),
                 amount=amount,
@@ -1058,7 +1061,8 @@ def manage_fees(request):
                 session_id=(chosen_term.session_id if chosen_term else None) or request.POST.get("session_id") or None,
                 school_class_id=request.POST.get("school_class") or None,
                 # one section only: its classes (a class chosen above wins)
-                campus_id=(None if request.POST.get("school_class") else request.POST.get("campus") or None),
+                campus_id=(None if request.POST.get("school_class") or request.POST.get("level")
+                           else request.POST.get("campus") or None),
                 is_compulsory=request.POST.get("is_compulsory") == "on",
                 due_date=request.POST.get("due_date") or None)
             nt = next_term()
@@ -1075,7 +1079,9 @@ def manage_fees(request):
         fees=FeeStructure.objects.filter(is_active=True).select_related("school_class","term","session","campus"),
         later_terms=set(future_term_ids()),
         next_term=next_term(),
-        audiences=FeeStructure.AUDIENCES,
+        audiences=FeeStructure.AUDIENCES, islamiyya_choices=FeeStructure.ISLAMIYYA,
+        levels=sorted({" ".join(lv.upper().split()) for lv in Class.objects.exclude(level="")
+                       .values_list("level", flat=True) if lv.strip()}),
         classes=Class.objects.all().order_by("name"),
         sections=__import__('saas_admin.models', fromlist=['Campus']).Campus.objects.filter(tenant=request.tenant, active=True),
         terms=T.objects.select_related("session").order_by("-start_date", "-id")[:9],

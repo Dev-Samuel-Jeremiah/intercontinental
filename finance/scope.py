@@ -11,15 +11,33 @@ def _section_id(school_class):
     return s.pk if s else None
 
 
+def _level_of(school_class):
+    """A class's level ("UPPER KG"), upper-cased and trimmed; '' when it has none."""
+    if school_class is None:
+        return ''
+    level = getattr(school_class, 'level', None)
+    if level is None:
+        from results.sections import _cached
+        from users.models import Class
+        cid = getattr(school_class, 'pk', school_class)
+        level = _cached(('class_level', cid), lambda: Class.objects.filter(pk=cid).values_list('level', flat=True)
+                        .first() or '')
+    return ' '.join((level or '').upper().split())
+
+
 def for_class_q(school_class):
-    """A filter for the FeeStructure rows that apply to a class."""
-    q = Q(school_class__isnull=True, campus__isnull=True)
+    """A filter for the FeeStructure rows that apply to a class: the whole school's, its section's, its level's
+    (every arm of e.g. UPPER KG) and its own."""
+    q = Q(school_class__isnull=True, campus__isnull=True, level='')
     if school_class is None:
         return q
     q |= Q(school_class=school_class)
     sid = _section_id(school_class)
     if sid:
-        q |= Q(school_class__isnull=True, campus_id=sid)
+        q |= Q(school_class__isnull=True, campus_id=sid, level='')
+    level = _level_of(school_class)
+    if level:
+        q |= Q(school_class__isnull=True, level__iexact=level)
     return q
 
 
@@ -28,9 +46,27 @@ def applies(fee, school_class):
     cid = getattr(school_class, 'pk', school_class)
     if fee.school_class_id is not None:
         return fee.school_class_id == cid
+    if getattr(fee, 'level', ''):
+        return cid is not None and ' '.join(fee.level.upper().split()) == _level_of(school_class)
     if fee.campus_id is None:
         return True
     return cid is not None and fee.campus_id == _section_id(school_class)
+
+
+def in_islamiyya(student):
+    """Is this learner (or another record of the same child) in Darunnoor Islamiyya?"""
+    from results.sections import section_of
+    from users.enrolments import group
+
+    def islamiyya(s):
+        sec = section_of(s.class_assigned) if s.class_assigned_id else None
+        return bool(sec and (sec.kind == 'ISLAMIYYA' or 'ISLAMIYYA' in sec.name.upper()))
+    return any(islamiyya(r) for r in group(student))
+
+
+def islamiyya_q(student):
+    """Darun Noor fees (also in Islamiyya) for learners who are, Conventional fees (not in Islamiyya) for the rest."""
+    return ~Q(islamiyya='WITHOUT') if in_islamiyya(student) else ~Q(islamiyya='WITH')
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -105,7 +141,8 @@ def audience_q(student, term=None):
     new_terms = (Q(term_id=j) if j else nothing) | (Q(term__isnull=True) if new_now else nothing)
     returning_terms = (Q(term_id__in=_after(j)) if j else Q(term__isnull=False)) | \
         (Q(term__isnull=True) if not new_now else nothing)
-    return Q(applies_to='ALL') | (Q(applies_to='NEW') & new_terms) | (Q(applies_to='RETURNING') & returning_terms)
+    who = Q(applies_to='ALL') | (Q(applies_to='NEW') & new_terms) | (Q(applies_to='RETURNING') & returning_terms)
+    return who & islamiyya_q(student)
 
 
 def student_q(student, term=None):
@@ -119,6 +156,8 @@ def student_q(student, term=None):
 def for_student(fee, student, term=None):
     """The same rule for one fee already loaded (lists worked out in Python)."""
     if not applies(fee, student.class_assigned):
+        return False
+    if getattr(fee, 'islamiyya', '') and (fee.islamiyya == 'WITH') != in_islamiyya(student):
         return False
     term = _active(term)
     if fee.term_id and fee.term_id in future_term_ids(term):

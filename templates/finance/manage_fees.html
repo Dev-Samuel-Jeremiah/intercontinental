@@ -563,6 +563,20 @@ body{
             </select>
           </div>{% endif %}
 
+          {% if levels %}<div class="fg">
+            <label>Level (optional)</label>
+            <select name="level">
+              <option value="">— Not by level —</option>
+              {% for lv in levels %}<option value="{{ lv }}">{{ lv }} (every arm)</option>{% endfor %}
+            </select>
+          </div>{% endif %}
+
+          <div class="fg">
+            <label>Darunnoor Islamiyya</label>
+            <select name="islamiyya">{% for v, l in islamiyya_choices %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+            <small style="color:var(--slate2);font-size:.72rem">Darun Noor price: “Also in Islamiyya”. Conventional price: “Not in Islamiyya”.</small>
+          </div>
+
           <div class="fg">
             <label>Class (optional)</label>
             <select name="school_class">
@@ -676,7 +690,8 @@ body{
               </td>
 
               <td>
-                {% if fee.school_class %}{{ fee.school_class.name }}{% elif fee.campus %}{{ fee.campus.name }} (section){% else %}All{% endif %}
+                {% if fee.school_class %}{{ fee.school_class.name }}{% elif fee.level %}{{ fee.level }} (level){% elif fee.campus %}{{ fee.campus.name }} (section){% else %}All{% endif %}
+                {% if fee.islamiyya %}<br><span class="badge badge-gold">{{ fee.get_islamiyya_display }}</span>{% endif %}
               </td>
 
               <td>
