@@ -80,7 +80,7 @@ class LinkedEnrolmentTests(TenantTestCase):
         page = self.client.get('/dashboard/student/', HTTP_HOST=self.h, follow=True)
         self.assertContains(page, 'Your sections')
         self.assertContains(page, 'Darunnoor Islamiyya')
-        r = self.client.post('/section/switch/', {'student': self.abbas_isl.pk, 'next': '/results/mine/'},
+        r = self.client.post('/section/switch/', {'student': self.abbas_isl.pk, 'next': '/dashboard/student/'},
                              HTTP_HOST=self.h, follow=True)
         self.assertContains(r, 'Now showing Darunnoor Islamiyya · TAMHIDI F')
         self.assertEqual(self.client.session[enrolments.SESSION_KEY], self.abbas_isl.pk)
