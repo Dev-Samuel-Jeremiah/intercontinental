@@ -1,0 +1,77 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Check the import{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .sp-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.7rem;margin:0 0 1.2rem}
+  .sp-kpi{padding:.9rem 1rem;border-radius:14px;border:1px solid var(--rim2);background:var(--surface)}
+  .sp-kpi b{display:block;font-size:1.5rem;color:var(--white)}
+  .sp-kpi span{font-size:.78rem;color:var(--slate2)}
+  .sp-kpi.warn{border-color:rgba(251,191,36,.45)} .sp-kpi.bad{border-color:rgba(232,112,112,.5)}
+  .sp-tbl select{min-width:220px;max-width:100%}
+  .sp-how{font-size:.7rem;padding:.1rem .45rem;border-radius:99px;border:1px solid var(--rim2);color:var(--slate2);white-space:nowrap}
+  .sp-how.close{color:#fbbf24;border-color:rgba(251,191,36,.45)} .sp-how.none,.sp-how.twice{color:#e87070;border-color:rgba(232,112,112,.5)}
+  .sp-prob{font-size:.82rem;color:#fbbf24;margin:.2rem 0}
+  details.sp-marks summary{cursor:pointer;font-size:.78rem;color:var(--slate2)}
+  .sp-mini{font-size:.72rem;border-collapse:collapse;margin-top:.4rem}
+  .sp-mini th,.sp-mini td{border:1px solid var(--rim2);padding:2px 5px;text-align:center}
+  .sp-mini td.l{text-align:left}
+  .sp-bar{position:sticky;bottom:0;z-index:5;display:flex;gap:.8rem;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:.9rem 1.1rem;margin-top:1rem;border-radius:14px;border:1px solid rgba(244,210,31,.35);background:var(--surface2, #0f2547)}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow"><a href="{% url 'results:score_import' %}" style="color:inherit">Import scores</a> · {{ job.school_class.name }} · {{ job.term.name }} {{ job.term.session.name }}</div>
+  <h1 class="fin-title">{% if job.applied_at %}Imported{% else %}Check, then <em>import</em>{% endif %}</h1>
+  <p class="fin-sub">{{ job.file_names }}.{% if job.applied_at %} Imported {{ job.applied_at|date:"j M Y, g:i A" }} — {{ job.summary }}. You can import it again after a correction: the same learners’ scores are replaced.{% else %} Nothing has been saved yet.{% endif %}</p>
+</div>
+{% if job.applied_at %}<div style="display:flex;gap:.5rem;flex-wrap:wrap">
+  <a class="fin-btn" target="_blank" href="{% url 'results:student_score_sheets' %}?class={{ job.school_class_id }}&term={{ job.term_id }}"><i class="bi bi-table"></i> Score sheets</a>
+  <a class="fin-btn fin-btn-gold" target="_blank" href="{% url 'results:report_sheets' %}?class={{ job.school_class_id }}&term={{ job.term_id }}"><i class="bi bi-printer"></i> Report sheets</a></div>{% endif %}
+</div>
+
+<div class="sp-kpis">
+  <div class="sp-kpi"><b>{{ rows|length }}</b><span>learners in the file</span></div>
+  <div class="sp-kpi {% if unmatched %}bad{% endif %}"><b>{{ unmatched }}</b><span>not matched to a learner</span></div>
+  <div class="sp-kpi {% if close %}warn{% endif %}"><b>{{ close }}</b><span>close spellings to confirm</span></div>
+  <div class="sp-kpi {% if unmatched_subjects %}bad{% endif %}"><b>{{ unmatched_subjects }}</b><span>subjects not matched</span></div>
+  <div class="sp-kpi {% if problems %}warn{% endif %}"><b>{{ problems|length }}</b><span>marks to look at</span></div>
+  <div class="sp-kpi"><b>{{ existing }}</b><span>scores already in {{ job.school_class.name }} this term (replaced for these learners)</span></div>
+</div>
+
+{% if problems %}<div class="panel" style="padding:1rem 1.2rem;margin-bottom:1rem;border-color:rgba(251,191,36,.45)">
+  <b style="color:var(--white)"><i class="bi bi-exclamation-triangle" style="color:#fbbf24"></i> Marks to look at</b>
+  <p class="hint" style="margin:.2rem 0 .5rem">The marks are imported as printed in the columns. Where they do not add up to the sheet’s own total, check the learner’s sheet and correct the score in Manual Score Entry after importing.</p>
+  {% for who, p in problems %}<div class="sp-prob">{{ who }} — {{ p }}</div>{% endfor %}
+</div>{% endif %}
+
+<form method="post">{% csrf_token %}
+<div class="panel"><div class="panel-b" style="overflow-x:auto"><table class="tbl sp-tbl">
+  <thead><tr><th>#</th><th>Name on the sheet</th><th>Learner in {{ job.school_class.name }}</th><th>Subjects</th><th>Total · average</th></tr></thead>
+  <tbody>{% for r in rows %}<tr>
+    <td>{{ forloop.counter }}</td>
+    <td><b>{{ r.sheet.name }}</b><br><span class="hint">{{ r.sheet.class_line }}</span></td>
+    <td><select name="st_{{ r.i }}"><option value="">— Skip this sheet —</option>{% for s in learners %}<option value="{{ s.pk }}" {% if s.pk == r.student_id %}selected{% endif %}>{{ s.full_name }} · {{ s.admission_number }}</option>{% endfor %}</select>
+      {% if r.twice %}<span class="sp-how twice">matched twice</span>{% elif r.how == 'exact' %}<span class="sp-how">exact</span>{% elif r.how == 'order' %}<span class="sp-how">names in another order</span>{% elif r.how == 'close' %}<span class="sp-how close">close spelling — check</span>{% elif r.how == 'chosen' %}<span class="sp-how">chosen</span>{% else %}<span class="sp-how none">no match — choose</span>{% endif %}</td>
+    <td>{{ r.scores }}
+      <details class="sp-marks"><summary>marks</summary><table class="sp-mini"><tr><th>Subject</th>{% for c in columns %}<th>{{ c.label }}</th>{% endfor %}<th>Tot</th></tr>
+        {% for line in r.sheet.rows %}<tr><td class="l">{{ line.subject }}</td>{% for c in columns %}{% for k, v in line.marks.items %}{% if k == c.label %}<td>{% if v is not None %}{{ v }}{% endif %}</td>{% endif %}{% endfor %}{% endfor %}<td>{{ line.total|default_if_none:"" }}</td></tr>{% endfor %}</table></details></td>
+    <td>{{ r.sheet.total|default_if_none:"—" }} · {{ r.sheet.average|default_if_none:"—" }}</td>
+  </tr>{% endfor %}</tbody>
+</table></div></div>
+
+<div class="panel" style="margin-top:1rem"><div class="panel-b" style="overflow-x:auto"><table class="tbl sp-tbl">
+  <thead><tr><th>Subject on the sheets</th><th>Subject in {{ job.school_class.name }}</th><th>Learners</th></tr></thead>
+  <tbody>{% for s in subject_rows %}<tr>
+    <td><b>{{ s.label }}</b></td>
+    <td><select name="sub_{{ s.n }}"><option value="">— Leave out —</option>{% for x in subjects %}<option value="{{ x.pk }}" {% if x.pk == s.subject_id %}selected{% endif %}>{{ x.name }}</option>{% endfor %}</select>
+      {% if s.how == 'close' %}<span class="sp-how close">close spelling — check</span>{% elif not s.subject_id %}<span class="sp-how none">not a subject of this class — choose or leave out</span>{% endif %}</td>
+    <td>{{ s.learners }}</td></tr>{% endfor %}</tbody>
+</table></div></div>
+
+{% if not_in_file %}<p class="hint" style="margin-top:.8rem"><i class="bi bi-info-circle"></i> In {{ job.school_class.name }} but not in this file ({{ not_in_file|length }}): {% for s in not_in_file %}{{ s.full_name }}{% if not forloop.last %}, {% endif %}{% endfor %}. Their scores are left as they are.</p>{% endif %}
+
+<div class="sp-bar">
+  <span class="hint">Changed a match? <button class="fin-btn fin-btn-sm" type="submit" name="do" value="check">Check again</button></span>
+  <button class="fin-btn fin-btn-gold" type="submit" name="do" value="apply" onclick="return confirm('Import these scores into {{ job.school_class.name|escapejs }} for {{ job.term.name|escapejs }}? The learners’ scores for these subjects are replaced.')"><i class="bi bi-box-arrow-in-down"></i> {% if job.applied_at %}Import again{% else %}Import the scores{% endif %}</button>
+</div>
+</form>
+{% endblock %}

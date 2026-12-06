@@ -4,7 +4,8 @@ note, midTm, midCBT, exam, exCBT — instead of the report columns themselves.
 
 Each part feeds one report column of the section's marking (Cont Ass, MidTm, Exam…). A column is worked out as
     (marks got in its parts) ÷ (its parts' maximum) × (the column's own maximum)
-so Cont Ass = (ass_1…ass_10 + note) ÷ 120 × 10, MidTm = (midTm + midCBT) ÷ 40 × 20, Exam = exam + exCBT (70 of 70).
+so Cont Ass = (ass_1…ass_10) ÷ 100 × 10, MidTm = (note + midTm + midCBT) ÷ 60 × 20, Exam = exam + exCBT (70 of 70) —
+as the Conventional College's report sheets work them out (checked subject by subject against them).
 The report columns are stored as usual, so totals, grades, positions, broadsheets and every report keep working.
 """
 from collections import OrderedDict
@@ -23,7 +24,7 @@ CONVENTIONAL = {
     'columns': {'ca1': ('Cont Ass', 10), 'ca2': ('MidTm', 20), 'ca3': ('', 0), 'essay': ('Essay', 0),
                 'exam': ('Exam', 70)},
     'parts': ([_part(f'ass_{i}', 10, 'ca1') for i in range(1, 6)]
-              + [_part('note', 20, 'ca1'), _part('midTm', 20, 'ca2'), _part('midCBT', 20, 'ca2', 'CA1')]
+              + [_part('note', 20, 'ca2'), _part('midTm', 20, 'ca2'), _part('midCBT', 20, 'ca2', 'CA1')]
               + [_part(f'ass_{i}', 10, 'ca1') for i in range(6, 11)]
               + [_part('exam', 40, 'exam'), _part('exCBT', 30, 'exam', 'EXAM')]),
 }

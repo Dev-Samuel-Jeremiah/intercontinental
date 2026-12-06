@@ -40,11 +40,28 @@ MORE = [
                  'The gold columns (Cont Ass, MidTm, Exam) and the total are worked out as you type. Click **Save All '
                  'Scores**.',
                  'Click **Print blank sheet** for the paper sheet to fill by hand, or **Print with scores**.'],
-          tips=['Cont Ass = (ass_1–ass_10 + note) ÷ 120 × 10; MidTm = (midTm + midCBT) ÷ 40 × 20; Exam = exam + exCBT.',
+          tips=['Cont Ass = (ass_1–ass_10) ÷ 100 × 10; MidTm = (note + midTm + midCBT) ÷ 60 × 20; Exam = exam + exCBT.',
                 'A learner with no exam or exCBT typed shows **ABS** under Exam on the report sheet.',
                 'The Excel sheet (**Download sheet**) has the same columns.',
                 'Each learner’s cumulative score sheet (every subject, with total and average) and the cumulative report '
                 'sheets print from **Batch Results** or **Term Results** for the class.']),
+    Guide('score_import', 'Import scores from the old software (cumulative score sheets)', ['results:score_import'],
+          ask=['import scores', 'import results', 'old software', 'move scores', 'upload score sheet pdf',
+               'bring scores over', 'cumulative score sheet import', 'migrate results'],
+          who=('admin', 'leader'), owner=EXAMS,
+          steps=['Set the section up first: Sections → Conventional College → Results & settings → Marking → '
+                 '**Use the Conventional College set-up**.',
+                 'Open [[results:score_import]], choose the **Class** and **Term**, and choose the class’s '
+                 'cumulative score-sheet PDF from the old software (a page per learner). Click **Read and preview**.',
+                 'Check the preview: each sheet’s learner (exact, names in another order, or a close spelling to '
+                 'confirm), each subject, and any **Marks to look at** — a subject whose marks do not add up to the '
+                 'total printed on the sheet.',
+                 'Change any match with the drop-downs (**Check again** to see the result), then click **Import the '
+                 'scores**.'],
+          tips=['Nothing is saved until you click Import. Importing again after a correction replaces the same '
+                'learners’ scores.',
+                'Afterwards print the class’s **Score sheets** and **Report sheets** from the same page.',
+                'Learners in the class but not in the file keep their scores.']),
     Guide('section_conventional_setup', 'Set up a section with the Conventional College score and report sheets',
           ['platform_school:campuses'],
           ask=['conventional college setup', 'cumulative report sheet', 'set up conventional college',

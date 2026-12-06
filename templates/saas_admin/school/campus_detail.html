@@ -132,7 +132,7 @@
 
 <form method="post" class="panel fin-form" style="padding:1.2rem;margin-top:1rem;border-color:rgba(42,143,166,.55)">{% csrf_token %}<input type="hidden" name="action" value="conventional_setup"><input type="hidden" name="tab" value="marking">
   <h3 style="margin:0 0 .4rem">Conventional College set-up, in one step</h3>
-  <p class="hint" style="margin:0 0 .6rem">Teachers type the 15-column score sheet — ass_1–ass_5 (10 each), note (20), midTm (20), midCBT (20), ass_6–ass_10 (10 each), exam (40), exCBT (30): 230 marks. The report sheet shows <b>Cont Ass</b> (10) = assignments + note ÷ 120 × 10, <b>MidTm</b> (20) = midTm + midCBT ÷ 40 × 20 and <b>Exam</b> (70) = exam + exCBT. It also sets the A1–F9 grading (A1 85+ … F9 below 50) and the cumulative report sheet. Only {{ c.name }} changes.</p>
+  <p class="hint" style="margin:0 0 .6rem">Teachers type the 15-column score sheet — ass_1–ass_5 (10 each), note (20), midTm (20), midCBT (20), ass_6–ass_10 (10 each), exam (40), exCBT (30): 230 marks. The report sheet shows <b>Cont Ass</b> (10) = ass_1–ass_10 ÷ 100 × 10, <b>MidTm</b> (20) = note + midTm + midCBT ÷ 60 × 20 and <b>Exam</b> (70) = exam + exCBT. It also sets the A1–F9 grading (A1 85+ … F9 below 50) and the cumulative report sheet. Only {{ c.name }} changes.</p>
   <button class="fin-btn fin-btn-gold" type="submit" onclick="return confirm('Set {{ c.name }} up with the Conventional College score sheet, grading and report sheet?')">Use the Conventional College set-up</button>
 </form>
 {% if scheme_own %}
@@ -147,6 +147,7 @@
     <select name="pcbt_{{ forloop.counter0 }}">{% for v, l in cbt_types %}<option value="{{ v }}" {% if p.cbt == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
   </div>{% endfor %}
   <button class="fin-btn fin-btn-gold" type="submit">Save the parts</button>
+  {% if part_total %}<a class="fin-btn" href="{% url 'results:score_import' %}" style="margin-left:.4rem"><i class="bi bi-box-arrow-in-down"></i> Import scores from the old software</a>{% endif %}
 </form>
 {% endif %}
 

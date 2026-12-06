@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, views_assessment, views_history, views_release, views_report_pdfs, views_sheets, views_tools
+from . import views, views_assessment, views_history, views_release, views_report_pdfs, views_score_import, views_sheets, views_tools
 
 app_name = 'results'
 
@@ -24,6 +24,8 @@ urlpatterns = [
     path('scores/print/',     views_sheets.subject_score_sheet,    name='subject_score_sheet'),
     path('score-sheets/',     views_sheets.student_score_sheets,   name='student_score_sheets'),
     path('report-sheets/',    views_sheets.report_sheets,          name='report_sheets'),
+    path('import-scores/',    views_score_import.upload,           name='score_import'),
+    path('import-scores/<int:pk>/', views_score_import.preview,    name='score_import_preview'),
     path('scores/upload/',    views_tools.score_upload,            name='score_upload'),
     path('broadsheet/',       views_tools.broadsheet,              name='broadsheet'),
     path('assessment/',       views_assessment.assessment_settings, name='assessment'),

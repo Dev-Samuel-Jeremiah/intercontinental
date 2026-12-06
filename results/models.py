@@ -650,3 +650,24 @@ class ReportDocument(TenantModelMixin, models.Model):
 
     def __str__(self):
         return f'{self.title} – {self.student} ({self.term})'
+
+
+class ScoreImport(TenantModelMixin, models.Model):
+    """Scores brought over from a section's old software (its printed cumulative score sheets): what was read,
+    how names and subjects were matched, and when it went in."""
+    school_class = models.ForeignKey(Class, on_delete=models.CASCADE, related_name='+')
+    term = models.ForeignKey(Term, on_delete=models.CASCADE, related_name='+')
+    file_names = models.CharField(max_length=500, blank=True)
+    sheets = models.JSONField(default=list)                 # [{name, class_line, average, total, columns, rows, problems}]
+    applied_at = models.DateTimeField(null=True, blank=True)
+    summary = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'Score import · {self.school_class} · {self.term}'

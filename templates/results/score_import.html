@@ -1,0 +1,59 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Import scores{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .si-steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:.7rem;margin:0 0 1.2rem}
+  .si-step{padding:.9rem 1rem;border-radius:14px;border:1px solid var(--rim2);background:var(--surface);font-size:.84rem;color:var(--slate2)}
+  .si-step b{display:block;color:var(--white);margin-bottom:.2rem}
+  .si-step i{color:var(--champagne)}
+  .si-drop{border:2px dashed var(--rim2);border-radius:14px;padding:1.4rem;text-align:center;cursor:pointer;color:var(--slate2)}
+  .si-drop.on{border-color:var(--champagne);background:rgba(244,210,31,.05)}
+  .si-drop input{display:none}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Results</div>
+  <h1 class="fin-title">Import <em>scores</em></h1>
+  <p class="fin-sub">Bring a class’s scores over from the old software: upload the cumulative score sheets it prints (a page per learner — ass_1 … exCBT and the total for each subject). Nothing is saved until you have checked the preview.</p>
+</div></div>
+
+<div class="si-steps">
+  <div class="si-step"><b><i class="bi bi-1-circle-fill"></i> Upload</b>The class’s score-sheet PDF from the old software (one file or several).</div>
+  <div class="si-step"><b><i class="bi bi-2-circle-fill"></i> Check</b>Each page is matched to a learner and each subject to the class’s subjects. Every subject’s marks are checked against its printed total.</div>
+  <div class="si-step"><b><i class="bi bi-3-circle-fill"></i> Import</b>The marks go into the score sheet; totals, grades, positions and report sheets are worked out from them.</div>
+</div>
+
+{% if classes %}
+<form method="post" enctype="multipart/form-data" class="panel fin-form" style="padding:1.2rem">{% csrf_token %}
+  <div class="row2">
+    <div><label>Class</label><select name="class" required><option value="">Choose…</option>{% for c in classes %}<option value="{{ c.pk }}" {% if request.GET.class == c.pk|stringformat:"s" %}selected{% endif %}>{{ c.name }}</option>{% endfor %}</select></div>
+    <div><label>Term</label><select name="term" required>{% for t in terms %}<option value="{{ t.pk }}" {% if active_term and t.pk == active_term.pk %}selected{% endif %}>{{ t.name }} {{ t.session.name }}</option>{% endfor %}</select></div>
+  </div>
+  <label class="si-drop" id="siDrop"><input type="file" name="pdf" accept="application/pdf" multiple required id="siFile">
+    <i class="bi bi-file-earmark-pdf" style="font-size:1.8rem;color:var(--champagne)"></i><br><b style="color:var(--white)">Choose the score-sheet PDF</b><br><span id="siNames">or drop it here — up to 10 files</span></label>
+  <button class="fin-btn fin-btn-gold" type="submit" style="margin-top:1rem"><i class="bi bi-search"></i> Read and preview</button>
+</form>
+{% else %}
+<div class="panel" style="padding:1.2rem"><b>No class keeps a detailed score sheet yet.</b>
+  <p class="hint">Importing works for sections with the 15-part score sheet. Open <a href="{% url 'platform_school:campuses' %}">Sections</a> → Conventional College → Results &amp; settings → Marking, and click <b>Use the Conventional College set-up</b>.</p></div>
+{% endif %}
+
+{% if recent %}
+<div class="panel" style="margin-top:1.2rem"><div class="panel-b"><table class="tbl"><thead><tr><th>When</th><th>Class</th><th>Term</th><th>File</th><th>State</th><th></th></tr></thead><tbody>
+  {% for j in recent %}<tr><td>{{ j.created_at|date:"j M, g:i A" }}</td><td>{{ j.school_class.name }}</td><td>{{ j.term.name }}</td><td class="hint">{{ j.file_names|truncatechars:40 }}</td>
+    <td>{% if j.applied_at %}<span class="chip green">Imported · {{ j.summary }}</span>{% else %}<span class="chip amber">Not imported yet</span>{% endif %}</td>
+    <td><a class="fin-btn fin-btn-sm" href="{% url 'results:score_import_preview' j.pk %}">Open</a></td></tr>{% endfor %}
+</tbody></table></div></div>
+{% endif %}
+<script>
+(function(){
+  const drop = document.getElementById('siDrop'), file = document.getElementById('siFile'), names = document.getElementById('siNames');
+  if (!drop) return;
+  const show = () => { names.textContent = [...file.files].map(f => f.name).join(', ') || 'or drop it here — up to 10 files'; };
+  file.addEventListener('change', show);
+  ['dragenter','dragover'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.add('on'); }));
+  ['dragleave','drop'].forEach(e => drop.addEventListener(e, ev => { ev.preventDefault(); drop.classList.remove('on'); }));
+  drop.addEventListener('drop', ev => { file.files = ev.dataTransfer.files; show(); });
+})();
+</script>
+{% endblock %}

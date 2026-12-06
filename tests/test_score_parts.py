@@ -87,12 +87,27 @@ class ScorePartsTests(TenantTestCase):
         tr = self.sheet(self.maths, {**FULL, 'exam': 35, 'exCBT': 15})
         self.assertEqual(tr.parts['midTm'], 19)
         self.assertIsNone(TermResult.objects.get(pk=tr.pk).parts.get('ass_99'))
-        self.assertAlmostEqual(tr.ca1_score, 10.0)                  # 120 of 120 → 10
-        self.assertAlmostEqual(tr.ca2_score, 19.0)                  # 38 of 40 → 19
+        self.assertAlmostEqual(tr.ca1_score, 10.0)                  # assignments 100 of 100 → 10
+        self.assertAlmostEqual(tr.ca2_score, 19.33)                 # note + midTm + midCBT 58 of 60 → 19.33
         self.assertAlmostEqual(tr.exam_score, 50.0)                 # 35 + 15
-        self.assertAlmostEqual(tr.total_score, 79.0)
+        self.assertAlmostEqual(tr.total_score, 79.33)
         self.assertEqual(tr.grade, 'B3')                            # the college's own scale (75+)
         self.assertEqual(parts.raw_total(tr, AssessmentScheme.for_class(self.jss, self.school)), 208)
+
+    def test_the_old_report_sheets_figures_come_out_the_same(self):
+        # Aisha Adamu Haruna, JSS1 COBOL, Business Studies: the old software printed Cont Ass 9, MidTm 16, Exam 16,
+        # Total 40 (and Diction 10 / 15 / 42 / 67)
+        tr = self.sheet(self.maths, {'ass_1': 10, 'ass_2': 10, 'ass_3': 10, 'ass_4': 10, 'ass_5': 10, 'note': 20,
+                                     'midTm': 10, 'midCBT': 17, 'ass_6': 7, 'ass_7': 7, 'ass_8': 7, 'ass_9': 7,
+                                     'ass_10': 7, 'exCBT': 16})
+        whole = analysis.whole
+        self.assertEqual((whole(tr.ca1_score), whole(tr.ca2_score), whole(tr.exam_score), whole(tr.total_score)),
+                         (9, 16, 16, 40))
+        tr = self.sheet(self.hausa, {'ass_1': 10, 'ass_2': 10, 'ass_3': 10, 'ass_4': 10, 'ass_5': 10, 'note': 16,
+                                     'midTm': 15, 'midCBT': 15, 'ass_6': 10, 'ass_7': 10, 'ass_8': 10, 'ass_9': 10,
+                                     'ass_10': 10, 'exam': 29, 'exCBT': 13})
+        self.assertEqual((whole(tr.ca1_score), whole(tr.ca2_score), whole(tr.exam_score), whole(tr.total_score)),
+                         (10, 15, 42, 67))
 
     def test_a_blank_part_stays_blank_and_an_untouched_exam_is_absent(self):
         tr = self.sheet(self.maths, FULL)
@@ -224,11 +239,11 @@ class ScorePartsTests(TenantTestCase):
         for i, p in enumerate(own.parts):
             data.update({f'plabel_{i}': p['label'], f'pmax_{i}': p['max'],
                          f'pcol_{i}': p['column'], f'pcbt_{i}': p['cbt']})
-        data['pmax_5'] = 40                                          # note now out of 40: CA out of 140
+        data['pmax_5'] = 40                                          # note now out of 40: MidTm out of 80
         self.client.post(f'/account/sections/{self.college.pk}/', data, HTTP_HOST=self.h)
         set_current_tenant(self.school)
         tr.refresh_from_db()
-        self.assertAlmostEqual(tr.ca1_score, round(120 / 140 * 10, 2))
+        self.assertAlmostEqual(tr.ca2_score, round(58 / 80 * 20, 2))
         # a part that counts towards no column in use is refused
         data['pcol_0'] = 'ca3'
         r = self.client.post(f'/account/sections/{self.college.pk}/', data, HTTP_HOST=self.h, follow=True)

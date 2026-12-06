@@ -190,11 +190,12 @@ def card(ctx, class_stats=None):
             'remark': (words.get(r.grade) or r.remark or '').upper(), 'low': total < 40,
         })
     n = len(results)
-    final = round(sum(r.total_score or 0 for r in results) / n, 2) if n else 0
+    total = sum(analysis.whole(r.total_score) for r in results)       # the subject totals as printed, added up
+    final = round(total / n, 2) if n else 0
     skills = list(ctx.get('skills') or [])
     rated = ctx.get('assessment_dict') or {}
     ctx.update({
-        'scheme': scheme, 'cum_lines': lines, 'cum_total': analysis.whole(sum(r.total_score or 0 for r in results)),
+        'scheme': scheme, 'cum_lines': lines, 'cum_total': total,
         'cum_final': final, 'cum_grade': overall_grade(final), 'cum_subjects': n,
         'cum_class_avg': class_stats['avg'], 'cum_high': class_stats['high'], 'cum_low': class_stats['low'],
         'cum_stream': class_stats['stream'], 'cum_bands': class_stats['bands'],
@@ -208,8 +209,12 @@ def card(ctx, class_stats=None):
 
 def stats_for(school_class, term, session):
     """Class figures shared by every learner's sheet: average, highest and lowest of the learners' averages."""
-    _, averages = analysis.class_positions(school_class, term, session) if school_class else ({}, {})
-    vals = list(averages.values())
+    from collections import defaultdict
+    from .analysis import _class_rows
+    totals = defaultdict(list)                   # each learner's final average, from their printed subject totals
+    for tr in (_class_rows(school_class, term, session) if school_class else []):
+        totals[tr.student_id].append(analysis.whole(tr.total_score))
+    vals = [round(sum(v) / len(v), 2) for v in totals.values() if v]
     stream = (Student.objects.filter(status__in=ENROLLED_STATUSES, class_assigned__level=school_class.level).count()
               if school_class and school_class.level else
               Student.objects.filter(status__in=ENROLLED_STATUSES, class_assigned=school_class).count())

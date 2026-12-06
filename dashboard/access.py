@@ -96,6 +96,12 @@ def _report_pdfs(user, tenant, staff):
     return own is None or bool(own)
 
 
+def _score_import(user, tenant, staff):
+    """Import Scores (from a section's old software): the school office and staff who handle every score sheet."""
+    from results.views_score_import import _may_import
+    return _may_import(user)
+
+
 def _store_keeper(user, tenant, staff):
     from facilities.services import is_store
     return is_store(user, tenant)
@@ -111,6 +117,7 @@ NEEDS_JOB = {
     'users:attendance_home': _takes_registers,
     'results:manual_term_attendance': _term_attendance,
     'results:report_pdfs': _report_pdfs,
+    'results:score_import': _score_import,
     'teaching:class_dashboard': _form_teacher,
     'teaching:my_classes': _has_classes, 'results:manual_score_entry': _enters_scores, 'results:cbt_scores_reference': _enters_scores,
     'results:broadsheet': _broadsheet,
