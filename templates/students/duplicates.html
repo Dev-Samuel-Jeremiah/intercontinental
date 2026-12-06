@@ -11,6 +11,24 @@
   .dp-bar{padding:1rem 1.2rem;margin-bottom:1rem;display:grid;gap:.8rem;font-size:.88rem}
   .dp-bar b{color:var(--white)}
   .dp-tools{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center}
+  .dp-find{padding:1rem 1.1rem;margin-bottom:1rem;display:grid;gap:.8rem}
+  .dp-search{position:relative;display:flex;gap:.5rem;align-items:center}
+  .dp-search>i{position:absolute;left:.9rem;color:var(--slate2);pointer-events:none}
+  .dp-search input{flex:1;min-width:0;padding:.75rem 2.4rem .75rem 2.4rem;border-radius:12px;border:1px solid var(--rim2);background:var(--surface2);color:var(--white);font:inherit;font-size:.95rem}
+  .dp-search input:focus{outline:none;border-color:var(--champagne);box-shadow:0 0 0 3px rgba(244,210,31,.12)}
+  .dp-clear{position:absolute;right:6.2rem;color:var(--slate2);padding:.3rem}
+  .dp-sug{position:absolute;top:calc(100% + 6px);left:0;right:0;z-index:20;margin:0;padding:.35rem;list-style:none;border-radius:12px;border:1px solid var(--rim2);background:var(--surface2, #0f2547);box-shadow:0 18px 40px -12px rgba(0,0,0,.6);max-height:320px;overflow:auto}
+  .dp-sug li{display:flex;justify-content:space-between;gap:.8rem;align-items:center;padding:.55rem .7rem;border-radius:9px;cursor:pointer;color:var(--white);font-size:.88rem}
+  .dp-sug li small{color:var(--slate2);font-size:.72rem;white-space:nowrap}
+  .dp-sug li mark{background:none;color:var(--champagne);font-weight:700}
+  .dp-sug li.on,.dp-sug li:hover{background:rgba(244,210,31,.1)}
+  .dp-chips{display:flex;gap:.45rem;flex-wrap:wrap;align-items:center}
+  .dp-chip{padding:.4rem .8rem;border-radius:99px;border:1px solid var(--rim2);color:var(--slate2);text-decoration:none;font-size:.82rem}
+  .dp-chip b{color:var(--white);margin-left:.25rem}
+  .dp-chip.on{background:var(--champagne);border-color:var(--champagne);color:#0a1f44}.dp-chip.on b{color:#0a1f44}
+  .dp-per{margin-left:auto;font-size:.82rem;color:var(--slate2);display:flex;gap:.4rem;align-items:center}
+  .dp-per select{width:auto;padding:.3rem .5rem;border-radius:8px;background:var(--surface2);color:var(--white);border:1px solid var(--rim2)}
+  @media(max-width:600px){.dp-search button{display:none}.dp-clear{right:.5rem}.dp-per{margin-left:0}}
   .dp a.st{display:flex;gap:.7rem;align-items:center;text-decoration:none;color:var(--white)}
   .dp a.st:hover b{color:var(--gold-ink-lt, var(--champagne-lt))}
   .dp img,.dp .ini{width:46px;height:54px;border-radius:10px;object-fit:cover;flex:none}
@@ -25,11 +43,30 @@
   </div>
   <a class="fin-btn" href="?all={% if include_left %}0{% else %}1{% endif %}"><i class="bi bi-funnel"></i> {% if include_left %}Only students on the roll{% else %}Include students who have left{% endif %}</a>
 </div>
+<form method="get" class="panel dp-find" role="search" autocomplete="off">
+  {% if include_left %}<input type="hidden" name="all" value="1">{% endif %}
+  <input type="hidden" name="show" value="{{ show }}">
+  <div class="dp-search">
+    <i class="bi bi-search"></i>
+    <input type="search" name="q" id="dpQ" value="{{ q }}" placeholder="Search a name, admission number or class…" aria-label="Search the possible duplicates" aria-autocomplete="list" aria-controls="dpSug" aria-expanded="false" role="combobox">
+    {% if q %}<a class="dp-clear" href="?show={{ show }}&per={{ per }}{% if include_left %}&all=1{% endif %}" aria-label="Clear the search"><i class="bi bi-x-lg"></i></a>{% endif %}
+    <button class="fin-btn fin-btn-gold" type="submit">Search</button>
+    <ul class="dp-sug" id="dpSug" role="listbox" hidden></ul>
+  </div>
+  <div class="dp-chips">
+    <a class="dp-chip{% if show == 'all' %} on{% endif %}" href="?show=all&per={{ per }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if include_left %}&all=1{% endif %}">All pairs <b>{{ counts.all }}</b></a>
+    <a class="dp-chip{% if show == 'two' %} on{% endif %}" href="?show=two&per={{ per }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if include_left %}&all=1{% endif %}">In two different sections <b>{{ counts.two }}</b></a>
+    <a class="dp-chip{% if show == 'isl' %} on{% endif %}" href="?show=isl&per={{ per }}{% if q %}&q={{ q|urlencode }}{% endif %}{% if include_left %}&all=1{% endif %}">One record in Islamiyya <b>{{ counts.isl }}</b></a>
+    <span class="dp-per">Show <select name="per" onchange="this.form.submit()" aria-label="Pairs per page"><option value="25" {% if per == 25 %}selected{% endif %}>25</option><option value="50" {% if per == 50 %}selected{% endif %}>50</option><option value="100" {% if per == 100 %}selected{% endif %}>100</option></select> a page</span>
+  </div>
+</form>
+
 {% if pairs %}
 <div class="panel dp-bar">
   <div><b>Same child in two sections?</b> A learner in both the school and Darunnoor Islamiyya has a record in each section. Link the two: each section keeps its own class, results, attendance and fees, the child signs in once and switches between them, and parents see the child once.</div>
   <div class="dp-tools">
-    <button type="button" class="fin-btn" onclick="dpTick('isl')"><i class="bi bi-check2-square"></i> Tick pairs with one record in Islamiyya ({{ islamiyya_pairs }})</button>
+    <button type="button" class="fin-btn" onclick="dpTick('isl')"><i class="bi bi-check2-square"></i> Tick pairs with one record in Islamiyya (this page)</button>
+    <button type="button" class="fin-btn" onclick="dpTick('all')">Tick all on this page</button>
     <button type="button" class="fin-btn" onclick="dpTick('none')">Untick all</button>
     <span class="hint" id="dpCount">0 ticked</span>
     <button type="submit" form="dpLinkMany" class="fin-btn fin-btn-gold" onclick="return dpConfirm()"><i class="bi bi-link-45deg"></i> Link ticked as one child</button>
@@ -38,6 +75,7 @@
 <form method="post" id="dpLinkMany">{% csrf_token %}<input type="hidden" name="do" value="link_many"></form>
 {% endif %}
 <div class="panel">
+  {% paginate pairs per %}
   {% for p in pairs %}
   <div class="dp{% if p.islamiyya %} isl{% endif %}">
     <label class="dp-tick" title="Tick to link as one child"><input type="checkbox" name="pair" value="{{ p.a.id }}-{{ p.b.id }}" form="dpLinkMany" data-isl="{{ p.islamiyya|yesno:'1,0' }}"></label>
@@ -55,8 +93,9 @@
       <button class="fin-btn fin-btn-sm" type="submit" name="do" value="different"><i class="bi bi-check2"></i> Different students</button></form>
   </div>
   {% empty %}
-  <div class="empty"><i class="bi bi-check2-circle"></i><p>No likely duplicates found.</p></div>
+  <div class="empty"><i class="bi bi-check2-circle"></i><p>{% if q %}No pair matches “{{ q }}”.{% elif show != 'all' %}No pairs like this.{% else %}No likely duplicates found.{% endif %}</p></div>
   {% endfor %}
+  <div style="padding:0 1rem">{% pager %}</div>
 </div>
 <p class="hint" style="margin-top:.8rem">Checks: the same names in any order; the same date of birth with a shared name; the same parent phone with the same first name. Twins share a phone and birthday but not a first name, so they are not flagged.</p>
 <script>
@@ -64,7 +103,49 @@
   const boxes = () => [...document.querySelectorAll('input[name="pair"]')];
   const count = () => { const n = boxes().filter(b => b.checked).length; const el = document.getElementById('dpCount'); if (el) el.textContent = n + ' ticked'; return n; };
   document.addEventListener('change', e => { if (e.target.name === 'pair') count(); });
-  window.dpTick = how => { boxes().forEach(b => { b.checked = how === 'isl' ? b.dataset.isl === '1' : false; }); count(); };
+  window.dpTick = how => { boxes().forEach(b => { b.checked = how === 'all' ? true : how === 'isl' ? b.dataset.isl === '1' : false; }); count(); };
+
+  // Search: suggestions as you type (names, admission numbers, classes on this list)
+  const q = document.getElementById('dpQ'), list = document.getElementById('dpSug');
+  if (q && list) {
+    let timer = null, items = [], at = -1, asked = '';
+    const esc = t => t.replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+    const mark = (text, typed) => { const i = text.toUpperCase().indexOf(typed.toUpperCase());
+      return i < 0 ? esc(text) : esc(text.slice(0, i)) + '<mark>' + esc(text.slice(i, i + typed.length)) + '</mark>' + esc(text.slice(i + typed.length)); };
+    const close = () => { list.hidden = true; q.setAttribute('aria-expanded', 'false'); at = -1; };
+    const pick = v => { q.value = v; close(); q.form.submit(); };
+    const draw = typed => {
+      if (!items.length) { close(); return; }
+      list.innerHTML = items.map((it, i) => `<li role="option" id="dpS${i}" data-v="${esc(it.value)}"><span>${mark(it.value, typed)}</span><small>${esc(it.hint || it.kind)}</small></li>`).join('');
+      list.hidden = false; q.setAttribute('aria-expanded', 'true'); at = -1;
+    };
+    q.addEventListener('input', () => {
+      clearTimeout(timer);
+      const typed = q.value.trim();
+      if (typed.length < 2) { close(); return; }
+      timer = setTimeout(() => {
+        asked = typed;
+        const u = new URL(location.href); u.searchParams.set('suggest', typed); u.searchParams.delete('page');
+        fetch(u, {headers: {'X-Requested-With': 'fetch'}}).then(r => r.json()).then(d => {
+          if (asked !== q.value.trim()) return;          // an older answer: the person has typed more since
+          items = d.items || []; draw(typed);
+        }).catch(close);
+      }, 180);
+    });
+    q.addEventListener('keydown', e => {
+      if (list.hidden) return;
+      const lis = [...list.children];
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+        e.preventDefault();
+        at = (at + (e.key === 'ArrowDown' ? 1 : -1) + lis.length) % lis.length;
+        lis.forEach((li, i) => li.classList.toggle('on', i === at));
+        q.setAttribute('aria-activedescendant', 'dpS' + at);
+      } else if (e.key === 'Enter' && at >= 0) { e.preventDefault(); pick(lis[at].dataset.v); }
+      else if (e.key === 'Escape') close();
+    });
+    list.addEventListener('mousedown', e => { const li = e.target.closest('li'); if (li) { e.preventDefault(); pick(li.dataset.v); } });
+    q.addEventListener('blur', () => setTimeout(close, 120));
+  }
   window.dpConfirm = () => { const n = count(); if (!n) { alert('Tick the pairs that are the same child first.'); return false; }
     return confirm('Link ' + n + ' pair' + (n === 1 ? '' : 's') + ' as one child each? Each section keeps its own results, attendance and fees.'); };
 })();

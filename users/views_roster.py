@@ -251,11 +251,52 @@ def duplicates(request):
             sec = section_of(p[side].class_assigned) if p[side].class_assigned_id else None
             p[f'{side}_section'] = sec
         p['two_sections'] = bool(p['a_section'] and p['b_section'] and p['a_section'].pk != p['b_section'].pk)
-        p['islamiyya'] = p['two_sections'] and 'ISLAMIYYA' in (p['a_section'].kind, p['b_section'].kind)
+        p['islamiyya'] = p['two_sections'] and any(
+            s.kind == 'ISLAMIYYA' or 'ISLAMIYYA' in s.name.upper() for s in (p['a_section'], p['b_section']))
+        p['text'] = ' '.join(
+            f"{p[x].full_name} {p[x].admission_number} {p[x].class_assigned.name if p[x].class_assigned_id else ''}"
+            for x in ('a', 'b')).upper()
+    counts = {'all': len(pairs), 'two': sum(p['two_sections'] for p in pairs),
+              'isl': sum(p['islamiyya'] for p in pairs)}
+    q = ' '.join((request.GET.get('q') or '').upper().split())[:80]
+    if request.GET.get('suggest') is not None:
+        return _duplicate_suggestions(pairs, request.GET.get('suggest'))
+    show = request.GET.get('show') if request.GET.get('show') in ('two', 'isl') else 'all'
+    if show == 'two':
+        pairs = [p for p in pairs if p['two_sections']]
+    elif show == 'isl':
+        pairs = [p for p in pairs if p['islamiyya']]
+    if q:
+        pairs = [p for p in pairs if all(w in p['text'] for w in q.split())]
+    per = int(request.GET.get('per')) if request.GET.get('per') in ('25', '50', '100') else 25
     return render(request, 'students/duplicates.html', {
-        'pairs': pairs, 'include_left': include_left,
-        'islamiyya_pairs': sum(1 for p in pairs if p['islamiyya']),
+        'pairs': pairs, 'include_left': include_left, 'counts': counts, 'show': show, 'q': q, 'per': per,
     })
+
+
+def _duplicate_suggestions(pairs, typed):
+    """Names, admission numbers and classes on the list that match what is being typed (for the search box)."""
+    from django.http import JsonResponse
+    typed = ' '.join((typed or '').upper().split())
+    if len(typed) < 2:
+        return JsonResponse({'items': []})
+    seen, items = set(), []
+    for p in pairs:
+        for x in ('a', 'b'):
+            st = p[x]
+            cls = st.class_assigned.name if st.class_assigned_id else ''
+            for value, kind in ((st.full_name, 'name'), (st.admission_number, 'admission no.'), (cls, 'class')):
+                v = (value or '').strip()
+                hay = v.upper()
+                if not v or v.upper() in seen:
+                    continue
+                if hay.startswith(typed) or f' {typed}' in f' {hay}':
+                    seen.add(v.upper())
+                    items.append({'value': v, 'kind': kind,
+                                  'hint': f"{st.admission_number} · {cls}" if kind == 'name' else ''})
+                if len(items) >= 8:
+                    return JsonResponse({'items': items})
+    return JsonResponse({'items': items})
 
 
 # ─────────────────────────────────────────────────────────────────────────────
