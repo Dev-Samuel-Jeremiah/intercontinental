@@ -889,6 +889,53 @@ body, .wallet-wrap * {
 
 </div><!-- /.two-col -->
 
+<!-- Next term's fees -->
+{% if next_fees %}
+<div class="panel" id="next-term" style="margin-bottom:20px;animation-delay:.32s">
+  <div class="panel-header">
+    <div class="panel-title-group">
+      <div class="icon-badge ib-purple"><i class="bi bi-calendar-event-fill"></i></div>
+      <h3 class="panel-title">Next term's fees — {{ student.full_name }}</h3>
+    </div>
+    <span class="badge badge-blue">{{ next_term.name }} {{ next_term.session.name }}{% if next_term.start_date %} · begins {{ next_term.start_date|date:"j M Y" }}{% endif %}</span>
+  </div>
+  <div class="panel-body">
+    <p class="nt-note">Published early so you can plan. These are not owed until {{ next_term.name }} begins; you may pay early from your wallet.</p>
+    <div class="fee-grid">
+      {% for fee in next_fees %}
+      <div class="fee-card">
+        <div class="fee-name">{{ fee.name }}</div>
+        <div class="fee-amount">₦{{ fee.amount|floatformat:"2g" }}</div>
+        <div class="fee-meta">
+          {% if fee.applies_to == 'RETURNING' %}Returning pupils{% elif fee.applies_to == 'NEW' %}New intakes{% else %}{{ fee.get_category_display }}{% endif %}
+          {% if fee.is_compulsory %}&nbsp;<span class="badge badge-red">Compulsory</span>{% endif %}
+          {% if fee.due_date %}&nbsp;· due {{ fee.due_date|date:"j M Y" }}{% endif %}
+        </div>
+        {% if fee.inclusion_list %}<ul class="nt-incl">{% for item in fee.inclusion_list %}<li><i class="bi bi-check2"></i> {{ item }}</li>{% endfor %}</ul>{% endif %}
+        {% if fee.description %}<div class="fee-meta" style="margin-top:6px">{{ fee.description }}</div>{% endif %}
+        {% if fee.pk in next_paid %}<span class="badge badge-green"><i class="bi bi-check-circle-fill"></i> Paid early</span>
+        {% else %}<form method="POST" action="{% url 'finance:pay_fee' %}" onsubmit="return confirm('Pay ₦{{ fee.amount|floatformat:"2g" }} for {{ fee.name|escapejs }} now, before {{ next_term.name|escapejs }} begins?')">
+          {% csrf_token %}<input type="hidden" name="fee_id" value="{{ fee.id }}"><input type="hidden" name="child_id" value="{{ student.id }}">
+          {% if wallet.balance >= fee.amount %}<button type="submit" class="fee-pay-btn"><i class="bi bi-clock-history"></i> Pay early</button>
+          {% else %}<div class="fee-fund-hint">Fund your wallet to pay early</div>{% endif %}
+        </form>{% endif %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="nt-foot">
+      <span>Total for next term{% if next_paid %} (still to pay){% endif %}: <b>₦{{ next_total|floatformat:"2g" }}</b></span>
+      {% for d in next_docs %}<a class="tbl-link" href="{{ d.url }}" target="_blank"><i class="bi bi-file-earmark-pdf"></i> Fee analysis{% if next_docs|length > 1 %} {{ forloop.counter }}{% endif %}</a>{% endfor %}
+    </div>
+  </div>
+</div>
+<style>
+  .nt-note{margin:0 0 14px;color:var(--slate2, #94a3b8);font-size:.85rem}
+  .nt-incl{list-style:none;margin:8px 0 10px;padding:0;font-size:.8rem;color:var(--slate2, #94a3b8);display:grid;gap:3px}
+  .nt-incl i{color:var(--green, #4ade80)}
+  .nt-foot{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,.08);font-size:.9rem}
+</style>
+{% endif %}
+
 <!-- School Shop -->
 {% if items %}
 <div class="panel" style="margin-bottom:20px;animation-delay:.33s">

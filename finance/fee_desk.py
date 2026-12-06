@@ -8,7 +8,7 @@ From the same place they act: take money into the family wallet (cash, transfer,
 Fees that apply to a student are the active fee structures for the term and session (or for every term / session),
 for their class or for every class — the same rule as the billing report.
 """
-from finance.scope import applies, for_class_q
+from finance.scope import applies, for_class_q, for_student, future_term_ids
 from collections import defaultdict
 from dataclasses import dataclass, field
 from datetime import timedelta
@@ -117,7 +117,7 @@ def fees_and_scope(session, term):
     """(fees, 'term' | 'all' | 'none'). When no active fee is set for the term, every active fee counts — the same
     fees parents see as unpaid in their wallet — so the desk never shows ₦0 for a school that bills differently."""
     order = (F('due_date').asc(nulls_last=True), '-is_compulsory', 'category', 'name')   # earliest due first
-    active = FeeStructure.objects.filter(is_active=True)
+    active = FeeStructure.objects.filter(is_active=True).exclude(term_id__in=future_term_ids(term))
     qs = active
     if term is not None:
         qs = qs.filter(Q(term=term) | Q(term__isnull=True))
@@ -154,7 +154,7 @@ def standings(students, session, term, fees=None, create_wallets=True):
     for s in students:
         lines = []
         for fee in fees:
-            if not applies(fee, s.class_assigned_id):
+            if not for_student(fee, s, term):
                 continue
             p = payments.get((s.pk, fee.pk))
             lines.append(FeeLine(fee=fee, paid=p.amount_paid if p else ZERO, status=p.status if p else 'UNPAID',

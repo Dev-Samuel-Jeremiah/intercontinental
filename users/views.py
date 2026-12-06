@@ -469,6 +469,11 @@ def parent_dashboard(request):
         "active_session": active_session,
         "active_term": active_term,
     }
+    if student:                                  # next term's fees, once the school has published them
+        from finance.scope import upcoming
+        nt, nt_fees = upcoming(student)
+        if nt_fees:
+            context["next_fees"] = {"term": nt, "total": sum(f.amount for f in nt_fees)}
  
     from dashboard import insights
     children = list(students.select_related('class_assigned').order_by('id'))

@@ -58,9 +58,8 @@ def _build_context(student) -> dict:
     paid_ids = FeePayment.objects.filter(
         student=student, status__in=['PAID', 'WAIVED']
     ).values_list('fee_structure_id', flat=True)
-    unpaid = FeeStructure.objects.filter(is_active=True).filter(
-        Q(school_class=class_assigned) | Q(school_class__isnull=True)
-    ).exclude(id__in=paid_ids).aggregate(s=Sum('amount'))['s'] or Decimal('0')
+    from finance.scope import student_q
+    unpaid = FeeStructure.objects.filter(is_active=True).filter(student_q(student)).exclude(id__in=paid_ids).aggregate(s=Sum('amount'))['s'] or Decimal('0')
 
     # Wallet balance
     try:
@@ -334,11 +333,8 @@ def get_campaign_recipients(campaign):
             paid_ids = FeePayment.objects.filter(
                 student=student, status__in=['PAID', 'WAIVED']
             ).values_list('fee_structure_id', flat=True)
-            unpaid = FeeStructure.objects.filter(
-                is_active=True
-            ).filter(
-                Q(school_class=student.class_assigned) | Q(school_class__isnull=True)
-            ).exclude(id__in=paid_ids)
+            from finance.scope import student_q
+            unpaid = FeeStructure.objects.filter(is_active=True).filter(student_q(student)).exclude(id__in=paid_ids)
             if unpaid.exists():
                 debtor_ids.append(student.id)
         qs = qs.filter(id__in=debtor_ids)

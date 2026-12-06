@@ -4,7 +4,7 @@ finance/views_billing.py
 Fee discounts and scholarships, payment plans, chasing debtors, and the public
 receipt-verification page.
 """
-from finance.scope import applies, for_class_q
+from finance.scope import applies, audience_q, for_class_q
 from users.models import ENROLLED_STATUSES
 from datetime import date, timedelta
 from decimal import Decimal
@@ -104,7 +104,7 @@ def discount_preview(request):
         from .models import FeeStructure
         session, term = get_active_session(), get_active_term()
         fees = FeeStructure.objects.filter(is_active=True).filter(
-            for_class_q(student.class_assigned)).filter(
+            for_class_q(student.class_assigned) & audience_q(student, term)).filter(
             Q(term=term) | Q(term__isnull=True)).filter(
             Q(session=session) | Q(session__isnull=True))
         gross, off, net, lines = apply_discounts(student, list(fees), term=term, session=session)

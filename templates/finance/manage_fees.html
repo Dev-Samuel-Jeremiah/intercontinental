@@ -369,6 +369,8 @@ body{
   color:var(--green-soft, #86efac);
 }
 
+.badge-blue{background:rgba(96,165,250,.12);color:#93c5fd;border:1px solid rgba(96,165,250,.3)}
+.badge-gold{background:rgba(244,210,31,.1);color:#ffe066;border:1px solid rgba(244,210,31,.3)}
 .badge-red{
   background:var(--red-dim);
   border:1px solid var(--red-border);
@@ -513,7 +515,7 @@ body{
         <h3>Add New Fee Structure</h3>
       </div>
 
-      <form method="POST">
+      <form method="POST" enctype="multipart/form-data">
         {% csrf_token %}
         <input type="hidden" name="action" value="add">
 
@@ -542,8 +544,15 @@ body{
             <label>Term</label>
             <select name="term_id">
               <option value="">Every term</option>
-              {% for t in terms %}<option value="{{ t.pk }}" {% if t.is_active %}selected{% endif %}>{{ t }}</option>{% endfor %}
+              {% for t in terms %}<option value="{{ t.pk }}" {% if t.is_active %}selected{% endif %}>{{ t }}{% if t.is_active %} — current{% elif next_term and t.pk == next_term.pk %} — next term{% endif %}</option>{% endfor %}
             </select>
+            <small style="color:var(--slate2);font-size:.72rem">{% if next_term %}Choose <b>{{ next_term }}</b> to show families next term's fees now — they are not owed until it begins.{% else %}To publish next term's fees early, first add next term under Academic Terms.{% endif %}</small>
+          </div>
+
+          <div class="fg">
+            <label>Who pays it</label>
+            <select name="applies_to">{% for v, l in audiences %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+            <small style="color:var(--slate2);font-size:.72rem">New intakes: learners in their first term. Returning: everyone after it.</small>
           </div>
 
           {% if sections %}<div class="fg">
@@ -567,6 +576,16 @@ body{
           <div class="fg">
             <label>Due Date (optional)</label>
             <input name="due_date" type="date">
+          </div>
+
+          <div class="fg" style="grid-column:1/-1">
+            <label>What it covers (optional, one per line)</label>
+            <textarea name="inclusions" rows="4" placeholder="Tuition&#10;Books (text &amp; stationery)&#10;Uniforms — 2 sets&#10;Breakfast / lunch inclusive"></textarea>
+          </div>
+
+          <div class="fg">
+            <label>Fee analysis PDF (optional)</label>
+            <input name="attachment" type="file" accept="application/pdf,image/*">
           </div>
 
         </div>
@@ -650,7 +669,10 @@ body{
               </td>
 
               <td>
-                {{ fee.term }}
+                {{ fee.term|default:"Every term" }}
+                {% if fee.term_id in later_terms %}<br><span class="badge badge-blue" title="Families see it under Next term's fees; not owed until the term begins"><i class="bi bi-calendar-event"></i> {% if next_term and fee.term_id == next_term.pk %}Next term{% else %}Later term{% endif %}</span>{% endif %}
+                {% if fee.applies_to != 'ALL' %}<br><span class="badge badge-gold">{{ fee.get_applies_to_display }}</span>{% endif %}
+                {% if fee.attachment %}<br><a href="{{ fee.attachment.url }}" target="_blank" style="font-size:.75rem">PDF</a>{% endif %}
               </td>
 
               <td>

@@ -147,6 +147,13 @@ class FeeStructure(TenantModelMixin, models.Model):
     is_active    = models.BooleanField(default=True)
     is_compulsory = models.BooleanField(default=False)
     due_date     = models.DateField(null=True, blank=True)
+    # Who pays it: every learner, only new intakes (in their first term) or only returning learners
+    AUDIENCES = [('ALL', 'Every learner'), ('NEW', 'New intakes only'), ('RETURNING', 'Returning learners only')]
+    applies_to   = models.CharField(max_length=10, choices=AUDIENCES, default='ALL')
+    inclusions   = models.TextField(blank=True, default='',
+                                    help_text='What the fee covers, one item per line (e.g. "Uniforms — 2 sets").')
+    attachment   = models.FileField(upload_to='fee_documents/%Y/', blank=True, null=True,
+                                    help_text='Optional PDF parents can download, e.g. the fee analysis.')
     created_at   = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -154,6 +161,10 @@ class FeeStructure(TenantModelMixin, models.Model):
 
     def __str__(self):
         return f"{self.name}  ₦{self.amount:,.2f}"
+
+    @property
+    def inclusion_list(self):
+        return [ln.strip() for ln in (self.inclusions or '').splitlines() if ln.strip()]
 
 
 # ── School Item ───────────────────────────────────────────────────────────────
@@ -250,8 +261,9 @@ class Invoice(TenantModelMixin, models.Model):
     @classmethod
     def generate_for_student(cls, student, term, session, created_by=None):
         from django.db.models import Q
-        from finance.scope import for_class_q
-        fees = FeeStructure.objects.filter(is_active=True).filter(for_class_q(student.class_assigned)).filter(
+        from finance.scope import audience_q, for_class_q
+        fees = FeeStructure.objects.filter(is_active=True).filter(
+            for_class_q(student.class_assigned) & audience_q(student, term)).filter(
             Q(term=term) | Q(term__isnull=True)
         ).filter(
             Q(session=session) | Q(session__isnull=True)

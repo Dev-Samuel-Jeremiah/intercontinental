@@ -58,6 +58,28 @@ MORE = [
                  'To change the parts later, edit **Detailed score sheet** on the Marking tab; saved scores are '
                  'worked out again.'],
           tips=['Other sections keep their own marking and report card.']),
+    Guide('next_term_fees', 'Publish next term’s fees so parents can see them early', ['finance:manage_fees'],
+          ask=['next term fees', 'next term fee', 'fee structure for next term', 'publish fees early',
+               'new intake fees', 'returning students fees', 'fee analysis', 'fees for new intakes'],
+          who=('admin', 'account', 'leader'), owner=ACCOUNTS,
+          steps=['Make sure next term exists under Academic Terms, with its start date.',
+                 'Open [[finance:manage_fees]]. Type the fee name and amount, and choose next term under **Term** '
+                 '(it is marked “next term”).',
+                 'Choose the **Class** or **Section**, and under **Who pays it** choose **Returning learners only**, '
+                 '**New intakes only** or **Every learner** — e.g. ₦630,000 for returning pupils and ₦855,000 for '
+                 'new intakes.',
+                 'List **What it covers** (one per line) and, if you like, attach the fee analysis PDF. Click **Add Fee**.'],
+          tips=['Parents see it under **Next term’s fees** on their Fees page and dashboard, and may pay early. It is not '
+                'owed — on bills, the Fee Desk or reminders — until that term begins.',
+                'New intakes are learners in their first term; everyone else is returning.']),
+    Guide('parent_next_term_fees', 'See next term’s fees for my child', ['finance:parent_wallet'],
+          ask=['next term fees', 'how much is next term', 'fees for next term', 'pay next term early'],
+          who=('parent',), owner=ACCOUNTS,
+          steps=['Open [[finance:parent_wallet]] and choose your child.',
+                 'Scroll to **Next term’s fees**: each fee, what it covers and the total. Click **Fee analysis** for '
+                 'the school’s PDF.',
+                 'To pay early, fund your wallet and click **Pay early**.'],
+          tips=['They are not owed until next term begins.']),
     Guide('skills_behaviour', 'Tick skills and behaviour and write remarks on Term Results', ['results:term_results'],
           ask=['skills and behaviour', 'affective domain', 'psychomotor', 'tick behaviour', 'rate behaviour',
                'subject remark', 'subject teacher comment', 'term results remark', 'skills rating'],

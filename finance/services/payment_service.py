@@ -7,7 +7,7 @@ Payment → Approval → Wallet Credit → Billing Update →
   Child FIFO Split → Installment Record → Receipt → Statement
 """
 
-from finance.scope import applies, for_class_q
+from finance.scope import applies, audience_q, for_class_q, for_student, future_term_ids
 from users.models import ENROLLED_STATUSES
 import hashlib
 import hmac
@@ -92,7 +92,7 @@ def ensure_child_billing(student, term, session):
 
     # Always (re)compute total_fee and paid so figures stay accurate
     fees = FeeStructure.objects.filter(is_active=True).filter(
-        for_class_q(student.class_assigned)
+        for_class_q(student.class_assigned) & audience_q(student, term)
     ).filter(
         Q(term=term) | Q(term__isnull=True)
     ).filter(
@@ -726,7 +726,8 @@ def get_finance_summary(session=None, term=None):
         Q(term=term) | Q(term__isnull=True)
     ).filter(
         Q(session=session) | Q(session__isnull=True)
-    ) if (session or term) else FeeStructure.objects.filter(is_active=True)
+    ) if (session or term) else FeeStructure.objects.filter(is_active=True).exclude(
+        term_id__in=future_term_ids(term))
 
     # Fees and payments read once, then matched to each student here
     all_fees = list(fee_qs)
@@ -738,8 +739,7 @@ def get_finance_summary(session=None, term=None):
                                 .values_list('student_id', 'fee_structure_id', 's')):
         paid_on[(sid, fee_id)] = amount or Decimal('0')
     for student in active_students:
-        student_fees = [f for f in all_fees
-                        if applies(f, student.class_assigned)]
+        student_fees = [f for f in all_fees if for_student(f, student, term)]
         student_expected = sum(f.amount for f in student_fees)
         if student_expected == 0:
             continue
