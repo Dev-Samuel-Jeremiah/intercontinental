@@ -54,7 +54,7 @@ def home(request):
         'today': metrics.attendance_today(t), 'kpis': metrics.kpis(t), 'results': metrics.results_summary(t),
         'fee': metrics.fee_position(t) if fees else None, 'cash': metrics.collections(t) if fees else None,
         'events': upcoming(t, 'STAFF', days=21, limit=6), 'feed': metrics.activity(t, limit=8), 'fees': fees,
-        'roll': metrics.on_roll(t).count(), 'is_admin': can_manage(request.user)})
+        'roll': metrics.children(t).count(), 'is_admin': can_manage(request.user)})
 
 
 # ─────────────────────────────────────────────────────────────────────────────
@@ -101,7 +101,7 @@ def enrolment(request):
         m['jw'], m['lw'] = round(100 * m['joined'] / peak), round(100 * m['left'] / peak)
     return render(request, 'analytics/enrolment.html', {
         'series': series, 'ahead': ahead, 'levels': metrics.by_level(t), 'movement': movement,
-        'retention': metrics.retention(t, 12), 'roll': metrics.on_roll(t).count(),
+        'retention': metrics.retention(t, 12), 'roll': metrics.children(t).count(),
         'change': (series[-1]['count'] - series[-13]['count']) if len(series) > 12 else None})
 
 
@@ -283,7 +283,7 @@ def board_pack(request):
         'kpis': metrics.kpis(t), 'fee': metrics.fee_position(t), 'by_class': metrics.collection_by_class(t),
         'ageing': metrics.debt_ageing(t), 'results': metrics.results_summary(t), 'series': series, 'ahead': ahead,
         'levels': metrics.by_level(t), 'retention': metrics.retention(t, 6), 'demo': metrics.demographics(t),
-        'attendance': metrics.attendance_rate(t, 30), 'roll': metrics.on_roll(t).count()})
+        'attendance': metrics.attendance_rate(t, 30), 'roll': metrics.children(t).count()})
 
 
 # ─────────────────────────────────────────────────────────────────────────────

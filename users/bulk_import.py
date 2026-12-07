@@ -25,7 +25,7 @@ from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 
-from .models import GENDER_OPTIONS, STATUS_OPTIONS, Class, Staff, Student, User
+from .models import ENROLLED_STATUSES, GENDER_OPTIONS, STATUS_OPTIONS, Class, Staff, Student, User
 from .passwords import generate_term_password
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
@@ -309,6 +309,9 @@ def validate_students(tenant, rows, create_classes=False):
     known = {(n.lower(), d): a for n, d, a in Student.objects.filter(tenant=tenant)
              .values_list('full_name', 'date_of_birth', 'admission_number')}
     seen_adm, new_classes, checks = {}, set(), []
+    from . import identity
+    pool = list(Student.objects.filter(tenant=tenant, status__in=ENROLLED_STATUSES, merged_into__isnull=True)
+                .select_related('class_assigned', 'main_record'))
     for number, raw in rows:
         r = RowCheck(number, raw)
         name = _text(raw.get('full_name'))
@@ -361,6 +364,23 @@ def validate_students(tenant, rows, create_classes=False):
                               f'({known[(name.lower(), r.data["date_of_birth"])]}).')
         if not r.data['parent_phone'] and not email:
             r.warnings.append('No parent phone or email — the family will not receive messages.')
+        # The same child already at the school (another section, or this one again)?
+        r.data['match'] = None
+        if name and r.ok:
+            found = identity.find(tenant, name, r.data.get('parent_phone'), r.data.get('date_of_birth'), pool=pool)
+            if found:
+                m = found[0]
+                target = classes.get(cls.lower()) if cls else None
+                same = identity.same_section(m, target) if target else False
+                r.data['match'] = {'pk': m['student'].pk, 'name': m['student'].full_name,
+                                   'adm': m['student'].admission_number, 'sections': ', '.join(m['sections']),
+                                   'why': ', '.join(m['reasons']), 'same': same}
+                r.warnings.append(
+                    f"Already at the school as {m['student'].full_name} ({m['student'].admission_number}, "
+                    f"{', '.join(m['sections'])}; {', '.join(m['reasons'])}). "
+                    + ('Already in this section — left out unless you choose otherwise.' if same else
+                       'Will be added to that child as a new section enrolment (same login and parent account) '
+                       'unless you choose otherwise.'))
         checks.append(r)
     return checks, sorted(new_classes, key=str.lower)
 
@@ -455,9 +475,18 @@ def _first_last(name):
     return first[:150], last[:150]
 
 
-def import_students(tenant, checks, new_classes=()):
-    """Save every row that passed. Returns one dict per new student, with their passwords."""
-    ok = [c for c in checks if c.ok]
+def default_choice(check):
+    m = check.data.get('match')
+    return 'new' if not m else ('skip' if m['same'] else 'enrol')
+
+
+def import_students(tenant, checks, new_classes=(), choices=None):
+    """Save every row that passed. Returns one dict per new student, with their passwords. A row matching a child
+    already at the school is, by `choices` ({row number: 'enrol' | 'new' | 'skip'}), added to that child as a
+    section enrolment (no new login), registered as a new child, or left out."""
+    from . import identity
+    choices = choices or {}
+    ok = [c for c in checks if c.ok and choices.get(c.number, default_choice(c)) != 'skip']
     created = []
     with transaction.atomic():
         classes = {c.name.strip().lower(): c for c in Class.objects.filter(tenant=tenant)}
@@ -469,6 +498,17 @@ def import_students(tenant, checks, new_classes=()):
         for c in ok:
             d = c.data
             adm = d['admission_number'] or next(blanks)
+            if d.get('match') and choices.get(c.number, default_choice(c)) == 'enrol':
+                main = Student.objects.filter(pk=d['match']['pk']).select_related('user').first()
+                if main is not None:
+                    cls = classes.get(d['class_name'].lower()) if d['class_name'] else None
+                    identity.enrol(main, cls, adm, full_name=d['full_name'], gender=d['gender'],
+                                   date_of_birth=d['date_of_birth'], status=d['status'])
+                    created.append({'admission_number': adm, 'full_name': d['full_name'],
+                                    'class': cls.name if cls else '',
+                                    'student_password': f"(signs in as {main.user.username})",
+                                    'parent_password': '(same family account)', 'parent_phone': d['parent_phone'] or ''})
+                    continue
             student_pw, parent_pw = generate_term_password(), generate_term_password()
             first, last = _first_last(d['full_name'])
             try:

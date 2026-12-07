@@ -640,7 +640,34 @@ def register_student(request):
                 form.add_error('admission_number', str(problem))
                 messages.error(request, str(problem))
         if form.is_valid():
+            # Is this child already at the school (e.g. in another section)? Then they get a section enrolment
+            # under their own record — one login, one family account — not a second, unrelated record.
+            from . import identity
             school_class = form.cleaned_data.get('class_assigned')
+            enrol_into = request.POST.get('enrol_into')
+            if not enrol_into and not request.POST.get('confirm_new'):
+                matches = identity.find(request.tenant, form.cleaned_data.get('full_name'),
+                                        form.cleaned_data.get('parent_phone'), form.cleaned_data.get('date_of_birth'))
+                if matches:
+                    for m in matches:
+                        m['same_section'] = identity.same_section(m, school_class)
+                    return render(request, "students/register_student.html", {
+                        "form": form, "matches": matches, "target_class": school_class,
+                        "target_section": identity.section_of_class(school_class)})
+            if enrol_into:
+                main = Student.objects.filter(pk=enrol_into).select_related('user').first()
+                if main is None:
+                    messages.error(request, 'That learner was not found.')
+                    return render(request, "students/register_student.html", {"form": form})
+                admission_no = (numbers.claim(request.tenant, typed, school_class) if typed
+                                else numbers.reserve(request.tenant, school_class))
+                rec = identity.enrol(main, school_class, admission_no, **{
+                    k: form.cleaned_data.get(k) for k in ('full_name', 'gender', 'date_of_birth', 'parent_name',
+                                                          'parent_phone', 'parent_email', 'address', 'passport')})
+                messages.success(request, f"{rec.full_name} now also attends {school_class.name if school_class else 'a new section'} "
+                                          f"(record {admission_no}). They keep signing in with their own login "
+                                          f"({rec.user.username}), and the family keeps one parent account.")
+                return redirect('users:student_profile', rec.pk)
             admission_no = (numbers.claim(request.tenant, typed, school_class) if typed
                             else numbers.reserve(request.tenant, school_class))
             student_password = generate_term_password()

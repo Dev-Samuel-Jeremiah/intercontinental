@@ -167,6 +167,17 @@ def _attention_items():
         from analytics import metrics
         return len((metrics.attendance_today(t) or {}).get('unmarked') or [])
 
+    def possible_duplicates(t):
+        """Learners who look entered twice (or in two sections and not linked yet): worked out once an hour."""
+        from django.core.cache import cache
+        key = f'dup-pairs:{t.pk}'
+        n = cache.get(key)
+        if n is None:
+            from users.roster import find_duplicates
+            n = len(find_duplicates(t))
+            cache.set(key, n, 3600)
+        return n
+
     def held_comments(t):
         from moments.models import Comment
         return Comment._default_manager.filter(post__tenant=t, status='HELD').count()
@@ -194,6 +205,8 @@ def _attention_items():
          'curriculum:review', 'journal-richtext'),
         ('amber', 'New admission applications', count('admissions.models.Application', status='NEW'),
          'admissions:board', 'person-plus'),
+        ('amber', 'Learners possibly registered twice — link or merge them', possible_duplicates,
+         'users:duplicates', 'people'),
         ('amber', 'Corrections sent by parents', count('users.models.ProfileChangeRequest', status='PENDING'),
          'users:change_requests', 'pencil-square'),
         ('amber', 'People asking for a new password', count('security.models.PasswordHelpRequest', status='OPEN'),
@@ -291,7 +304,7 @@ def super_admin(request):
     checks = safe(lambda: platform.health(t), [])
     return {
         'people': safe(lambda: {
-            'students': metrics.on_roll(t).count(), 'staff': Staff.objects.filter(tenant=t).count(),
+            'students': metrics.children(t).count(), 'staff': Staff.objects.filter(tenant=t).count(),
             'parents': User.objects.filter(tenant=t, is_parent=True, is_active=True).count(),
             'classes': Class.objects.filter(tenant=t).count(),
             'online': UserSession.objects.filter(tenant=t, ended_at__isnull=True, last_seen__gte=now - timedelta(minutes=15)).count(),

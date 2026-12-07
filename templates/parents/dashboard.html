@@ -44,6 +44,8 @@
     {% for o in child_sections %}<a class="enr-o{% if o.current %} on{% endif %}" href="?student={{ o.student.pk }}"{% if o.current %} aria-current="true"{% endif %}><b>{{ o.section }}</b><small>{{ o.student.class_assigned.name|default:"" }}</small></a>{% endfor %}
   </div>{% endif %}
 
+  {% if student and not student.date_of_birth %}<a class="dob-ask" href="{% url 'users:parent_corrections' %}?field=date_of_birth&child={{ student.id }}"><i class="bi bi-calendar-heart"></i> Please add {{ student.full_name }}'s date of birth — it keeps the school's records right. <b>Add it →</b></a>
+  <style>.dob-ask{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin:0 0 1rem;padding:.75rem 1rem;border-radius:14px;border:1px solid rgba(251,146,60,.45);background:rgba(251,146,60,.1);color:var(--white);text-decoration:none;font-size:.88rem}.dob-ask b{color:#fdba74}</style>{% endif %}
   <div class="pc-kids">{% for c in ins.cards %}{% if c.student.id not in linked_hidden %}<a class="pc-kid{% if c.student.id == shown_child_id %} on{% endif %}" href="?student={{ c.student.id }}">
     <span class="ph">{% if c.student.passport %}<img src="{{ c.student.passport.url }}" alt="">{% else %}{{ c.student.full_name|slice:":1"|upper }}{% endif %}</span>
     <div style="min-width:0"><b>{{ c.student.full_name }}</b><span class="hint">{{ c.student.class_assigned.name|default:"No class" }}</span>

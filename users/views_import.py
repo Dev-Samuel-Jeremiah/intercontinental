@@ -133,7 +133,9 @@ def import_confirm(request, kind):
         return redirect(f'users:import_{kind}')
     try:
         if kind == 'students':
-            created = bi.import_students(request.tenant, checks, new_classes)
+            choices = {c.number: request.POST.get(f'match_{c.number}') for c in checks
+                       if request.POST.get(f'match_{c.number}') in ('enrol', 'new', 'skip')}
+            created = bi.import_students(request.tenant, checks, new_classes, choices)
         else:
             created = bi.import_staff(request.tenant, checks)
     except bi.ImportFileError as problem:

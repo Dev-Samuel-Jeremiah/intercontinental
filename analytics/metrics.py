@@ -33,6 +33,13 @@ def on_roll(tenant):
     return Student.objects.filter(tenant=tenant, status__in=ENROLLED_STATUSES)
 
 
+def children(tenant):
+    """Children on the roll, each counted once: a child in two sections (Islamiyya and the school, say) has a record
+    in each, linked to their main record — only the main record counts here. Section and class figures still count
+    every record in them."""
+    return on_roll(tenant).exclude(main_record__status__in=ENROLLED_STATUSES)
+
+
 # ─────────────────────────────────────────────────────────────────────────────
 # Attendance
 # ─────────────────────────────────────────────────────────────────────────────
@@ -192,7 +199,7 @@ def kpis(tenant):
     results = results_summary(tenant) or {}
     values = {'attendance': attendance_rate(tenant), 'fees': fee_position(tenant)['rate'],
               'pass_rate': results.get('pass_rate'), 'average': results.get('average'),
-              'enrolment': on_roll(tenant).count()}
+              'enrolment': children(tenant).count()}
     targets = {k.metric: float(k.target) for k in KPITarget.objects.filter(tenant=tenant)}
     out = []
     for key, label in METRICS:

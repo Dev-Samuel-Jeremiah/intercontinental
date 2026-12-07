@@ -605,6 +605,32 @@ body { background: var(--ink); color: var(--white); font-family: 'Outfit', sans-
     <form method="POST" enctype="multipart/form-data" id="studentForm">
       {% csrf_token %}
       <input type="hidden" name="captured_passport_data" id="captured_passport_data">
+      {% if matches %}
+      <div class="idm">
+        <div class="idm-h"><i class="bi bi-person-check-fill"></i> This child may already be at the school</div>
+        <p class="idm-sub">Registering again would give the child a second record, login and parent account. If it is the same child, add {{ target_section.name|default:target_class.name|default:"this class" }} to their existing record instead — each section keeps its own class, results, attendance and fees.</p>
+        {% for m in matches %}<div class="idm-row">
+          <div><b>{{ m.student.full_name }}</b> · {{ m.student.admission_number }}<br>
+            <span class="idm-meta">In: {{ m.sections|join:", " }} · {{ m.reasons|join:", " }}{% if m.student.parent_phone %} · parent {{ m.student.parent_phone }}{% endif %}{% if m.student.date_of_birth %} · born {{ m.student.date_of_birth|date:"j M Y" }}{% endif %}</span></div>
+          {% if m.same_section %}<span class="idm-warn"><i class="bi bi-exclamation-triangle"></i> Already in {{ target_section.name|default:"this class" }} — probably the same child entered again</span>
+          {% else %}<button type="submit" name="enrol_into" value="{{ m.student.pk }}" class="idm-btn"><i class="bi bi-diagram-2"></i> Same child — add {{ target_class.name }}</button>{% endif %}
+        </div>{% endfor %}
+        <div class="idm-foot"><button type="submit" name="confirm_new" value="1" class="idm-ghost">It's a different child — register as new</button>
+          <a href="{% url 'users:register_student' %}" class="idm-ghost">Cancel</a></div>
+      </div>
+      <style>
+        .idm{margin:0 0 1.4rem;padding:1.1rem 1.2rem;border-radius:16px;border:1px solid rgba(244,210,31,.45);background:rgba(244,210,31,.07)}
+        .idm-h{font-weight:700;color:var(--white);font-size:1rem;display:flex;gap:.5rem;align-items:center}
+        .idm-h i{color:#f4d21f}
+        .idm-sub{color:var(--slate2, #94a3b8);font-size:.86rem;margin:.4rem 0 .8rem}
+        .idm-row{display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap;padding:.7rem .8rem;border-radius:12px;background:rgba(0,0,0,.18);margin-bottom:.5rem;color:var(--white)}
+        .idm-meta{font-size:.78rem;color:var(--slate2, #94a3b8)}
+        .idm-btn{background:linear-gradient(135deg,#ffe066,#f4d21f);color:#0a1f44;border:0;border-radius:10px;padding:.55rem .9rem;font:inherit;font-weight:700;cursor:pointer}
+        .idm-warn{font-size:.8rem;color:#fca5a5}
+        .idm-foot{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.6rem}
+        .idm-ghost{background:none;border:1px solid rgba(255,255,255,.25);color:var(--white);border-radius:10px;padding:.5rem .9rem;font:inherit;font-size:.85rem;cursor:pointer;text-decoration:none}
+      </style>
+      {% endif %}
 
       <!-- ── Photo Section ── -->
       <div class="section-divider">

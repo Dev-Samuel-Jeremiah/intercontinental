@@ -208,7 +208,9 @@ def duplicates(request):
     if not can_manage(request.user):
         return _deny(request, 'review duplicate records')
     if request.method == 'POST':
+        from django.core.cache import cache
         from . import enrolments
+        cache.delete(f'dup-pairs:{request.tenant.pk}')          # the Command Centre's count is worked out again
         if request.POST.get('do') == 'link_many':
             # Ticked pairs: the same child in two sections (e.g. Conventional and Islamiyya)
             done = 0
@@ -407,6 +409,8 @@ def merge_records(request):
     if request.method == 'POST' and request.POST.get('do') == 'merge':
         chosen = {c['key'] for c in conflicts if request.POST.get(f"r_{c['key']}") == 'other'}
         try:
+            from django.core.cache import cache
+            cache.delete(f'dup-pairs:{request.tenant.pk}')
             log = M.merge(kept, other, request.user, chosen)
         except M.MergeError as problem:
             messages.error(request, str(problem))

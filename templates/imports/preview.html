@@ -35,7 +35,7 @@
 {% if new_classes %}<div class="rp-banner"><i class="bi bi-plus-square"></i> New classes will be created: {{ new_classes|join:", " }}.</div>{% endif %}
 
 {% if ready %}
-<form method="post" action="{% url 'users:import_'|add:kind|add:'_confirm' %}" class="ip-confirm">{% csrf_token %}
+<form method="post" action="{% url 'users:import_'|add:kind|add:'_confirm' %}" class="ip-confirm" id="ipConfirm">{% csrf_token %}
   <p><b>Register {{ ready }} {% if ready == 1 %}{{ one }}{% else %}{{ many }}{% endif %}</b>{% if failed %} — the {{ failed }} row{{ failed|pluralize }} with problems will be skipped; fix {% if failed == 1 %}it{% else %}them{% endif %} and import again later{% endif %}.
     {% if kind == 'students' %}Each student gets a student password and a parent password.{% else %}Each person gets a temporary password to change at first sign-in.{% endif %}</p>
   <button class="rp-btn gold" type="submit" onclick="this.disabled=true;this.innerHTML='<i class=\'bi bi-hourglass-split\'></i> Registering…';this.form.submit()"><i class="bi bi-check2-all"></i> Import {{ ready }} {% if ready == 1 %}{{ one }}{% else %}{{ many }}{% endif %}</button>
@@ -44,6 +44,7 @@
 <div class="rp-banner" style="background:var(--red-dim);border-color:var(--red-border);color:var(--red)"><i class="bi bi-x-octagon"></i> No rows are ready yet. Fix the problems below in Excel and upload the file again.</div>
 {% endif %}
 
+<style>.ip-match{display:flex;gap:.4rem;align-items:center;flex-wrap:wrap;margin-top:.4rem;font-size:.78rem;color:var(--slate2)}.ip-match select{font:inherit;font-size:.8rem;padding:.3rem .4rem;border-radius:8px;background:var(--surface2);color:var(--white);border:1px solid var(--rim2)}</style>
 <div class="rp-panel">
   <div class="rp-panel-h">
     <h3><i class="bi bi-list-check"></i> Rows</h3>
@@ -73,6 +74,12 @@
                 {% for e in c.errors %}<li class="e"><i class="bi bi-x-circle"></i><span>{{ e }}</span></li>{% endfor %}
                 {% for w in c.warnings %}<li class="w"><i class="bi bi-info-circle"></i><span>{{ w }}</span></li>{% endfor %}
               </ul>{% endif %}
+              {% if c.ok and c.data.match %}<label class="ip-match">This row:
+                <select name="match_{{ c.number }}" form="ipConfirm">
+                  <option value="enrol" {% if not c.data.match.same %}selected{% endif %}>Same child — add to {{ c.data.match.adm }}</option>
+                  <option value="new">A different child — register as new</option>
+                  <option value="skip" {% if c.data.match.same %}selected{% endif %}>Leave out</option>
+                </select></label>{% endif %}
             {% else %}{{ value|default:"—" }}{% endif %}
           </td>
           {% endfor %}

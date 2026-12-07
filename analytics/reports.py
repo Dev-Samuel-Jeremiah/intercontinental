@@ -17,7 +17,7 @@ def summary(tenant):
     return {'school': tenant, 'today': timezone.localdate(), 'attendance': metrics.attendance_rate(tenant, 7),
             'attendance_30': metrics.attendance_rate(tenant, 30), 'fees': metrics.fee_position(tenant),
             'collections': metrics.collections(tenant, weeks=4), 'results': metrics.results_summary(tenant),
-            'roll': metrics.on_roll(tenant).count(), 'kpis': metrics.kpis(tenant),
+            'roll': metrics.children(tenant).count(), 'kpis': metrics.kpis(tenant),
             'movement': metrics.joiners_and_leavers(tenant, 1)[-1], 'url': tenant.portal_url}
 
 

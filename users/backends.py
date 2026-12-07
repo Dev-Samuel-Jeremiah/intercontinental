@@ -1,4 +1,4 @@
-from django.contrib.auth.backends import BaseBackend
+from django.contrib.auth.backends import BaseBackend, ModelBackend
 from django.contrib.auth import get_user_model
 from django.conf import settings
 from users.models import Student
@@ -36,11 +36,19 @@ class ParentBackend(BaseBackend):
             student = qs.filter(admission_number__iexact=admission_number.strip()).first()
             if student is None:
                 return None
+            child = student            # the record whose parent password is typed
 
             # The parent's own password for this child. The shared master
             # password is only consulted when a deployment opts back in.
+            # A child in several sections (or entered twice and merged) has one family account: any of the
+            # child's admission numbers with that record's parent password opens the main record's account.
+            from users.merge import current
+            student = current(student)
+            if student.main_record_id:
+                student = student.main_record
             password_ok = (
-                term_password_matches(password, student.parent_term_password)
+                term_password_matches(password, child.parent_term_password)
+                or term_password_matches(password, student.parent_term_password)
                 or master_password_allowed(password, master_pass,
                                            who=f"parent of {student.admission_number}",
                                            tenant=tenant)
@@ -74,3 +82,23 @@ class ParentBackend(BaseBackend):
             return User.objects.get(pk=user_id)
         except User.DoesNotExist:
             return None
+
+class LinkedStudentBackend(ModelBackend):
+    """A child in several sections has one account: signing in with the login of any of their section records (or
+    of a record merged into another) opens the main record's account, which switches between the sections."""
+
+    def authenticate(self, request, username=None, password=None, **kwargs):
+        user = super().authenticate(request, username=username, password=password, **kwargs)
+        if user is None or not getattr(user, 'is_student', False):
+            return None                       # not a student: the standard backend signs them in as usual
+        from users.merge import current
+        rec = user.student
+        if rec is None:
+            rec = Student._default_manager.filter(user=user).first()
+        if rec is None:
+            return user
+        main = current(rec)
+        main = main.main_record if main.main_record_id else main
+        if main.user_id != user.pk and main.user.is_active:
+            return main.user
+        return user

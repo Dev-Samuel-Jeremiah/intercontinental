@@ -52,10 +52,10 @@
     <form method="post">{% csrf_token %}
       {% if children|length > 1 %}
       <label>Child</label>
-      <select name="child_id" required>{% for c in children %}<option value="{{ c.id }}">{{ c.full_name }} ({{ c.admission_number }})</option>{% endfor %}</select>
+      <select name="child_id" required>{% for c in children %}<option value="{{ c.id }}" {% if request.GET.child == c.id|stringformat:"s" %}selected{% endif %}>{{ c.full_name }} ({{ c.admission_number }})</option>{% endfor %}</select>
       {% else %}<input type="hidden" name="child_id" value="{{ children.0.id }}"><p class="hint" style="margin:0">For {{ children.0.full_name }} ({{ children.0.admission_number }})</p>{% endif %}
       <label>Detail</label>
-      <select name="field" id="field" required>{% for v, l in fields %}<option value="{{ v }}">{{ l }}</option>{% endfor %}</select>
+      <select name="field" id="field" required>{% for v, l in fields %}<option value="{{ v }}" {% if request.GET.field == v %}selected{% endif %}>{{ l }}</option>{% endfor %}</select>
       <label>What it should be</label>
       <input name="new_value" id="newval" required maxlength="255" autocomplete="off">
       <label>Anything the school should know <span class="hint">(optional)</span></label>

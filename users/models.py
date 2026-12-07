@@ -146,6 +146,11 @@ class User(AbstractUser):
         key = (kind, getattr(tenant, 'pk', None))
         if key not in found:
             qs = getattr(self, related)
+            if kind == 'student':
+                # one login may hold a child's records in several sections: the main record comes first, and
+                # a merged duplicate never does
+                from django.db.models import F
+                qs = qs.exclude(status='Duplicate').order_by(F('main_record').asc(nulls_first=True), 'pk')
             found[key] = qs.filter(tenant=tenant).first() if tenant else qs.first()
         return found[key]
 

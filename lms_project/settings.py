@@ -327,6 +327,8 @@ SILENCED_SYSTEM_CHECKS = ['auth.W004']
 
 AUTHENTICATION_BACKENDS = [
     'users.backends.ParentBackend',
+    # A child in several sections: any of their logins opens their one account
+    'users.backends.LinkedStudentBackend',
     'django.contrib.auth.backends.ModelBackend',
 ]
 # ── Master passwords (legacy) ────────────────────────────────────────────────

@@ -9,7 +9,7 @@ from cbt import engine as cbt_engine
 from cbt.models import Exam, ExamAttempt
 from results.models import TermResult, Term, AcademicSession
 from classroom.models import Course
-from users.models import Student, Attendance, ClassSubject
+from users.models import ENROLLED_STATUSES, Student, Attendance, ClassSubject
 from idcards.services import get_or_create_student_card
 
 import random
@@ -112,7 +112,9 @@ def super_admin_dashboard(request):
                          'weeks': -(-total_days // 7), 'days_left': total_days - done}
 
     now = timezone.now()
-    total_students = students.count()
+    # the whole school: each child once (a child in two sections has a linked record in each); a section: its records
+    total_students = (students.filter(status__in=ENROLLED_STATUSES).exclude(main_record__status__in=ENROLLED_STATUSES).count()
+                      if class_ids is None else students.filter(status__in=ENROLLED_STATUSES).count())
     total_classes = classes.count()
 
     # All counts auto-scoped to current tenant via TenantManager
@@ -185,7 +187,8 @@ def admin_dashboard(request):
         'active_class':    active_class,
         'active_term':     active_term,
         'total_users':     User.objects.filter(tenant=request.tenant).count(),
-        'total_students':  Student.objects.count(),
+        'total_students':  Student.objects.filter(status__in=ENROLLED_STATUSES).exclude(
+            main_record__status__in=ENROLLED_STATUSES).count(),
         'total_staff':     Staff.objects.count(),
         'total_subjects':  Subject.objects.count(),
         'total_classes':   Class.objects.count(),
@@ -229,7 +232,8 @@ def teacher_dashboard(request):
         'upcoming_exams': my_exams.filter(published=True).order_by('start_time')[:5],
         # School-wide visibility — all auto-scoped to current tenant via TenantManager
         'total_users':     User.objects.filter(tenant=request.tenant).count(),
-        'total_students':  Student.objects.count(),
+        'total_students':  Student.objects.filter(status__in=ENROLLED_STATUSES).exclude(
+            main_record__status__in=ENROLLED_STATUSES).count(),
         'total_staff':     Staff.objects.count(),
         'total_subjects':  Subject.objects.count(),
         'total_classes':   Class.objects.count(),
