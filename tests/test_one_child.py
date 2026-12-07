@@ -137,3 +137,24 @@ class OneChildTests(TenantTestCase):
         self.assertEqual(identity.name_key('ABBAS ABBA USMAN'), identity.name_key('USMAN ABBAS ABBA'))
         set_current_tenant(self.school)
         self.assertEqual(identity.find(self.school, 'USMAN USMAN ABBAS'), [])
+
+    def test_deleting_never_erases_scores(self):
+        set_current_tenant(self.school)
+        session = AcademicSession.objects.create(tenant=self.school, name='2026/2027', is_active=True)
+        term = Term.objects.create(tenant=self.school, name='1st Term', session=session, is_active=True,
+                                   start_date=timezone.localdate() - timedelta(days=30))
+        french = Subject.objects.create(tenant=self.school, name='FRENCH LANGUAGE')
+        TermResult.objects.create(tenant=self.school, student=self.abbas, class_assigned=self.g1, subject=french,
+                                  term=term, session=session, exam_score=50)
+        r = self.client.post('/settings/', {'action': 'delete_subject', 'subject_id': french.pk}, HTTP_HOST=self.h,
+                             follow=True)
+        self.assertContains(r, 'cannot be deleted')
+        r = self.client.post(f'/students/delete/{self.abbas.pk}/', HTTP_HOST=self.h, follow=True)
+        self.assertContains(r, 'cannot be deleted')
+        set_current_tenant(self.school)
+        self.assertTrue(Subject.objects.filter(pk=french.pk).exists())
+        self.assertEqual(TermResult.objects.get(student=self.abbas).exam_score, 50)
+        empty = Subject.objects.create(tenant=self.school, name='UNUSED')
+        self.client.post('/settings/', {'action': 'delete_subject', 'subject_id': empty.pk}, HTTP_HOST=self.h)
+        set_current_tenant(self.school)
+        self.assertFalse(Subject.objects.filter(pk=empty.pk).exists())          # a subject with no scores still goes

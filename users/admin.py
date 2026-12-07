@@ -22,6 +22,17 @@ class StaffAdmin(admin.ModelAdmin):
 @admin.register(Student)
 class StudentAdmin(admin.ModelAdmin):
     list_display = ('full_name', 'admission_number', 'class_assigned', 'status', 'current_term')
+
+    def has_delete_permission(self, request, obj=None):          # a learner with scores is never deleted
+        from .safeguards import student_scores
+        return super().has_delete_permission(request, obj) and not (obj is not None and student_scores(obj))
+
+    def delete_queryset(self, request, queryset):
+        from .safeguards import student_scores
+        keep = [s.pk for s in queryset if student_scores(s)]
+        if keep:
+            self.message_user(request, f'{len(keep)} learner(s) with scores were kept.', level='warning')
+        queryset.exclude(pk__in=keep).delete()
     search_fields = ('full_name', 'admission_number')
     list_filter = ('status', 'current_term', 'class_assigned')
     autocomplete_fields = ('class_assigned',)
@@ -36,6 +47,17 @@ class ClassAdmin(admin.ModelAdmin):
 @admin.register(Subject)
 class SubjectAdmin(admin.ModelAdmin):
     list_display = ('name', 'code')
+
+    def has_delete_permission(self, request, obj=None):          # a subject with scores is never deleted
+        from .safeguards import subject_scores
+        return super().has_delete_permission(request, obj) and not (obj is not None and subject_scores(obj))
+
+    def delete_queryset(self, request, queryset):
+        from .safeguards import subject_scores
+        keep = [s.pk for s in queryset if subject_scores(s)]
+        if keep:
+            self.message_user(request, f'{len(keep)} subject(s) with scores were kept.', level='warning')
+        queryset.exclude(pk__in=keep).delete()
     search_fields = ('name', 'code')
 
 # ----------------- ClassSubject -----------------

@@ -896,6 +896,11 @@ def delete_student(request, student_id):
 
     student_name = student.full_name
     admission_no = student.admission_number
+    from .safeguards import student_refusal
+    refusal = student_refusal(student)
+    if refusal:                                       # never erase scores by deleting the learner
+        messages.error(request, refusal)
+        return redirect('users:student_profile', student_id=student.id)
 
     from django.db import transaction
     from django.db.models import ProtectedError

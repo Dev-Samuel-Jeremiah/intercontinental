@@ -279,8 +279,14 @@ def school_settings(request):
             return redirect('school_settings:home')
 
         elif action == 'delete_subject':
-            Subject.objects.filter(pk=request.POST.get('subject_id')).delete()
-            messages.success(request, "Subject removed.")
+            from users.safeguards import subject_refusal
+            subject = Subject.objects.filter(pk=request.POST.get('subject_id')).first()
+            refusal = subject_refusal(subject) if subject else ''
+            if refusal:                               # never erase scores by deleting their subject
+                messages.error(request, refusal)
+            elif subject:
+                subject.delete()
+                messages.success(request, "Subject removed.")
             return redirect('school_settings:home')
 
         # ── Skills & Behaviour ───────────────────────────────────────
