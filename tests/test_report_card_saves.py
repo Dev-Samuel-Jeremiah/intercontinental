@@ -262,3 +262,37 @@ class OwnClassesTests(_Base):
         set_current_tenant(self.school)
         self.assertEqual(StudentTermAttendance.objects.get(student=self.ada).days_present, 60)
         self.assertFalse(StudentTermAttendance.objects.filter(student=self.cy).exists())    # not their class
+
+
+class MovedLearnerScoreSheetTests(TenantTestCase):
+    """A learner moved to another class keeps their result for a subject; opening the new class's sheet never
+    fails trying to add a second one (it used to crash with a duplicate-key error)."""
+
+    def test_moved_learner_sheet_opens(self):
+        from datetime import timedelta
+        from django.utils import timezone
+        from academics.models import AcademicSession, Term
+        from results.models import TermResult
+        from users.models import ClassSubject, Subject
+        from tests.factories import make_admin, make_class, make_school, make_student
+        from tenants.middleware import set_current_tenant
+        school = make_school('alpha'); admin = make_admin(school)
+        old, new = make_class(school, 'GRADE ONE BIXBY'), make_class(school, 'GRADE ONE SPARKLES')
+        kid = make_student(school, 'INT/2536', full_name='ISRAEL ABRAHAM', school_class=old)
+        set_current_tenant(school)
+        session = AcademicSession.objects.create(tenant=school, name='2026/2027', is_active=True)
+        term = Term.objects.create(tenant=school, name='1st Term', session=session, is_active=True,
+                                   start_date=timezone.localdate() - timedelta(days=30))
+        french = Subject.objects.create(tenant=school, name='FRENCH')
+        for c in (old, new):
+            ClassSubject.objects.create(tenant=school, school_class=c, subject=french)
+        TermResult.objects.create(tenant=school, student=kid, class_assigned=old, subject=french, term=term,
+                                  session=session, exam_score=40)
+        kid.class_assigned = new; kid.save()
+        self.client.force_login(admin)
+        r = self.client.get(f'/results/manual-scores/?class={new.pk}&subject={french.pk}&term={term.pk}',
+                            HTTP_HOST=self.host(school))
+        self.assertEqual(r.status_code, 200)
+        set_current_tenant(school)
+        tr = TermResult.objects.get(student=kid, subject=french)
+        self.assertEqual((tr.class_assigned_id, tr.exam_score), (new.pk, 40))     # kept, now in the new class

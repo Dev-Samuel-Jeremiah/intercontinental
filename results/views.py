@@ -743,13 +743,18 @@ def manual_score_entry(request):
             takers = {s.pk for s in students if s.pk not in streamed}
             nobody_listed = not streamed
         for student in students:
+            # One result per learner, subject and term: a learner who changed class keeps theirs, which now
+            # counts in the class they are in (looking it up by class would try to add a second one)
             tr, created = TermResult.objects.get_or_create(
                 student=student,
-                class_assigned_id=selected_class,
                 subject_id=selected_subject,
                 session=active_session,
                 term_id=selected_term,
+                defaults={'class_assigned_id': selected_class},
             )
+            if not created and str(tr.class_assigned_id) != str(selected_class):
+                TermResult.objects.filter(pk=tr.pk).update(class_assigned_id=selected_class)
+                tr.class_assigned_id = int(selected_class)
             if created and student.pk not in takers:
                 tr.is_not_offering = True   # not on the student's subject list (stream/electives)
                 tr.save()

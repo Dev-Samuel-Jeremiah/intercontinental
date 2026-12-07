@@ -32,11 +32,14 @@ def manual_score_entry(request):
         for student in students:
             tr, created = TermResult.objects.get_or_create(
                 student=student,
-                class_assigned_id=selected_class,
                 subject_id=selected_subject,
                 session=active_session,
-                term_id=selected_term
+                term_id=selected_term,
+                defaults={'class_assigned_id': selected_class},
             )
+            if not created and str(tr.class_assigned_id) != str(selected_class):
+                TermResult.objects.filter(pk=tr.pk).update(class_assigned_id=selected_class)
+                tr.class_assigned_id = int(selected_class)
 
             rows.append({"student": student, "tr": tr})
 
