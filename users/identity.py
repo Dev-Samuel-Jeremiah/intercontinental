@@ -19,6 +19,11 @@ def tokens(name):
     return frozenset(t for t in re.findall(r'[a-z]+', (name or '').lower()) if t not in _TITLES and len(t) > 1)
 
 
+def name_key(name):
+    """The same names in any order, repeats counted (AHMAD USMAN AHMAD is not USMAN USMAN AHMAD)."""
+    return tuple(sorted(t for t in re.findall(r'[a-z]+', (name or '').lower()) if t not in _TITLES and len(t) > 1))
+
+
 def phone(raw):
     digits = re.sub(r'\D', '', raw or '')
     return digits[-10:] if len(digits) >= 10 else ''
@@ -47,7 +52,7 @@ def find(tenant, full_name, parent_phone='', date_of_birth=None, pool=None):
     for s in pool:
         have = tokens(s.full_name)
         reasons = []
-        if have == want:
+        if name_key(s.full_name) == name_key(full_name):
             reasons.append('same name')
         if date_of_birth and s.date_of_birth == date_of_birth and have & want:
             reasons.append('same date of birth')

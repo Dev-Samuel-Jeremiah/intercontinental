@@ -347,6 +347,11 @@ def _name_tokens(name):
     return frozenset(t for t in tokens if t not in _TITLES and len(t) > 1)
 
 
+def _name_key(name):
+    """The same names in any order — repeats counted (AHMAD USMAN AHMAD is not USMAN USMAN AHMAD)."""
+    return tuple(sorted(t for t in re.findall(r"[a-z]+", (name or '').lower()) if t not in _TITLES and len(t) > 1))
+
+
 def _phone(phone):
     digits = re.sub(r'\D', '', phone or '')
     return digits[-10:] if len(digits) >= 10 else ''
@@ -389,9 +394,9 @@ def find_duplicates(tenant, include_left=False):
     by_dob = defaultdict(list)
     by_phone = defaultdict(list)
     for s in students:
-        tokens = _name_tokens(s.full_name)
-        if len(tokens) >= 2:
-            by_names[tokens].append(s)
+        key = _name_key(s.full_name)
+        if len(key) >= 2:
+            by_names[key].append(s)
         if s.date_of_birth:
             by_dob[s.date_of_birth].append(s)
         if _phone(s.parent_phone):

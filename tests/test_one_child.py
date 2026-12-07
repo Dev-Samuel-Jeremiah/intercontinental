@@ -131,3 +131,9 @@ class OneChildTests(TenantTestCase):
         self.assertEqual(TermResult.objects.get(student=extra).exam_score, 88)   # Islamiyya score stays put
         self.assertEqual(TermResult.objects.get(student=self.abbas).exam_score, 61)
         self.assertEqual(TermResult.objects.get(student=twice).exam_score, 55)   # the other score is kept too
+
+    def test_repeated_names_are_not_mixed_up(self):
+        self.assertNotEqual(identity.name_key('AHMAD USMAN AHMAD'), identity.name_key('USMAN USMAN AHMAD'))
+        self.assertEqual(identity.name_key('ABBAS ABBA USMAN'), identity.name_key('USMAN ABBAS ABBA'))
+        set_current_tenant(self.school)
+        self.assertEqual(identity.find(self.school, 'USMAN USMAN ABBAS'), [])
