@@ -85,17 +85,19 @@ class LinkedEnrolmentTests(TenantTestCase):
         self.assertContains(r, 'Now showing Darunnoor Islamiyya · TAMHIDI F')
         self.assertEqual(self.client.session[enrolments.SESSION_KEY], self.abbas_isl.pk)
         # the next page really shows the Islamiyya record (through the real middleware and request.user)
+        on = '<span class="enr-o on" aria-current="true"><b>{}</b>'
         page = self.client.get('/dashboard/student/', HTTP_HOST=self.h)
-        self.assertEqual(page.wsgi_request.user.student.pk, self.abbas_isl.pk)
-        self.assertContains(page, 'TAMHIDI F')
+        self.assertContains(page, on.format('Darunnoor Islamiyya'), html=False)     # the highlight moved
+        self.assertEqual(page.context['student'].pk, self.abbas_isl.pk)               # and the page shows it
         # and back to the school's record
         self.client.post('/section/switch/', {'student': self.abbas.pk, 'next': '/dashboard/student/'}, HTTP_HOST=self.h)
         page = self.client.get('/dashboard/student/', HTTP_HOST=self.h)
-        self.assertEqual(page.wsgi_request.user.student.pk, self.abbas.pk)
+        self.assertContains(page, on.format('Conventional College'), html=False)
+        self.assertEqual(page.context['student'].pk, self.abbas.pk)
         # another child's record can never be switched to
         other = make_student(self.school, 'INT/9999', full_name='SOMEONE ELSE', school_class=self.tamhidi)
         self.client.post('/section/switch/', {'student': other.pk}, HTTP_HOST=self.h)
-        self.assertEqual(self.client.session[enrolments.SESSION_KEY], self.abbas_isl.pk)
+        self.assertEqual(self.client.session[enrolments.SESSION_KEY], self.abbas.pk)     # unchanged
 
     def test_request_user_student_follows_the_switch(self):
         self.link_from_duplicates_page()
