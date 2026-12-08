@@ -1,5 +1,5 @@
 {% extends "dashboard/base.html" %}
-{% load static %}
+{% load static idcard_extras %}
 
 {% block title %}Bulk Print ID Cards{% endblock %}
 
@@ -73,7 +73,8 @@
         {% endif %}
       </div>
       <div class="name">{{ card.student.full_name }}</div>
-      <div class="sub">{{ card.student.class_assigned.name }}</div>
+      {% for sec, cls in card.student|id_sections %}<div class="sub">{% if sec %}{{ sec }} · {% endif %}{{ cls }}</div>{% endfor %}
+      <div class="sub">{{ card.student|id_session }}</div>
       <div class="qr"><img src="{% url 'idcards:qr_image' uid=card.card_uid %}" alt="QR"></div>
       <div class="adm">{{ card.student.admission_number }}</div>
     </div>

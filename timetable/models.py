@@ -567,3 +567,30 @@ class LessonCheckIn(TenantModelMixin, models.Model):
         if not self.ended_at:
             return None
         return max(0, int((self.ended_at - self.started_at).total_seconds() // 60))
+
+
+def _timetable_pdf_path(instance, filename):
+    import uuid
+    return f'class_timetables/{instance.tenant_id}/{uuid.uuid4().hex}.pdf'
+
+
+def _private_storage():
+    from users.models import PrivateStorage
+    return PrivateStorage()
+
+
+class ClassTimetablePDF(TenantModelMixin, models.Model):
+    """A class's timetable as a PDF, uploaded by Quality Assurance (or the office). The class's teachers, its
+    learners and their parents can open it."""
+    school_class = models.OneToOneField('users.Class', on_delete=models.CASCADE, related_name='timetable_pdf')
+    title = models.CharField(max_length=120, default='Class timetable')
+    file = models.FileField(upload_to=_timetable_pdf_path, storage=_private_storage, max_length=255)
+    original_name = models.CharField(max_length=200, blank=True)
+    size = models.PositiveIntegerField(default=0)
+    uploaded_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='+')
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = TenantManager()
+
+    def __str__(self):
+        return f'Timetable · {self.school_class}'

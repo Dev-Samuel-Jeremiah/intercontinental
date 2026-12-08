@@ -1,5 +1,5 @@
 {% extends "dashboard/base.html" %}
-{% load static %}
+{% load static idcard_extras %}
 
 {% block title %}Student ID Card{% endblock %}
 
@@ -84,11 +84,13 @@
     </div>
     <div class="body">
       <div class="name">{{ student.full_name }}</div>
-      <div class="role">{{ student.class_assigned.name|default:"Student" }}</div>
+      {% with secs=student|id_sections %}
+      {% for sec, cls in secs %}<div class="role">{% if sec %}{{ sec }}{% if cls %} · {% endif %}{% endif %}{{ cls|default:"Student" }}</div>{% endfor %}
+      {% endwith %}
       <div class="info">
         <div><span class="label">Admission No.</span><span>{{ student.admission_number }}</span></div>
-        <div><span class="label">Session</span><span>{{ student.current_session|default:"—" }}</span></div>
-        <div><span class="label">Term</span><span>{{ student.current_term }}</span></div>
+        <div><span class="label">Session</span><span>{{ student|id_session|default:"—" }}</span></div>
+        <div><span class="label">Term</span><span>{{ student|id_term }}</span></div>
         {% if student.date_of_birth %}
         <div><span class="label">Date of Birth</span><span>{{ student.date_of_birth|date:"d M Y" }}</span></div>
         {% endif %}

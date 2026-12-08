@@ -1,0 +1,18 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Class timetable{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Timetable</div>
+  <h1 class="fin-title">Class <em>timetable</em></h1>
+  <p class="fin-sub">The timetable for {% if rows|length == 1 %}your class{% else %}each of your classes{% endif %}, as the school published it.</p>
+</div></div>
+<div class="panel"><div class="panel-b">
+  {% for r in rows %}<div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap;padding:.8rem 0;border-bottom:1px solid var(--rim)">
+    <div><b style="color:var(--white)">{{ r.cls.name }}</b><br><span class="hint">{{ r.who }}{% if r.pdf %} · {{ r.pdf.title }} · updated {{ r.pdf.updated_at|date:"j M Y" }}{% endif %}</span></div>
+    {% if r.pdf %}<div style="display:flex;gap:.4rem"><a class="fin-btn fin-btn-gold" target="_blank" href="{% url 'timetable:class_pdf_file' r.pdf.pk %}"><i class="bi bi-eye"></i> View</a>
+      <a class="fin-btn" href="{% url 'timetable:class_pdf_file' r.pdf.pk %}?download=1"><i class="bi bi-download"></i> Download</a></div>
+    {% else %}<span class="hint">Not published yet</span>{% endif %}
+  </div>{% empty %}<div class="empty"><i class="bi bi-calendar3"></i><p>No class is linked to your account yet.</p></div>{% endfor %}
+</div></div>
+{% endblock %}

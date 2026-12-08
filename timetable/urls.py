@@ -1,11 +1,15 @@
 from django.urls import path
-from . import views, views_edit, views_extras, views_lessonqr, views_lessons, views_more
+from . import views, views_edit, views_extras, views_lessonqr, views_lessons, views_more, views_pdf
 
 app_name = 'timetable'
 
 urlpatterns = [
     # Public / student / teacher views
     path('', views.timetable_index, name='index'),
+    path('class/', views_pdf.mine, name='class_pdfs'),
+    path('class/manage/', views_pdf.manage, name='class_pdfs_manage'),
+    path('class/<int:pk>/file/', views_pdf.file, name='class_pdf_file'),
+    path('class/<int:pk>/remove/', views_pdf.remove, name='class_pdf_remove'),
     path('my-timetable/', views.teacher_timetable, name='teacher_timetable'),
 
     # Admin: Configurations
