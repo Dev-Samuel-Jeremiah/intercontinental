@@ -84,6 +84,14 @@ class LinkedEnrolmentTests(TenantTestCase):
                              HTTP_HOST=self.h, follow=True)
         self.assertContains(r, 'Now showing Darunnoor Islamiyya · TAMHIDI F')
         self.assertEqual(self.client.session[enrolments.SESSION_KEY], self.abbas_isl.pk)
+        # the next page really shows the Islamiyya record (through the real middleware and request.user)
+        page = self.client.get('/dashboard/student/', HTTP_HOST=self.h)
+        self.assertEqual(page.wsgi_request.user.student.pk, self.abbas_isl.pk)
+        self.assertContains(page, 'TAMHIDI F')
+        # and back to the school's record
+        self.client.post('/section/switch/', {'student': self.abbas.pk, 'next': '/dashboard/student/'}, HTTP_HOST=self.h)
+        page = self.client.get('/dashboard/student/', HTTP_HOST=self.h)
+        self.assertEqual(page.wsgi_request.user.student.pk, self.abbas.pk)
         # another child's record can never be switched to
         other = make_student(self.school, 'INT/9999', full_name='SOMEONE ELSE', school_class=self.tamhidi)
         self.client.post('/section/switch/', {'student': other.pk}, HTTP_HOST=self.h)

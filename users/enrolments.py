@@ -134,7 +134,10 @@ class EnrolmentMiddleware:
             elif chosen.pk != own.pk:
                 from tenants.middleware import get_current_tenant
                 tenant = get_current_tenant()
-                user.__dict__.setdefault('_profiles', {})[('student', getattr(tenant, 'pk', None))] = chosen
+                # request.user is a lazy wrapper: the chosen record goes on the real account behind it (setting it
+                # on the wrapper would leave `user.student` unchanged and the switch would do nothing)
+                real = getattr(user, '_wrapped', user)
+                real.__dict__.setdefault('_profiles', {})[('student', getattr(tenant, 'pk', None))] = chosen
         return self.get_response(request)
 
 
