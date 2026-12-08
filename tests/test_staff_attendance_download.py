@@ -109,19 +109,23 @@ class MonthViewTests(StaffAttendanceDownloadTests):
     """The register's Month view: totals, each person's month and the day-by-day grid, with sorting."""
 
     def month(self, query=''):
-        return self.client.get(f'/safety/staff/attendance/?view=month&month={self.monday:%Y-%m}{query}',
+        # the month of the late day (Tuesday): last week can straddle two months
+        self.in_month = self.monday + timedelta(days=1)
+        return self.client.get(f'/safety/staff/attendance/?view=month&month={self.in_month:%Y-%m}{query}',
                                HTTP_HOST=self.host(self.school))
 
     def test_the_month_view(self):
         page = self.month()
         self.assertEqual(page.status_code, 200)
-        self.assertContains(page, self.monday.strftime('%B'))
+        self.assertContains(page, self.in_month.strftime('%B'))
         rows = {r['staff'].full_name: r for r in page.context['rows']}
         tolu = rows['TOLU ADE']
         self.assertEqual(tolu['summary']['late'], 1)
         codes = {c['day']: c['code'] for c in tolu['cells']}
-        self.assertEqual((codes[self.monday], codes[self.monday + timedelta(days=1)],
-                          codes[self.monday + timedelta(days=2)]), ('P', 'L', 'Lv'))
+        for day, want in ((self.monday, 'P'), (self.monday + timedelta(days=1), 'L'),
+                          (self.monday + timedelta(days=2), 'Lv')):
+            if day.month == self.in_month.month:                     # days of that week in the month shown
+                self.assertEqual(codes[day], want)
         self.assertGreaterEqual(page.context['totals']['late'], 1)
         self.assertContains(page, f'format=xlsx')
         self.assertContains(page, 'Daily register')
