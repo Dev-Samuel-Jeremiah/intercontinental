@@ -270,6 +270,30 @@ class NotifyAndVerifyTests(Base):
         TermResult.objects.update(published=False)
         self.assertEqual(self._get(f'/results/verify/{ref}/').status_code, 404)
 
+    def test_card_shows_the_form_teacher_and_fits_one_printed_page(self):
+        self._score(self.maths, 72, published=True)
+        self.jss1.form_teachers.add(self.teacher)
+        self.client.force_login(self.ada.user)
+        page = self._get(f'/results/results/{self.session.id}/{self.term.id}/')
+        self.assertContains(page, f'<span class="remark-by">· {self.teacher.full_name}</span>', html=False)
+        self.assertContains(page, '--print-zoom')                  # the print is fitted to one page
+
+    def test_a_long_report_pdf_is_shrunk_to_one_page(self):
+        from unittest import mock
+        from lms_project import pdf as P
+        one, two = b'%PDF /Type /Page x', b'%PDF /Type /Page x /Type /Page y'
+        sizes = []
+
+        def render(html, **options):
+            import re
+            m = re.search(r'body\{zoom:([\d.]+)\}', html)
+            sizes.append(float(m.group(1)) if m else 1)
+            return one if sizes[-1] <= .8 else two
+        with mock.patch.object(P, 'html_to_pdf', side_effect=render):
+            out = P.html_to_pdf_one_page('<html><head></head><body>card</body></html>', **P.A4)
+        self.assertEqual(P.page_count(out), 1)
+        self.assertEqual(sizes, [1, .95, .9, .85, .8])                # full size first, a little smaller each time
+
     def test_report_card_has_no_qr_code(self):
         # The school asked for the QR code off the report card, so a long card still fits one page
         self._score(self.maths, 72, published=True)

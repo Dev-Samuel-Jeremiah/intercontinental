@@ -15,7 +15,7 @@
   .bar select { padding: .4rem .5rem; border-radius: 8px; border: 1px solid rgba(255,255,255,.3); background: #13294f; color: #fff; font: inherit; max-width: 220px; }
   .empty { max-width: 640px; margin: 3rem auto; padding: 2rem; background: #fff; border-radius: 12px; text-align: center; }
 
-  .page { width: 200mm; min-height: 287mm; margin: 12px auto; background: #fff; position: relative; overflow: hidden;
+  .page { box-sizing: border-box; width: 200mm; min-height: 286mm; margin: 12px auto; background: #fff; position: relative; overflow: hidden;
           border: 5px solid var(--teal); border-radius: 22px; padding: 5mm 0 4mm; page-break-after: always; }
   .page:last-child { page-break-after: auto; }
   .wm { position: absolute; left: -10%; top: 0; width: 120%; height: 100%; z-index: 0; pointer-events: none;
@@ -71,9 +71,12 @@
     html, body { background: #fff; }
     .bar { display: none; }
     .page { margin: 0 auto; }
+    .page > .in { zoom: var(--print-zoom, 1); }     /* a long sheet shrinks to fit its page (results/_one_page.html) */
     * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   }
-</style></head>
+</style>
+{% include "results/_one_page.html" %}
+</head>
 <body>
 {% if not is_pdf %}<div class="bar">
   <span>{% if single %}Your report sheet{% else %}{{ cards|length }} report sheet{{ cards|length|pluralize }}{% if school_class %} · {{ school_class.name }}{% endif %}{% if term %} · {{ term.name }} {{ term.session.name }}{% endif %}{% endif %}</span>

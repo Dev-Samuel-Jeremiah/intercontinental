@@ -28,9 +28,9 @@ class HistoryError(ValueError):
 # ─────────────────────────────────────────────────────────────────────────────
 
 def html_to_pdf(html):
-    """Report card HTML → PDF bytes (wkhtmltopdf, same options as single downloads)."""
-    from lms_project.pdf import A4, html_to_pdf as safe_pdf
-    return safe_pdf(html, **A4)
+    """Report card HTML → a one-page PDF (wkhtmltopdf, same options as single downloads)."""
+    from lms_project.pdf import A4, html_to_pdf_one_page
+    return html_to_pdf_one_page(html, **A4)
 
 
 def request_bundle(school_class, term, user, published_only=False):

@@ -75,3 +75,27 @@ def html_to_pdf(html, **options):
         html = base + html
     return pdfkit.from_string(html, False, options={**SAFE_OPTIONS, **options},
                               configuration=pdfkit.configuration(wkhtmltopdf=WKHTMLTOPDF))
+
+
+def page_count(pdf):
+    """How many pages a PDF has (its /Type /Page objects)."""
+    return len(re.findall(rb'/Type\s*/Page(?![s\w])', pdf))
+
+
+ONE_PAGE_ZOOMS = (1, .95, .9, .85, .8, .75, .7, .65, .6, .55, .5, .45, .4)
+
+
+def html_to_pdf_one_page(html, **options):
+    """A report card as a one-page PDF, however long it is: printed at full size when it fits, otherwise a little
+    smaller each time until it does (the smallest size is used if nothing fits). Raises OSError like html_to_pdf."""
+    pdf = None
+    for zoom in ONE_PAGE_ZOOMS:
+        page = html
+        if zoom != 1:            # wkhtmltopdf's own --zoom does nothing in this build; CSS zoom works in its engine
+            page, found = re.subn(r'</head>', f'<style>body{{zoom:{zoom}}}</style></head>', html, count=1, flags=re.I)
+            if not found:
+                page = f'<style>body{{zoom:{zoom}}}</style>' + html
+        pdf = html_to_pdf(page, **options)
+        if page_count(pdf) <= 1:
+            return pdf
+    return pdf

@@ -277,10 +277,10 @@ def _build_pdf_response(request, template, context, filename):
     # print-media-type makes wkhtmltopdf honour the @media print rules in the
     # template (which hide the on-screen header/download-button chrome); the
     # A4 size and margins keep the sheet on a single page.
-    from lms_project.pdf import A4, html_to_pdf
+    from lms_project.pdf import A4, html_to_pdf_one_page
     html = render(request, template, pdf_context).content.decode()
     try:
-        pdf  = html_to_pdf(html, **A4)
+        pdf  = html_to_pdf_one_page(html, **A4)               # a report card is always one page
         resp = HttpResponse(pdf, content_type='application/pdf')
         resp['Content-Disposition'] = f'attachment; filename="{filename}"'
         return resp
@@ -368,6 +368,7 @@ def _result_context_for_student(student, term, session, published_only=False):
         'gender':                student.gender,
         'age':                   student.age,
         'class_age_avg':         _class_age_avg(student.class_assigned),
+        'form_teacher':          student.class_assigned.form_teacher_names if student.class_assigned else '',
         'no_in_class':           Student.objects.filter(status__in=ENROLLED_STATUSES, class_assigned=student.class_assigned).count(),
         'awards':                report_awards(student, term, session),
         'total_obtained':        total_obtained,
@@ -612,6 +613,7 @@ def term_results(request):
         'age':                   age,
         'gender':                gender,
         'class_age_avg':         class_age_avg,
+        'form_teacher':          student.class_assigned.form_teacher_names if student and student.class_assigned_id else '',
         'no_in_class':           no_in_class,
         'awards':                report_awards(student, term, session),
         'total_obtained':        total_obtained,
@@ -1175,6 +1177,8 @@ def cumulative_results(request):
         'gender':               getattr(student_obj, 'gender', '-') if student_obj else '-',
         'age':                  getattr(student_obj, 'age', '-')    if student_obj else '-',
         'class_age_avg':        _class_age_avg(student_obj.class_assigned) if student_obj else '-',
+        'form_teacher':         (student_obj.class_assigned.form_teacher_names
+                                 if student_obj and student_obj.class_assigned_id else ''),
         'no_in_class':          class_size or (
                                     Student.objects.filter(status__in=ENROLLED_STATUSES, class_assigned=student_obj.class_assigned).count()
                                     if student_obj else '-'),

@@ -123,6 +123,17 @@ class ScorePartsTests(TenantTestCase):
         self.assertAlmostEqual(tr.ca1_score + tr.ca2_score + tr.exam_score, 57.5, places=2)
         self.assertEqual((tr.total_score, tr.grade), (57, 'D7'))
 
+    def test_positions_use_the_card_s_subjects_only(self):
+        # a stray zero result in a subject the class does not take (JSS1 FORTRAN's empty CCA) must not pull the
+        # learner's average below the one printed on the card
+        self.sheet(self.maths, {**FULL, 'exam': 35, 'exCBT': 15})
+        set_current_tenant(self.school)
+        stray = Subject.objects.create(tenant=self.school, name='CCA')
+        TermResult.objects.create(tenant=self.school, student=self.amina, class_assigned=self.jss, subject=stray,
+                                  term=self.term, session=self.session)
+        _, averages = analysis.class_positions(self.jss, self.term, self.session)
+        self.assertEqual(averages[self.amina.pk], 79)
+
     def test_a_blank_part_stays_blank_and_an_untouched_exam_is_absent(self):
         tr = self.sheet(self.maths, FULL)
         scheme = AssessmentScheme.for_class(self.jss, self.school)

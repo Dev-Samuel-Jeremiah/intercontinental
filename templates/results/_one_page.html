@@ -1,0 +1,27 @@
+{% comment %}Print every report card on one A4 page. As soon as the page has loaded, each card is measured and, if it
+   would be taller than an A4 page, the print styles get a smaller size for it (--print-zoom), so the browser's print
+   is always one page per card; the PDF download does the same on the server. Sizes are set before printing starts
+   because changing them during printing leaves a blank page behind.{% endcomment %}
+{% if not is_pdf %}<script>
+(function () {
+  var PAGE_IN = 1030;    // the Conventional sheet's contents: its A4 frame (286mm) less padding and border, in CSS px
+  var PAGE = 1060;       // a standard card: A4 (297mm) less the print margins, with a little to spare
+  function zoomFor(room, h, most) { return h > room / most ? Math.floor(room / h * 1000) / 1000 : most; }
+  function measure() {
+    document.querySelectorAll('.page > .in').forEach(function (el) {
+      el.style.setProperty('--print-zoom', String(zoomFor(PAGE_IN, el.scrollHeight, 1)));
+    });
+    // The standard card prints at its desktop width (1040px, scaled to .71); a phone lays it out narrower and taller,
+    // so only a desktop-width screen measures it (a phone keeps the usual size).
+    if (window.innerWidth >= 1000) {
+      document.querySelectorAll('.result-shell, .card-wrap').forEach(function (el) {
+        el.style.setProperty('--print-zoom', String(zoomFor(PAGE, el.scrollHeight, 0.71)));
+      });
+    }
+  }
+  window.addEventListener('load', measure);
+  window.addEventListener('resize', measure);
+  window.addEventListener('beforeprint', measure);
+  if (document.fonts && document.fonts.ready) { document.fonts.ready.then(measure); }
+})();
+</script>{% endif %}

@@ -139,9 +139,14 @@ def rank(values):
 
 
 def _class_rows(school_class, term, session):
+    """The results a class's report cards show: its learners' subjects on the class's subject list (a stray result
+    in a subject the class does not take is left out, as on the card, so positions and averages match the card)."""
+    from users.models import ClassSubject
     return (TermResult.objects.filter(tenant_id=school_class.tenant_id, class_assigned=school_class, term=term,
                                       session=session, is_not_offering=False,
-                                      student__status__in=ENROLLED_STATUSES)
+                                      student__status__in=ENROLLED_STATUSES,
+                                      subject_id__in=ClassSubject.objects.filter(school_class=school_class)
+                                      .values('subject_id'))
             .select_related('student', 'subject'))
 
 
