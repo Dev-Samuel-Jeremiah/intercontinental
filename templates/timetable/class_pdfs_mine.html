@@ -1,18 +1,25 @@
 {% extends "dashboard/base.html" %}
-{% block title %}Class timetable{% endblock %}
+{% block title %}Class timetables{% endblock %}
 {% block content %}
 {% include "finance/_fin_styles.html" %}
 <div class="fin-head"><div>
   <div class="fin-eyebrow">Timetable</div>
-  <h1 class="fin-title">Class <em>timetable</em></h1>
-  <p class="fin-sub">The timetable for {% if rows|length == 1 %}your class{% else %}each of your classes{% endif %}, as the school published it.</p>
+  <h1 class="fin-title">Class <em>timetable{% if staff %}s{% endif %}</em></h1>
+  <p class="fin-sub">{% if staff %}Every class timetable Quality Assurance has published, your own classes first. View it or download the PDF.{% else %}The timetable for {% if rows|length == 1 %}your class{% else %}each of your classes{% endif %}, as the school published it.{% endif %}</p>
 </div></div>
+{% if staff %}<form method="get" class="fin-form" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-bottom:1rem">{% if request.GET.mine %}<input type="hidden" name="mine" value="1">{% endif %}
+  <input type="search" name="q" value="{{ q }}" placeholder="Find a class…" style="flex:1 1 220px;max-width:340px">
+  <button class="fin-btn" type="submit"><i class="bi bi-search"></i> Find</button>
+  {% if q %}<a class="fin-btn" href="?{% if request.GET.mine %}mine=1{% endif %}">Clear</a>{% endif %}
+  <span class="hint">{{ published }} published</span>
+</form>{% endif %}
 <div class="panel"><div class="panel-b">
   {% for r in rows %}<div style="display:flex;justify-content:space-between;gap:1rem;align-items:center;flex-wrap:wrap;padding:.8rem 0;border-bottom:1px solid var(--rim)">
-    <div><b style="color:var(--white)">{{ r.cls.name }}</b><br><span class="hint">{{ r.who }}{% if r.pdf %} · {{ r.pdf.title }} · updated {{ r.pdf.updated_at|date:"j M Y" }}{% endif %}</span></div>
+    <div><b style="color:var(--white)">{{ r.cls_name }}</b>{% if staff and r.mine %} <span style="margin-left:.35rem;font-size:.72rem;font-weight:700;padding:.1rem .5rem;border-radius:999px;background:rgba(244,210,31,.14);color:#f4d21f">Your class</span>{% endif %}<br>
+      <span class="hint">{{ r.who }}{% if r.pdf %}{% if r.who %} · {% endif %}{{ r.pdf.title }} · updated {{ r.pdf.updated_at|date:"j M Y" }}{% endif %}</span></div>
     {% if r.pdf %}<div style="display:flex;gap:.4rem"><a class="fin-btn fin-btn-gold" target="_blank" href="{% url 'timetable:class_pdf_file' r.pdf.pk %}"><i class="bi bi-eye"></i> View</a>
       <a class="fin-btn" href="{% url 'timetable:class_pdf_file' r.pdf.pk %}?download=1"><i class="bi bi-download"></i> Download</a></div>
     {% else %}<span class="hint">Not published yet</span>{% endif %}
-  </div>{% empty %}<div class="empty"><i class="bi bi-calendar3"></i><p>No class is linked to your account yet.</p></div>{% endfor %}
+  </div>{% empty %}<div class="empty"><i class="bi bi-calendar3"></i><p>{% if q %}No class matches “{{ q }}”.{% elif staff %}No class timetable has been published yet.{% else %}No class is linked to your account yet.{% endif %}</p></div>{% endfor %}
 </div></div>
 {% endblock %}

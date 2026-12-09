@@ -20,6 +20,12 @@ def may_upload(user):
     return may_edit(user)
 
 
+def is_staff_member(user):
+    """Any member of staff (teachers included): they may open every class's timetable."""
+    return bool(getattr(user, 'is_superuser', False) or getattr(user, 'is_staff_user', False)
+                or getattr(user, 'staff', None) is not None)
+
+
 def viewer_classes(request):
     """{class id: why} — the classes whose timetable this person may open."""
     user = request.user
@@ -102,21 +108,32 @@ def remove(request, pk):
 
 @login_required
 def mine(request):
-    """The class timetables this person may open."""
+    """The class timetables this person may open: a learner's or parent's own classes; for staff every class
+    timetable the school has published, their own classes first."""
     if may_upload(request.user) and not request.GET.get('mine'):
         return redirect('timetable:class_pdfs_manage')
     allowed = viewer_classes(request)
-    pdfs = {p.school_class_id: p for p in ClassTimetablePDF.objects.filter(school_class_id__in=allowed)
+    staff = is_staff_member(request.user)
+    pdfs = {p.school_class_id: p for p in (ClassTimetablePDF.objects.all() if staff
+                                           else ClassTimetablePDF.objects.filter(school_class_id__in=allowed))
             .select_related('school_class')}
-    rows = [{'cls': Class.objects.filter(pk=cid).first(), 'who': who, 'pdf': pdfs.get(cid)} for cid, who in allowed.items()]
-    rows = sorted([r for r in rows if r['cls']], key=lambda r: r['cls'].name)
-    return render(request, 'timetable/class_pdfs_mine.html', {'rows': rows})
+    ids = set(allowed) | (set(pdfs) if staff else set())
+    names = dict(Class.objects.filter(pk__in=ids).values_list('pk', 'name'))
+    rows = [{'cls_name': names[cid], 'cls_id': cid, 'who': allowed.get(cid, ''), 'mine': cid in allowed,
+             'pdf': pdfs.get(cid)} for cid in ids if cid in names]
+    rows.sort(key=lambda r: (not r['mine'], r['cls_name']))
+    q = ' '.join((request.GET.get('q') or '').split())[:60]
+    if q:
+        rows = [r for r in rows if q.lower() in r['cls_name'].lower()]
+    return render(request, 'timetable/class_pdfs_mine.html', {'rows': rows, 'staff': staff, 'q': q,
+                                                               'published': sum(1 for r in rows if r['pdf'])})
 
 
 @login_required
 def file(request, pk):
     row = get_object_or_404(ClassTimetablePDF, pk=pk)
-    if not (may_upload(request.user) or row.school_class_id in viewer_classes(request)):
+    if not (may_upload(request.user) or is_staff_member(request.user)
+            or row.school_class_id in viewer_classes(request)):
         raise Http404
     try:
         handle = row.file.open('rb')

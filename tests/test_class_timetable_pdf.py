@@ -75,6 +75,35 @@ class ClassTimetablePDFTests(TenantTestCase):
         self.client.force_login(self.other.user)                     # another class's learner
         self.assertEqual(self.client.get(url, HTTP_HOST=self.h).status_code, 404)
 
+    def test_any_teacher_downloads_every_class_timetable_own_classes_first(self):
+        self.upload([self.a, self.c])
+        set_current_tenant(self.school)
+        other_teacher = make_teacher(self.school, username='t.bello', full_name='MRS BELLO')   # teaches no class yet
+        tam = ClassTimetablePDF.objects.get(school_class=self.c)
+        for who in (self.teacher, other_teacher):
+            self.client.force_login(who)
+            page = self.client.get('/timetable/class/', HTTP_HOST=self.h).content.decode()
+            self.assertIn('JSS ONE COBOL', page)
+            self.assertIn('TAMHIDI F', page)
+            r = self.client.get(f'/timetable/class/{tam.pk}/file/?download=1', HTTP_HOST=self.h)
+            self.assertEqual(r.status_code, 200)
+            self.assertIn('attachment', r['Content-Disposition'])
+        self.client.force_login(self.teacher)
+        page = self.client.get('/timetable/class/', HTTP_HOST=self.h).content.decode()
+        self.assertLess(page.index('JSS ONE COBOL'), page.index('TAMHIDI F'))   # their own class first
+        self.assertIn('Your class', page)
+        # a learner still sees only their own class
+        self.client.force_login(self.kid.user)
+        page = self.client.get('/timetable/class/', HTTP_HOST=self.h).content.decode()
+        self.assertNotIn('TAMHIDI F', page)
+        self.assertEqual(self.client.get(f'/timetable/class/{tam.pk}/file/', HTTP_HOST=self.h).status_code, 404)
+
+    def test_quality_assurance_finds_the_upload_page_in_its_menus(self):
+        self.client.force_login(User.objects.get(pk=self.qa_user.pk))
+        page = self.client.get('/timetable/class/manage/', HTTP_HOST=self.h).content.decode()
+        self.assertIn('href="/timetable/class/manage/"', page)          # in the Quality Assurance menu
+        self.assertIn('Upload Class Timetables', page)
+
     def test_id_card_shows_session_and_every_section(self):
         set_current_tenant(self.school)
         session = AcademicSession.objects.create(tenant=self.school, name='2026/2027', is_active=True)
