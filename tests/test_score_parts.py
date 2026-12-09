@@ -90,7 +90,7 @@ class ScorePartsTests(TenantTestCase):
         self.assertAlmostEqual(tr.ca1_score, 10.0)                  # assignments 100 of 100 → 10
         self.assertAlmostEqual(tr.ca2_score, 19.33)                 # note + midTm + midCBT 58 of 60 → 19.33
         self.assertAlmostEqual(tr.exam_score, 50.0)                 # 35 + 15
-        self.assertAlmostEqual(tr.total_score, 79.33)
+        self.assertEqual(tr.total_score, 79)                        # a whole number, as the old software printed it
         self.assertEqual(tr.grade, 'B3')                            # the college's own scale (75+)
         self.assertEqual(parts.raw_total(tr, AssessmentScheme.for_class(self.jss, self.school)), 208)
 
@@ -108,6 +108,20 @@ class ScorePartsTests(TenantTestCase):
                                      'ass_10': 10, 'exam': 29, 'exCBT': 13})
         self.assertEqual((whole(tr.ca1_score), whole(tr.ca2_score), whole(tr.exam_score), whole(tr.total_score)),
                          (10, 15, 42, 67))
+
+    def test_the_total_is_whole_and_the_grade_follows_it(self):
+        # JSS1 COBOL lines from the old report sheets: Ahmad Dankakale, Business Studies, 69.97 printed 70, C4;
+        # Fatima Aminu, Livestock Farming, 57.5 printed 57 (a half goes down), D7
+        tr = self.sheet(self.maths, {'ass_1': 10, 'ass_2': 10, 'ass_3': 10, 'ass_4': 10, 'ass_5': 10, 'note': 20,
+                                     'midTm': 18, 'midCBT': 18, 'ass_6': 10, 'ass_7': 10, 'ass_8': 10, 'ass_9': 7,
+                                     'ass_10': 6, 'exam': 22, 'exCBT': 20})
+        self.assertAlmostEqual(tr.ca1_score + tr.ca2_score + tr.exam_score, 69.97, places=2)
+        self.assertEqual((tr.total_score, tr.grade), (70, 'C4'))
+        tr = self.sheet(self.hausa, {'ass_1': 10, 'ass_2': 10, 'ass_3': 10, 'ass_4': 5, 'ass_5': 10, 'note': 15,
+                                     'midTm': 15, 'midCBT': 15, 'ass_6': 10, 'ass_7': 10, 'ass_8': 5, 'ass_9': 10,
+                                     'ass_10': 5, 'exam': 14, 'exCBT': 20})
+        self.assertAlmostEqual(tr.ca1_score + tr.ca2_score + tr.exam_score, 57.5, places=2)
+        self.assertEqual((tr.total_score, tr.grade), (57, 'D7'))
 
     def test_a_blank_part_stays_blank_and_an_untouched_exam_is_absent(self):
         tr = self.sheet(self.maths, FULL)

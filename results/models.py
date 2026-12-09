@@ -1,4 +1,4 @@
-from decimal import Decimal
+from decimal import ROUND_HALF_DOWN, Decimal
 
 from django.db import models
 
@@ -79,13 +79,18 @@ class TermResult(TenantModelMixin, models.Model):
     def calculate_total(self) -> float:
         if self.is_not_offering:
             return 0
-        return (
+        total = (
             (self.ca1_score   or 0) +
             (self.ca2_score   or 0) +
             (self.ca3_score   or 0) +
             (self.essay_score or 0) +
             (self.exam_score  or 0)
         )
+        if self.parts is not None:
+            # A score sheet with parts (Conventional College): the subject total is a whole number, as the school's
+            # previous software printed it (a half goes down: 57.5 → 57), and the grade follows that printed total.
+            return float(Decimal(str(round(total, 6))).quantize(Decimal('1'), rounding=ROUND_HALF_DOWN))
+        return total
 
     def calculate_grade_and_remark(self):
         if self.is_not_offering:

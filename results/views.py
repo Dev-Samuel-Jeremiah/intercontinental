@@ -293,15 +293,6 @@ def _verify_ref(student, term):
     return reference(student, term)
 
 
-def _verify_qr(student, ref):
-    """The verification QR as an inline image, so it also prints in PDF downloads."""
-    import base64
-    from django.urls import reverse as _reverse
-    from idcards.utils import qr_png_bytes
-    url = student.tenant.portal_url + _reverse('results:verify', args=[ref], urlconf='lms_project.tenant_urls')
-    return 'data:image/png;base64,' + base64.b64encode(qr_png_bytes(url)).decode()
-
-
 def _result_context_for_student(student, term, session, published_only=False):
     """
     Build the shared result context dict used by the admin term_results view,
@@ -387,8 +378,7 @@ def _result_context_for_student(student, term, session, published_only=False):
         'ratings':               [5, 4, 3, 2, 1],
         'resumption_date_next_term': term_facts(term, student.class_assigned)['next_term_begins'],
         'class_position':        ordinal(positions.get(student.id)),
-        'verify_ref':            (ref := _verify_ref(student, term)),
-        'verify_qr':             _verify_qr(student, ref),
+        'verify_ref':            _verify_ref(student, term),
         'ranked_in_class':       len(positions),
     }
 

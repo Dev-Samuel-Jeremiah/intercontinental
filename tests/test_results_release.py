@@ -270,8 +270,11 @@ class NotifyAndVerifyTests(Base):
         TermResult.objects.update(published=False)
         self.assertEqual(self._get(f'/results/verify/{ref}/').status_code, 404)
 
-    def test_report_card_carries_the_code(self):
+    def test_report_card_has_no_qr_code(self):
+        # The school asked for the QR code off the report card, so a long card still fits one page
         self._score(self.maths, 72, published=True)
         self.client.force_login(self.ada.user)
-        self.assertContains(self._get(f'/results/results/{self.session.id}/{self.term.id}/'),
-                            'data:image/png;base64,')
+        page = self._get(f'/results/results/{self.session.id}/{self.term.id}/')
+        self.assertRegex(page.content.decode(), r'(?i)mathematics')
+        self.assertNotContains(page, 'Scan to check this report card')
+        self.assertNotContains(page, 'data:image/png;base64,')
