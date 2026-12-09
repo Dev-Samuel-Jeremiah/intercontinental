@@ -116,8 +116,9 @@ MORE = [
                'automatic remark', 'head comment on result'],
           who=('admin', 'leader'), owner=EXAMS,
           steps=['You do not have to write them one by one: when a report card has no head’s remark, the portal '
-                 'writes one from the learner’s average (80+ excellent, 70+ very good, 60+ good, 50+ fair, below 50 '
-                 'poor) with the learner’s first name, worded differently from child to child.',
+                 'writes the school’s comment for the learner’s average: 80–100 “An excellent result. Keep it up.”, '
+                 '70–79 “A very good result. Keep it up.”, 60–69 “A good result. You can do better.”, 50–59 '
+                 '“A fair result. Try harder.”, below 50 “Below average. Please sit up.”',
                  'To write or change one yourself, open [[results:term_results]], choose the class and the student, '
                  'and type in **Head of School’s Remark**. It saves as you type and replaces the automatic one.'],
           tips=['A remark the head has written is never changed by the portal.']),
