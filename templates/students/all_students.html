@@ -961,6 +961,7 @@ tbody td:first-child { color: var(--slate); font-size: .8rem; }
         <option value="house">Put in house</option>
         <option value="term">Set term</option>
         <option value="status">Change status</option>
+        <option value="merge">Merge as one child</option>
       </select>
       <select name="bulk_value" id="bulkValue" required><option value="">—</option></select>
       <input name="reason" id="bulkReason" placeholder="Reason (for status changes)" maxlength="255" hidden>
@@ -1239,8 +1240,14 @@ window.onafterprint = () => {
     var group = tpl.content.querySelector('optgroup[data-for="' + action.value + '"]');
     if (group) Array.prototype.forEach.call(group.children, function (o) { value.appendChild(o.cloneNode(true)); });
     reason.hidden = action.value !== 'status';
+    var merging = action.value === 'merge';          // no second choice: the next page shows what will happen
+    value.hidden = merging; value.required = !merging;
   });
   form.addEventListener('submit', function (e) {
+    if (action.value === 'merge') {
+      if (+n.textContent < 2) { e.preventDefault(); alert('Tick at least two records of the same child.'); }
+      return;                                        // the next page checks everything before anything changes
+    }
     var c = n.textContent, label = action.options[action.selectedIndex].text,
         target = value.options[value.selectedIndex] ? value.options[value.selectedIndex].text : '';
     if (!confirm(label + ': ' + target + ' — for ' + c + ' student(s)?')) e.preventDefault();

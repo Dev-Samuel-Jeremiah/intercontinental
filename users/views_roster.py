@@ -183,6 +183,8 @@ def bulk_edit(request):
     if not can_manage(request.user):
         return _deny(request, 'change many students at once')
     ids = [i for i in request.POST.getlist('student_ids') if i.isdigit()]
+    if request.POST.get('bulk_action') == 'merge':
+        return redirect(reverse('users:merge_selected') + '?ids=' + ','.join(ids[:20]))
     try:
         changed, skipped = roster.bulk_apply(request.tenant, ids, request.POST.get('bulk_action'),
                                              request.POST.get('bulk_value'), request.user,
@@ -429,4 +431,50 @@ def merge_records(request):
                       'signed_in': s.user.last_login if s.user_id else None}
     return render(request, 'students/merge.html', {
         'a': a, 'b': b, 'kept': side(kept), 'other': side(other), 'conflicts': conflicts,
+    })
+
+
+@login_required
+def merge_selected(request):
+    """Several ticked records of one child become one child: merged within a section, linked across sections."""
+    from . import merge_many as MM
+    if not can_manage(request.user):
+        return _deny(request, 'merge student records')
+    data = request.POST if request.method == 'POST' else request.GET
+    ids = [i for i in (data.get('ids') or '').split(',') if i.strip().isdigit()][:20]
+    try:
+        rows = MM.records(request.tenant, ids)
+    except MM.PlanError as problem:
+        messages.error(request, str(problem))
+        return redirect('users:all_students')
+    first = MM.plan(rows)
+    keep = {}
+    for g in first:
+        chosen = data.get(f'keep_{g["key_str"]}')
+        if chosen and chosen.isdigit():
+            keep[g['key']] = int(chosen)
+    groups = MM.plan(rows, keep)
+    if request.method == 'POST' and request.POST.get('do') == 'apply':
+        try:
+            from django.core.cache import cache
+            merged, linked = MM.apply(rows, groups, request.user)
+            cache.delete(f'dup-pairs:{request.tenant.pk}')
+        except (MM.M.MergeError, MM.enrolments.LinkError) as problem:      # nothing was changed
+            messages.error(request, f'Nothing was changed: {problem}')
+            return redirect(request.get_full_path())
+        main = groups[0]['keep']
+        from . import enrolments
+        main = enrolments.group(main, on_roll=False)[0]
+        parts = []
+        if merged:
+            parts.append(f'{merged} duplicate record{"s" if merged != 1 else ""} merged')
+        if linked:
+            parts.append(f'{linked + 1} sections linked on one account')
+        messages.success(request, f'{main.full_name} is now one child: ' + ' and '.join(parts or ['already one child'])
+                         + f'. They sign in as {main.user.username if main.user_id else main.admission_number}, '
+                           'and the family keeps one parent login. No score was removed.')
+        return redirect('users:student_profile', main.pk)
+    return render(request, 'students/merge_selected.html', {
+        'groups': groups, 'ids': ','.join(str(s.pk) for s in rows), 'rows': rows,
+        'names_differ': MM.names_differ(rows), 'any_conflict': any(sum(g['conflicts'].values()) for g in groups),
     })

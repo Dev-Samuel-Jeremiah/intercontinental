@@ -103,6 +103,7 @@ urlpatterns = [
     path('students/bulk/', views_roster.bulk_edit, name='bulk_edit'),
     path('students/duplicates/', views_roster.duplicates, name='duplicates'),
     path('students/merge/', views_roster.merge_records, name='merge_records'),
+    path('students/merge/selected/', views_roster.merge_selected, name='merge_selected'),
     path('students/houses/', views_roster.houses, name='houses'),
     path('students/registers/', views_roster.class_register, name='class_register'),
     path('classes/arms/', views_roster.class_arms, name='class_arms'),

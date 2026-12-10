@@ -1,0 +1,49 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Merge as one child{% endblock %}
+{% block content %}
+{% include "finance/_fin_styles.html" %}
+<style>
+  .ms-sec{padding:1rem 1.2rem;border-radius:16px;border:1px solid var(--rim2);background:var(--surface);margin-bottom:.9rem}
+  .ms-sec h3{margin:0 0 .15rem;color:var(--white);font-size:1rem}
+  .ms-do{display:inline-block;font-size:.7rem;font-weight:700;letter-spacing:.05em;text-transform:uppercase;padding:.18rem .6rem;border-radius:99px;margin-bottom:.6rem}
+  .ms-do.merge{background:rgba(232,112,112,.14);color:#e87070}
+  .ms-do.one{background:rgba(74,222,128,.12);color:#4ade80}
+  .ms-rec{display:flex;gap:.7rem;align-items:flex-start;padding:.6rem .7rem;border-radius:12px;border:1px solid var(--rim2);margin-top:.45rem;cursor:pointer}
+  .ms-rec:has(input:checked){border-color:var(--champagne);background:rgba(244,210,31,.06)}
+  .ms-rec input{width:auto;margin:.2rem 0 0}
+  .ms-rec b{color:var(--white)}
+  .ms-meta{color:var(--slate2);font-size:.84rem;line-height:1.55}
+  .ms-warn{padding:.8rem 1rem;border-radius:12px;border:1px solid rgba(244,210,31,.4);background:rgba(244,210,31,.08);color:var(--champagne);margin-bottom:.9rem;font-size:.9rem}
+  .ms-holds{display:flex;flex-wrap:wrap;gap:.3rem;margin-top:.35rem}
+  .ms-holds span{font-size:.72rem;padding:.15rem .5rem;border-radius:99px;border:1px solid var(--rim2);color:var(--slate2)}
+</style>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow"><a href="{% url 'users:all_students' %}" style="color:inherit">Students</a> · {{ rows|length }} records ticked</div>
+  <h1 class="fin-title">Merge as <em>one child</em></h1>
+  <p class="fin-sub">Check what will happen before anything changes. Records in the <b>same section</b> are the child entered twice: they are merged into the record you keep. Records in <b>different sections</b> stay as the child's sections and are linked: one login, a section switch, and one parent account. No score is removed.</p>
+</div></div>
+
+{% if names_differ %}<div class="ms-warn"><i class="bi bi-exclamation-triangle-fill"></i> The names are not the same on every record. Make sure these really are one child before you continue.</div>{% endif %}
+
+<form method="post">{% csrf_token %}
+  <input type="hidden" name="ids" value="{{ ids }}">
+  {% for g in groups %}<div class="ms-sec">
+    <h3>{{ g.label }}</h3>
+    {% if g.merge %}<span class="ms-do merge">{{ g.members|length }} records here: keep one, merge the rest into it</span>
+    {% else %}<span class="ms-do one">One record here{% if groups|length > 1 %}: linked to the child's other section{% if groups|length > 2 %}s{% endif %}{% endif %}</span>{% endif %}
+    {% for s in g.members %}<label class="ms-rec">
+      {% if g.merge %}<input type="radio" name="keep_{{ g.key_str }}" value="{{ s.pk }}" {% if s.pk == g.keep.pk %}checked{% endif %} onchange="this.form.querySelector('[name=do]').value='';this.form.method='get';this.form.submit()">{% endif %}
+      <div><b>{{ s.full_name }}</b> · {{ s.admission_number }}
+        <div class="ms-meta">{{ s.class_assigned.name|default:"No class" }} · {{ s.status }}{% if s.user_id %} · signs in as {{ s.user.username }}{% if s.user.last_login %}, last {{ s.user.last_login|date:"j M Y" }}{% else %}, never signed in{% endif %}{% endif %}{% if s.parent_phone %} · parent {{ s.parent_phone }}{% endif %}</div>
+        {% if g.merge %}{% if s.pk == g.keep.pk %}<div class="ms-meta" style="color:var(--champagne)">Kept: everything on the other record{{ g.merge|length|pluralize }} moves here.</div>
+        {% else %}{% for pk, n in g.conflicts.items %}{% if pk == s.pk and n %}<div class="ms-meta" style="color:#e87070">{{ n }} subject{{ n|pluralize }} scored on both: the kept record's score stays on the card; this record's score is kept on it (marked Duplicate). To choose score by score, <a href="{% url 'users:merge_records' %}?a={{ g.keep.pk }}&b={{ s.pk }}">merge these two on their own</a>.</div>{% endif %}{% endfor %}{% endif %}{% endif %}
+      </div>
+    </label>{% endfor %}
+  </div>{% endfor %}
+  <input type="hidden" name="do" value="apply">
+  <div style="display:flex;gap:.6rem;flex-wrap:wrap">
+    <button class="fin-btn fin-btn-gold" type="submit" onclick="return confirm('Make these records one child?')"><i class="bi bi-person-check-fill"></i> Make them one child</button>
+    <a class="fin-btn" href="{% url 'users:all_students' %}">Cancel</a>
+  </div>
+</form>
+{% endblock %}
