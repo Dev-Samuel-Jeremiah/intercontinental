@@ -1,0 +1,58 @@
+# The desktop app's installers (electron-builder). The current Electron: Windows 10/11, macOS 12+, Linux.
+# electron-builder.legacy.yml builds the same app on Electron 22 for Windows 7/8/8.1 and macOS 10.13–11.
+appId: ng.com.intercontinentalschools.portal
+productName: Intercontinental School
+copyright: Copyright © 2026 Intercontinental Schools Kano
+directories:
+  output: dist
+  buildResources: build
+files:
+  - main.js
+  - preload.js
+  - offline.html
+  - assets/**
+  - package.json
+asar: true
+compression: maximum
+artifactName: Intercontinental-School-${version}-${os}-${arch}.${ext}
+
+win:
+  icon: build/icon.png
+  target: nsis
+  artifactName: Intercontinental-School-Setup-${version}.${ext}
+  # Not code-signed yet: Windows SmartScreen asks "Run anyway" the first time (see desktop/README.md)
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: Intercontinental School
+  uninstallDisplayName: Intercontinental School
+  installerLanguages: [en_US]
+  deleteAppDataOnUninstall: false
+
+mac:
+  icon: build/icon.png
+  category: public.app-category.education
+  target: dmg
+  # Ad-hoc signed ("-") so it runs on Apple-silicon Macs; not notarised until there is an Apple developer account
+  identity: "-"
+  hardenedRuntime: false
+  minimumSystemVersion: "12.0"
+  artifactName: Intercontinental-School-${version}-macOS.${ext}
+dmg:
+  title: Intercontinental School
+
+linux:
+  icon: build/icon.png
+  syncDesktopName: true
+  category: Education
+  maintainer: Intercontinental Schools Kano <official@intercontinental.sch.ng>
+  synopsis: The Intercontinental Schools portal
+  description: The school portal for staff, students and parents of Intercontinental Schools Kano.
+  target: [AppImage, deb]
+  artifactName: Intercontinental-School-${version}-Linux-${arch}.${ext}
+deb:
+  depends: ["libgtk-3-0 | libgtk-3-0t64", libnotify4, libnss3, libxss1, libxtst6, xdg-utils, "libatspi2.0-0 | libatspi2.0-0t64", libuuid1, libsecret-1-0]

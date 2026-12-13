@@ -7,18 +7,20 @@ The few pages the Android / iPhone app needs besides the portal itself.
                       the website, where people tap Sign in), or straight to the dashboard when signed in
   /app/config/        what the app should know (minimum version, store links, push on/off)
   /app/device/        the app registers its push token here after sign-in
+  /download/          the desktop app downloads (the "Get the app" section of the home page)
+  /download/<kind>/   the current installer for that kind of computer (stable links to share)
 """
 import json
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
-from . import push
+from . import desktop, push
 from .models import AppDevice
 
 
@@ -47,7 +49,23 @@ def config(request):
         'register_url': reverse('mobileapp:register_device'),
         'start_url': reverse('mobileapp:start'),
         'signed_in': request.user.is_authenticated,
+        # The desktop app (desktop/): a newer installer than its own version is offered from the downloads page
+        'desktop_latest_version': desktop.latest_version(),
+        'desktop_min_version': settings.DESKTOP_MIN_VERSION,
+        'downloads_page': request.build_absolute_uri(reverse('download')),
     })
+
+
+def downloads(request):
+    """The desktop app downloads live on the home page, so the link can be shared."""
+    return redirect(reverse('users:home') + '#app')
+
+
+def download_file(request, kind):
+    url = desktop.file_url(kind)
+    if not url:
+        raise Http404
+    return redirect(url)
 
 
 @login_required

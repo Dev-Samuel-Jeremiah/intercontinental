@@ -379,6 +379,12 @@ APP_MIN_VERSION = config('APP_MIN_VERSION', default='1.0.0')
 APP_LATEST_VERSION = config('APP_LATEST_VERSION', default='1.0.0')
 APP_ANDROID_URL = config('APP_ANDROID_URL', default='')
 APP_IOS_URL = config('APP_IOS_URL', default='')
+# The desktop app (desktop/): its installers are uploaded to this folder, which nginx serves at /downloads/
+# (desktop/scripts/publish.sh writes desktop.json there). Older desktop apps than DESKTOP_MIN_VERSION are
+# told the update is needed; any older than the newest published one are offered it.
+DESKTOP_DOWNLOADS_DIR = config('DESKTOP_DOWNLOADS_DIR', default=str(BASE_DIR / 'downloads'))
+DESKTOP_DOWNLOADS_URL = '/downloads/'
+DESKTOP_MIN_VERSION = config('DESKTOP_MIN_VERSION', default='1.0.0')
 # Firebase service-account JSON for push notifications; leave blank to turn pushes off.
 FCM_SERVICE_ACCOUNT_FILE = config('FCM_SERVICE_ACCOUNT_FILE', default='') if not TESTING else ''
 

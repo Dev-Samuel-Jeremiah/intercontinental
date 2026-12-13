@@ -12,6 +12,7 @@ from django.conf.urls.static import static
 from admissions import views as admissions_views
 from lms_project.health import healthz
 from maintenance import views as maintenance_views
+from mobileapp import views as mobileapp_views
 from security import media as security_media
 from security import views as security_views
 
@@ -74,11 +75,14 @@ urlpatterns = [
     path('apply/<str:reference>/fee/callback/', admissions_views.fee_callback, name='fee_callback'),
     path('settings/', include('tenants.settings_urls', namespace='school_settings')),
     path('app/', include('mobileapp.urls', namespace='mobileapp')),
+    path('download/', mobileapp_views.downloads, name='download'),                      # the desktop app
+    path('download/<slug:kind>/', mobileapp_views.download_file, name='download_file'),
     path('blog/', include('blog.urls', namespace='blog')),                # the school's public blog       # Android / iPhone app
 ]
 
 urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)
 urlpatterns += static(settings.STATIC_URL, document_root=settings.STATIC_ROOT)
+urlpatterns += static(settings.DESKTOP_DOWNLOADS_URL, document_root=settings.DESKTOP_DOWNLOADS_DIR)   # nginx in production
 # Branded error pages (used when DEBUG=False) — see lms_project/error_views.py
 handler400 = 'lms_project.error_views.bad_request'
 handler403 = 'lms_project.error_views.permission_denied'

@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+  <title>No connection — Intercontinental School</title>
+  <style>
+    * { box-sizing:border-box; margin:0; padding:0; }
+    html, body { height:100%; }
+    body { font-family:"Segoe UI",system-ui,-apple-system,Roboto,sans-serif; color:#f2f5fb; text-align:center;
+           background:radial-gradient(900px 500px at 50% -10%,rgba(244,210,31,.08),transparent 60%),linear-gradient(160deg,#0e2347,#081a3a);
+           display:flex; flex-direction:column; align-items:center; justify-content:center; padding:2rem; user-select:none; }
+    .icon { width:96px; height:96px; border-radius:28px; display:flex; align-items:center; justify-content:center; margin-bottom:1.6rem;
+            background:rgba(244,210,31,.12); border:1px solid rgba(244,210,31,.35); }
+    h1 { font-size:1.6rem; font-weight:600; margin-bottom:.6rem; }
+    p { color:rgba(242,245,251,.7); max-width:420px; line-height:1.6; margin-bottom:2rem; }
+    button { background:#f4d21f; color:#081a3a; border:0; font:700 1rem "Segoe UI",system-ui,sans-serif; cursor:pointer;
+             padding:.9rem 2.4rem; border-radius:14px; box-shadow:0 4px 0 #8a7300; }
+    button:active { transform:translateY(3px); box-shadow:0 1px 0 #8a7300; }
+    small { margin-top:1.4rem; color:rgba(242,245,251,.45); font-size:.85rem; min-height:1.2em; }
+  </style>
+</head>
+<body>
+  <div class="icon">
+    <svg width="46" height="46" viewBox="0 0 24 24" fill="none" stroke="#ffe580" stroke-width="2"
+         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <path d="M2 8.8a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16.1a5 5 0 0 1 7 0"/>
+      <line x1="12" y1="20" x2="12.01" y2="20"/><line x1="2" y1="2" x2="22" y2="22"/>
+    </svg>
+  </div>
+  <h1>Can't reach the school portal</h1>
+  <p>The app needs an internet connection. Check your Wi-Fi, cable or data, then try again. It reconnects by itself as soon as the connection is back.</p>
+  <button id="retry" type="button">Try again</button>
+  <small id="note"></small>
+  <script>
+    var params = new URLSearchParams(location.search);
+    var back = params.get('back') || '';
+    var target = /^https:\/\/(www\.)?intercontinentalschools\.com\.ng\//.test(back) ? back
+               : 'https://intercontinentalschools.com.ng/app/';
+    var note = document.getElementById('note');
+    function retry() { note.textContent = 'Connecting…'; location.href = target; }
+    document.getElementById('retry').addEventListener('click', retry);
+    window.addEventListener('online', retry);
+    var wait = 15;
+    setInterval(function () {
+      if (!navigator.onLine) { note.textContent = 'No network connection on this computer.'; return; }
+      wait -= 1;
+      if (wait <= 0) { retry(); wait = 15; } else { note.textContent = 'Trying again in ' + wait + ' s'; }
+    }, 1000);
+  </script>
+</body>
+</html>

@@ -156,7 +156,15 @@ def home(request):
     return render(request, 'landing.html', {'events': events, 'current_year': today.year,
                                             'home': landing_content(request.tenant),
                                             'blog_posts': _latest_posts(request.tenant),
+                                            **_app_downloads(),
                                             **_landing_facts(request.tenant)})
+
+
+def _app_downloads():
+    """The desktop installers that are published, and the phone apps' store links when they are public."""
+    from django.conf import settings
+    from mobileapp.desktop import downloads
+    return {'desktop_downloads': downloads(), 'android_url': settings.APP_ANDROID_URL, 'ios_url': settings.APP_IOS_URL}
 
 
 def _latest_posts(tenant):

@@ -1,0 +1,92 @@
+# The desktop app's installers (desktop/), built on real Windows, Mac and Linux machines.
+#
+# Run it from GitHub: Actions → "Desktop app" → Run workflow. It also runs when a tag like desktop-v1.0.1 is pushed.
+# The installers appear under the run's "Artifacts". To have them published to the school's website
+# automatically, add the repository secret DOWNLOADS_SSH_KEY (see desktop/README.md); without it, download the
+# artifacts and run desktop/scripts/publish.sh from a computer that can reach the server.
+name: Desktop app
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['desktop-v*']
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci
+      - name: Windows 10 and 11
+        run: npx electron-builder --win nsis --x64 --publish never
+      - name: Windows 7, 8 and 8.1 (and 32-bit PCs)
+        run: npx electron-builder --config electron-builder.legacy.yml --win nsis --x64 --ia32 --publish never
+      - name: Install, check and uninstall both installers
+        shell: pwsh
+        run: |
+          foreach ($setup in Get-ChildItem dist\*-Setup-*.exe) {
+            Start-Process $setup.FullName -ArgumentList '/S' -Wait
+            $exe = "$env:LOCALAPPDATA\Programs\Intercontinental School\Intercontinental School.exe"
+            if (-not (Test-Path $exe)) { throw "$($setup.Name) did not install" }
+            Write-Host "$($setup.Name) installed $exe"
+            Start-Process "$env:LOCALAPPDATA\Programs\Intercontinental School\Uninstall Intercontinental School.exe" -ArgumentList '/S' -Wait
+            Start-Sleep -Seconds 10
+          }
+      - uses: actions/upload-artifact@v4
+        with: { name: windows, path: 'desktop/dist/*-Setup-*.exe', if-no-files-found: error }
+
+  mac:
+    runs-on: macos-latest
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci
+      - name: macOS 12 and newer (Apple silicon and Intel)
+        run: npx electron-builder --mac dmg --universal --publish never
+      - name: Older Macs (macOS 10.13 to 11)
+        run: npx electron-builder --config electron-builder.legacy.yml --mac dmg --x64 --publish never
+      - name: Check the apps are signed (ad hoc) so they open
+        run: |
+          for app in dist/mac*/*.app; do codesign --verify --deep --verbose=1 "$app"; done
+      - uses: actions/upload-artifact@v4
+        with: { name: mac, path: 'desktop/dist/*.dmg', if-no-files-found: error }
+
+  linux:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: desktop } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: desktop/package-lock.json }
+      - run: npm ci
+      - run: npx electron-builder --linux AppImage deb --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          if-no-files-found: error
+          path: |
+            desktop/dist/*.AppImage
+            desktop/dist/*.deb
+
+  publish:
+    needs: [windows, mac, linux]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { path: desktop/dist, merge-multiple: true }
+      - name: Publish to the school's website
+        env:
+          KEY: ${{ secrets.DOWNLOADS_SSH_KEY }}
+          SERVER: ${{ vars.DOWNLOADS_SERVER || 'appupload@72.61.93.201' }}
+        run: |
+          if [ -z "$KEY" ]; then echo "No DOWNLOADS_SSH_KEY secret: download the artifacts above and publish by hand."; exit 0; fi
+          mkdir -p ~/.ssh && printf '%s\n' "$KEY" > ~/.ssh/id_ed25519 && chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H 72.61.93.201 >> ~/.ssh/known_hosts
+          ls -la desktop/dist
+          desktop/scripts/publish.sh
