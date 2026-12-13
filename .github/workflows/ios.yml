@@ -1,0 +1,163 @@
+# The iPhone app (mobile/, Capacitor), built on a GitHub Mac. Like the Android app it shows the live portal,
+# so website changes reach iPhones at once; a new .ipa is only needed when mobile/ itself changes.
+#
+# Run it from GitHub: Actions → "iPhone app" → Run workflow. It also runs when a tag like ios-v1.0.1 is pushed.
+#
+# Without Apple secrets it makes Intercontinental-School-unsigned.ipa: proof that the app builds, and installable
+# only by re-signing it (Sideloadly or AltStore with an Apple ID). iPhones refuse unsigned apps.
+#
+# With an Apple Developer account (US$99/year) add these repository secrets (Settings → Secrets and variables →
+# Actions) and the same run makes a signed .ipa, and can send it to TestFlight / the App Store:
+#   APPLE_TEAM_ID      the 10-character Team ID (developer.apple.com → Membership)
+#   ASC_KEY_ID         App Store Connect → Users and Access → Integrations → Team keys: a key with Admin access
+#   ASC_ISSUER_ID      the Issuer ID shown above that list of keys
+#   ASC_KEY_P8         the whole text of the downloaded AuthKey_XXXXXXXXXX.p8 file
+#   GOOGLE_SERVICE_INFO_PLIST (optional)  the Firebase iPhone file, base64-encoded, for push notifications
+# Steps in mobile/PUBLISHING.md, "iPhone with GitHub Actions".
+name: iPhone app
+
+on:
+  workflow_dispatch:
+    inputs:
+      distribution:
+        description: 'Signed builds only: app-store-connect (TestFlight and App Store) or release-testing (ad hoc: iPhones registered in the Apple account)'
+        type: choice
+        options: [app-store-connect, release-testing]
+        default: app-store-connect
+      testflight:
+        description: 'Signed app-store-connect builds only: send the .ipa to TestFlight'
+        type: boolean
+        default: true
+  push:
+    tags: ['ios-v*']
+
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 60
+    defaults: { run: { working-directory: mobile } }
+    env:
+      APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+      GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
+      DISTRIBUTION: ${{ inputs.distribution || 'app-store-connect' }}
+      TESTFLIGHT: ${{ github.event_name == 'push' || inputs.testflight }}
+      PROJECT: ios/App/App.xcodeproj
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm, cache-dependency-path: mobile/package-lock.json }
+
+      - name: Newest Xcode
+        run: |
+          latest=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v -i beta | sort -V | tail -1)
+          if [ -n "$latest" ]; then sudo xcode-select -s "$latest"; fi
+          xcodebuild -version
+
+      - run: npm ci
+
+      - name: Firebase file for push notifications
+        run: |
+          if [ -n "$GOOGLE_SERVICE_INFO_PLIST" ]; then
+            echo "$GOOGLE_SERVICE_INFO_PLIST" | base64 --decode > ios/App/App/GoogleService-Info.plist
+            echo "Push notifications: on"
+          else
+            echo "::notice::No GOOGLE_SERVICE_INFO_PLIST secret: the app is built without push notifications."
+          fi
+
+      - name: Copy the plugins into the iPhone project
+        run: npx cap sync ios
+
+      - name: Signed or unsigned?
+        id: mode
+        run: |
+          if [ -n "$APPLE_TEAM_ID" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_P8" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Signed build for team $APPLE_TEAM_ID ($DISTRIBUTION)"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::No Apple secrets: building an UNSIGNED .ipa. iPhones will not install it until it is signed (see mobile/PUBLISHING.md)."
+          fi
+          echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      # ── Without an Apple account: compile for real iPhones (arm64) and pack an unsigned .ipa ──
+      - name: Build (unsigned)
+        if: steps.mode.outputs.signed == 'false'
+        run: |
+          set -o pipefail
+          mkdir -p build
+          xcodebuild -project "$PROJECT" -scheme App -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build/dd \
+            MARKETING_VERSION=${{ steps.mode.outputs.version }} CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build | tee build/xcodebuild.log | grep -E '^(\*\*|error:|warning: .*deprecated)' || true
+          test -f build/dd/Build/Products/Release-iphoneos/App.app/App
+          rm -rf build/ipa && mkdir -p build/ipa/Payload
+          cp -R build/dd/Build/Products/Release-iphoneos/App.app build/ipa/Payload/
+          (cd build/ipa && zip -qry "Intercontinental-School-${{ steps.mode.outputs.version }}-unsigned.ipa" Payload && rm -rf Payload)
+
+      # ── With an Apple account: archive, let Xcode make the certificate and profile, export a signed .ipa ──
+      - name: Apple API key
+        if: steps.mode.outputs.signed == 'true'
+        run: |
+          mkdir -p ~/.appstoreconnect/private_keys
+          printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          if [ "$DISTRIBUTION" = "app-store-connect" ]; then
+            /usr/libexec/PlistBuddy -c "Set :aps-environment production" ios/App/App/App.entitlements
+          fi
+
+      - name: Build and sign
+        if: steps.mode.outputs.signed == 'true'
+        run: |
+          set -o pipefail
+          KEY=~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
+          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          mkdir -p build
+          xcodebuild -project "$PROJECT" -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
+            DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic \
+            MARKETING_VERSION=${{ steps.mode.outputs.version }} CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER \
+            "${AUTH[@]}" archive | tee build/xcodebuild.log | grep -E '^(\*\*|error:)' || true
+          test -d build/App.xcarchive
+          cat > build/ExportOptions.plist <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>$DISTRIBUTION</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>destination</key><string>export</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+          </dict></plist>
+          EOF
+          xcodebuild -exportArchive -archivePath build/App.xcarchive -exportPath build/ipa \
+            -exportOptionsPlist build/ExportOptions.plist "${AUTH[@]}" | tee -a build/xcodebuild.log | grep -E '^(\*\*|error:)' || true
+          ipa=$(ls build/ipa/*.ipa)
+          mv "$ipa" "build/ipa/Intercontinental-School-${{ steps.mode.outputs.version }}-$DISTRIBUTION.ipa"
+
+      - name: Check the .ipa
+        run: |
+          ipa=$(ls build/ipa/*.ipa)
+          ls -lh "$ipa"
+          rm -rf build/check && mkdir build/check && unzip -q "$ipa" -d build/check
+          app=build/check/Payload/App.app
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' -c 'Print :CFBundleShortVersionString' \
+            -c 'Print :CFBundleVersion' -c 'Print :MinimumOSVersion' "$app/Info.plist"
+          lipo -info "$app/App"
+          test -f "$app/capacitor.config.json" && grep -q intercontinentalschools.com.ng "$app/capacitor.config.json"
+          codesign -dv "$app" 2>&1 | grep -E 'Authority|TeamIdentifier|not signed' || true
+
+      - name: Send to TestFlight
+        if: steps.mode.outputs.signed == 'true' && env.DISTRIBUTION == 'app-store-connect' && env.TESTFLIGHT == 'true'
+        run: |
+          xcrun altool --upload-app -t ios -f build/ipa/*.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          echo "::notice::Uploaded. In about 15 minutes it appears in App Store Connect → TestFlight."
+
+      - uses: actions/upload-artifact@v4
+        with: { name: iphone-ipa, path: mobile/build/ipa/*.ipa, if-no-files-found: error }
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with: { name: xcodebuild-log, path: mobile/build/xcodebuild.log, if-no-files-found: ignore }

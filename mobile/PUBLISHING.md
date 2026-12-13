@@ -158,6 +158,34 @@ For each later native release, raise `versionCode` and `versionName` in
    App Privacy answers, screenshots (6.9" and 6.5" iPhone) and a **demo login** in
    *App Review Information*, then submit.
 
+### iPhone without a Mac: GitHub Actions
+
+`.github/workflows/ios.yml` builds the `.ipa` on a GitHub Mac, as the desktop app's
+Mac build does. GitHub → **Actions → iPhone app → Run workflow**. The `.ipa` appears
+under the run's *Artifacts* (`iphone-ipa`). Pushing a tag such as `ios-v1.0.1` runs it too.
+
+- **No Apple secrets yet**: it makes `Intercontinental-School-1.0.0-unsigned.ipa`. This
+  proves the app compiles for iPhones, but an iPhone will not install an unsigned app.
+  To try it on your own iPhone, re-sign it with **Sideloadly** (Windows/Mac) or
+  **AltStore** and a free Apple ID. That copy stops opening after 7 days and has no push.
+  It is not for parents.
+- **With an Apple Developer account** (US$99/year), do step 1 of the Codemagic list below
+  (App ID, and the app in App Store Connect). Then generate an App Store Connect API key
+  with **Admin** access (Admin lets Xcode create the distribution certificate itself).
+  Add these repository secrets (GitHub → Settings → Secrets and variables → Actions):
+  `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the whole `.p8` text) and,
+  for push, `GOOGLE_SERVICE_INFO_PLIST` (`base64 -w0 GoogleService-Info.plist`).
+  The same workflow then signs the app and, with *distribution* `app-store-connect`,
+  sends it to **TestFlight**. Testers install it with Apple's TestFlight app; submit it
+  for the App Store from App Store Connect. With *distribution* `release-testing` it makes
+  an ad hoc `.ipa` that installs only on iPhones registered in the Apple account
+  (up to 100).
+- When it is on the App Store, put its link in `APP_IOS_URL` in the live `.env`. The
+  home page's "Get the app" section then shows the iPhone button.
+
+The build number is the run number. Raise `version` in `mobile/package.json` for a new
+public version.
+
 ### iPhone without a Mac: Codemagic
 
 `codemagic.yaml` (top of the repository) builds the iPhone app on Codemagic's Macs
