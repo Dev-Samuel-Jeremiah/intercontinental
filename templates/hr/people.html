@@ -11,15 +11,17 @@
 <div class="fin-stats">
   <div class="fin-stat"><small>Staff</small><b>{{ rows_count }}</b></div>
   <div class="fin-stat"><small>Contracts ending (60 days)</small><b>{{ expiring|length }}</b></div>
+  <div class="fin-stat"><small>Open queries</small><b>{{ open_queries|length }}</b></div>
   <div class="fin-stat"><small>Open disciplinary cases</small><b>{{ open_cases|length }}</b></div>
   <div class="fin-stat"><small>Exits in progress</small><b>{{ open_exits|length }}</b></div>
   <div class="fin-stat"><small>New job applications</small><b>{{ new_applications }}</b></div>
 </div>
-{% if expiring or open_cases or open_exits %}
+{% if expiring or open_cases or open_exits or open_queries %}
 <div class="panel" style="margin-bottom:1.2rem"><div class="panel-h"><h3><i class="bi bi-bell"></i> Needs attention</h3></div><div class="panel-b">
   <table class="tbl" data-no-export><tbody>
   {% for c in expiring %}<tr><td class="name"><a href="{% url 'hr:staff_file' c.staff_id %}">{{ c.staff.full_name }}</a></td><td>{{ c.get_kind_display }} contract ends {{ c.end|date:"j M Y" }}</td><td><span class="chip amber">Renew or exit</span></td></tr>{% endfor %}
   {% for c in open_cases %}<tr><td class="name"><a href="{% url 'hr:case' c.pk %}">{{ c.staff.full_name }}</a></td><td>{{ c.get_kind_display }} of {{ c.date|date:"j M Y" }}</td><td>{% if c.responded_at %}<span class="chip gold">Replied</span>{% else %}<span class="chip">Waiting for reply</span>{% endif %}</td></tr>{% endfor %}
+  {% for q in open_queries %}<tr><td class="name"><a href="{% url 'hr:query' q.pk %}">{{ q.staff.full_name }}</a></td><td>Query {{ q.reference }} — {{ q.subject|truncatechars:60 }}</td><td>{% include "hr/_query_status_plain.html" %}</td></tr>{% endfor %}
   {% for e in open_exits %}<tr><td class="name"><a href="{% url 'hr:exit' e.pk %}">{{ e.staff.full_name }}</a></td><td>{{ e.get_kind_display }} — last day {{ e.last_day|date:"j M Y" }}</td><td><span class="chip red">Exit</span></td></tr>{% endfor %}
   </tbody></table>
 </div></div>

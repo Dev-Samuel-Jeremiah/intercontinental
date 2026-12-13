@@ -8,6 +8,9 @@
   <p class="fin-sub">{{ me.full_name }} · {{ rec.job_title|default:me.get_role_display }}{% if rec.department %} · {{ rec.department.name }}{% endif %}{% if contract %} · {{ contract.get_kind_display }} contract{% if contract.end %} to {{ contract.end|date:"j M Y" }}{% endif %}{% endif %}</p>
 </div></div>
 
+{% for q in queries %}{% if q.status == 'OPEN' %}
+<div class="panel" style="margin-bottom:1rem;border-color:var(--red-border)"><div class="panel-b"><i class="bi bi-envelope-exclamation"></i> Query {{ q.reference }} — “{{ q.subject }}” — is waiting for your reply by {{ q.respond_by|date:"j M Y" }}. <a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'hr:query' q.pk %}">Read and reply</a></div></div>
+{% endif %}{% endfor %}
 {% for c in cases %}{% if not c.closed_at and not c.response %}
 <div class="panel" style="margin-bottom:1rem;border-color:var(--red-border)"><div class="panel-b"><i class="bi bi-exclamation-octagon"></i> You have a {{ c.get_kind_display|lower }} dated {{ c.date|date:"j M Y" }} waiting for your reply{% if c.respond_by %} by {{ c.respond_by|date:"j M Y" }}{% endif %}. <a class="fin-btn fin-btn-sm fin-btn-gold" href="{% url 'hr:case' c.pk %}">Read and reply</a></div></div>
 {% endif %}{% endfor %}
@@ -51,6 +54,9 @@
   <div class="panel"><div class="panel-h"><h3><i class="bi bi-mortarboard"></i> My training</h3></div><div class="panel-b">
     <table class="tbl" data-no-export><tbody>{% for t in training %}<tr><td class="name">{{ t.title }}</td><td>{{ t.date|date:"j M Y" }}</td><td>{{ t.hours }} h</td><td>{% if t.certificate %}<a href="{% url 'hr:document' 'training' t.pk %}" target="_blank"><i class="bi bi-award"></i></a>{% endif %}</td></tr>{% empty %}<tr><td class="empty">None recorded.</td></tr>{% endfor %}</tbody></table>
   </div></div>
+  {% if queries %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-envelope-exclamation"></i> Queries</h3><a class="fin-btn fin-btn-sm" href="{% url 'hr:queries' %}">Open all</a></div><div class="panel-b">
+    <table class="tbl" data-no-export><tbody>{% for q in queries %}<tr><td class="name"><a href="{% url 'hr:query' q.pk %}">{{ q.reference }}</a><br><small class="hint">{{ q.subject|truncatechars:50 }}</small></td><td>{{ q.created_at|date:"j M Y" }}</td><td>{% include "hr/_query_status_plain.html" %}</td></tr>{% endfor %}</tbody></table>
+  </div></div>{% endif %}
   {% if cases %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-exclamation-octagon"></i> Letters</h3></div><div class="panel-b">
     <table class="tbl" data-no-export><tbody>{% for c in cases %}<tr><td class="name"><a href="{% url 'hr:case' c.pk %}">{{ c.get_kind_display }}</a></td><td>{{ c.date|date:"j M Y" }}</td><td>{% if c.closed_at %}{{ c.get_outcome_display }}{% elif c.response %}Replied{% else %}Reply needed{% endif %}</td></tr>{% endfor %}</tbody></table>
   </div></div>{% endif %}

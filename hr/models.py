@@ -313,3 +313,86 @@ class HandbookAcknowledgement(TenantModelMixin, models.Model):
     class Meta:
         ordering = ['-at']
         constraints = [models.UniqueConstraint(fields=['handbook', 'staff'], name='one_handbook_ack_per_staff')]
+
+
+class StaffQuery(TenantModelMixin, models.Model):
+    """A formal query issued to a member of staff, asking them to explain something in writing. The staff
+    member replies on the portal (with a letter or document if they wish); the person who issued it then
+    accepts the explanation, rejects it (recording the action taken), or asks for more. The whole exchange
+    is kept as the staff member's record."""
+    OPEN, ANSWERED, ACCEPTED, REJECTED, WITHDRAWN = 'OPEN', 'ANSWERED', 'ACCEPTED', 'REJECTED', 'WITHDRAWN'
+    STATUSES = [(OPEN, 'Awaiting reply'), (ANSWERED, 'Awaiting review'), (ACCEPTED, 'Reply accepted'),
+                (REJECTED, 'Reply rejected'), (WITHDRAWN, 'Withdrawn')]
+    CLOSED = (ACCEPTED, REJECTED, WITHDRAWN)
+    CATEGORIES = [
+        ('LATENESS', 'Lateness / punctuality'), ('ABSENCE', 'Absence without permission'),
+        ('DUTY', 'Neglect of duty'), ('TEACHING', 'Lesson notes / teaching'),
+        ('RECORDS', 'Records, marking or scores'), ('CONDUCT', 'Misconduct / unprofessional conduct'),
+        ('INSUBORDINATION', 'Insubordination'), ('DRESS', 'Dress code'), ('PROPERTY', 'School property / funds'),
+        ('OTHER', 'Other'),
+    ]
+    ACTIONS = [
+        ('NONE', 'No further action'), ('CAUTION', 'Verbal caution'), ('WARNING', 'Written warning'),
+        ('FINAL_WARNING', 'Final warning'), ('SURCHARGE', 'Surcharge / deduction'),
+        ('SUSPENSION', 'Suspension'), ('PANEL', 'Referred to the disciplinary committee'), ('OTHER', 'Other'),
+    ]
+
+    reference = models.CharField(max_length=24)
+    staff = models.ForeignKey('users.Staff', on_delete=models.CASCADE, related_name='queries')
+    issued_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+    issuer_name = models.CharField(max_length=255, blank=True)
+    issuer_title = models.CharField(max_length=80, blank=True, help_text='Their role when they issued it')
+    category = models.CharField(max_length=16, choices=CATEGORIES, default='OTHER')
+    subject = models.CharField(max_length=160)
+    incident_date = models.DateField(null=True, blank=True)
+    details = models.TextField()
+    attachment = models.FileField(upload_to=_upload, storage=_private, blank=True, null=True)
+    attachment_name = models.CharField(max_length=160, blank=True)
+    respond_by = models.DateField()
+    status = models.CharField(max_length=9, choices=STATUSES, default=OPEN)
+    seen_at = models.DateTimeField(null=True, blank=True, help_text='When the staff member first opened it')
+    responded_at = models.DateTimeField(null=True, blank=True)
+    decision_note = models.TextField(blank=True)
+    action_taken = models.CharField(max_length=14, choices=ACTIONS, blank=True)
+    decided_by = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, blank=True,
+                                   related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['-created_at', '-pk']
+        constraints = [models.UniqueConstraint(fields=['tenant', 'reference'], name='one_query_reference_per_school')]
+
+    def __str__(self):
+        return f'{self.reference} — {self.staff.full_name}: {self.subject}'
+
+    @property
+    def is_closed(self):
+        return self.status in self.CLOSED
+
+    @property
+    def overdue(self):
+        from django.utils import timezone
+        return self.status == self.OPEN and timezone.localdate() > self.respond_by
+
+
+class StaffQueryEntry(TenantModelMixin, models.Model):
+    """One message in a query's exchange: the staff member's reply, or the issuer asking for more."""
+    REPLY, REQUEST = 'REPLY', 'REQUEST'
+    KINDS = [(REPLY, 'Reply'), (REQUEST, 'Further information requested')]
+    query = models.ForeignKey(StaffQuery, on_delete=models.CASCADE, related_name='entries')
+    kind = models.CharField(max_length=7, choices=KINDS)
+    author = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='+')
+    author_name = models.CharField(max_length=255, blank=True)
+    body = models.TextField(blank=True)
+    attachment = models.FileField(upload_to=_upload, storage=_private, blank=True, null=True)
+    attachment_name = models.CharField(max_length=160, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    objects = TenantManager()
+
+    class Meta:
+        ordering = ['created_at', 'pk']

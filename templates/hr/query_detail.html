@@ -1,0 +1,216 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Query {{ query.reference }} — {{ query.staff.full_name }}{% endblock %}
+{% block content %}
+{% include "hr/_report_styles.html" %}
+{% include "hr/_query_styles.html" %}
+
+<div class="rp-head">
+  <div>
+    <div class="rp-eyebrow"><a href="{% url 'hr:queries' %}{% if not subject %}?tab={% if decider %}issued{% else %}all{% endif %}{% endif %}" style="color:inherit">Staff queries</a></div>
+    <h1 class="rp-title">Query <em>{{ query.reference }}</em></h1>
+    <div style="margin-top:.4rem">{% with q=query %}{% include "hr/_query_status.html" %}{% endwith %}</div>
+  </div>
+  <div class="rp-actions">
+    <a class="rp-btn" href="{% url 'hr:queries' %}{% if not subject %}?tab={% if decider %}issued{% else %}all{% endif %}{% endif %}"><i class="bi bi-arrow-left"></i> All queries</a>
+    <button class="rp-btn" type="button" onclick="window.print()"><i class="bi bi-printer"></i> Print</button>
+  </div>
+</div>
+
+{# What this person needs to do now #}
+{% if subject %}
+  {% if query.status == 'OPEN' %}
+  <div class="qy-note {% if query.overdue %}red{% else %}amber{% endif %} no-print"><i class="bi bi-{% if query.overdue %}alarm{% else %}hourglass-split{% endif %}"></i><div>
+    {% if query.overdue %}Your reply was due on <b>{{ query.respond_by|date:"l j F Y" }}</b>. Reply as soon as possible — {{ query.issuer_name|default:"the issuer" }} may close the query without your explanation.
+    {% else %}Please read the query carefully and reply in writing by <b>{{ query.respond_by|date:"l j F Y" }}</b>.{% endif %}</div></div>
+  {% elif query.status == 'ANSWERED' %}
+  <div class="qy-note blue no-print"><i class="bi bi-inboxes"></i><div>Your reply has been sent to {{ query.issuer_name|default:"the issuer" }} for review. You will be notified of the decision.</div></div>
+  {% endif %}
+{% elif decider %}
+  {% if query.status == 'ANSWERED' %}
+  <div class="qy-note blue no-print"><i class="bi bi-inboxes"></i><div>{{ query.staff.full_name }} has replied. Read the reply below, then make your decision.</div></div>
+  {% elif query.overdue %}
+  <div class="qy-note red no-print"><i class="bi bi-alarm"></i><div>No reply was received by {{ query.respond_by|date:"j F Y" }}. You may wait, or close the query as rejected and record the action taken.</div></div>
+  {% elif query.status == 'OPEN' %}
+  <div class="qy-note amber no-print"><i class="bi bi-hourglass-split"></i><div>Waiting for {{ query.staff.full_name }} to reply by {{ query.respond_by|date:"j F Y" }}.{% if query.seen_at %} They opened it on {{ query.seen_at|date:"j M Y, g:i A" }}.{% else %} They have not opened it yet.{% endif %}</div></div>
+  {% endif %}
+{% endif %}
+
+<div class="qy-grid">
+  <div>
+    {# The query itself, as a letter #}
+    <div class="qy-letter">
+      <div class="qy-letter-top">
+        <div class="qy-school">
+          {% if tenant.logo %}<img src="{{ tenant.logo.url }}" alt="">{% endif %}
+          <div><b>{{ tenant.name }}</b><small>Staff query</small></div>
+        </div>
+        <div class="qy-stamp"><span class="qy-ref">{{ query.reference }}</span><br>{{ query.created_at|date:"l j F Y" }}</div>
+      </div>
+      <div class="qy-fields">
+        <span>To</span><b>{{ query.staff.full_name }} <small class="rp-muted" style="font-weight:400">· {{ role }}</small></b>
+        <span>From</span><b>{{ query.issuer_name|default:"—" }} <small class="rp-muted" style="font-weight:400">· {{ query.issuer_title }}</small></b>
+        <span>Nature</span><b>{{ query.get_category_display }}</b>
+        {% if query.incident_date %}<span>Incident</span><b>{{ query.incident_date|date:"l j F Y" }}</b>{% endif %}
+        <span>Reply by</span><b>{{ query.respond_by|date:"l j F Y" }}</b>
+        <span>Subject</span><b class="qy-subj">{{ query.subject }}</b>
+      </div>
+      <div class="qy-body">{{ query.details }}</div>
+      {% if query.attachment %}
+      <div class="qy-sign"><a class="qy-file" href="{% url 'hr:query_file' query.pk %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-text"></i><span>{{ query.attachment_name|default:"Supporting document" }}</span><small>Open</small></a></div>
+      {% endif %}
+      <div class="qy-sign"><b>{{ query.issuer_name }}</b>{{ query.issuer_title }}</div>
+    </div>
+
+    {# The exchange #}
+    {% if entries or query.decided_at %}
+    <div class="qy-thread">
+      {% for e in entries %}
+      <div class="qy-msg {% if e.kind == 'REPLY' %}reply{% else %}request{% endif %}">
+        <div class="qy-msg-h"><span><span class="tag">{% if e.kind == 'REPLY' %}Reply{% else %}Further explanation requested{% endif %}</span> · <b>{{ e.author_name }}</b></span><span>{{ e.created_at|date:"D j M Y, g:i A" }}</span></div>
+        <div class="qy-msg-b">{{ e.body }}</div>
+        {% if e.attachment %}<div class="qy-msg-f"><a class="qy-file" href="{% url 'hr:query_entry_file' query.pk e.pk %}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-{% if e.kind == 'REPLY' %}check{% else %}text{% endif %}"></i><span>{{ e.attachment_name|default:"Attached document" }}</span><small>Open</small></a>
+          <a class="qy-file no-print" href="{% url 'hr:query_entry_file' query.pk e.pk %}?download=1" title="Download"><i class="bi bi-download" style="color:var(--slate2)"></i></a></div>{% endif %}
+      </div>
+      {% endfor %}
+      {% if query.decided_at %}
+      <div class="qy-msg decision{% if query.status == 'REJECTED' %} rejected{% elif query.status == 'WITHDRAWN' %} withdrawn{% endif %}">
+        <div class="qy-msg-h"><span><span class="tag">{% if query.status == 'ACCEPTED' %}Reply accepted{% elif query.status == 'REJECTED' %}Reply rejected{% else %}Query withdrawn{% endif %}</span> · <b>{{ decided_name|default:"—" }}</b></span><span>{{ query.decided_at|date:"D j M Y, g:i A" }}</span></div>
+        {% if query.action_taken %}<div class="qy-msg-b" style="padding-bottom:0"><b>Action taken:</b> {{ query.get_action_taken_display }}</div>{% endif %}
+        <div class="qy-msg-b">{{ query.decision_note }}</div>
+      </div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {# The staff member replies #}
+    {% if subject and query.status == 'OPEN' %}
+    <form method="post" enctype="multipart/form-data" class="rp-panel qy-form no-print">{% csrf_token %}
+      <input type="hidden" name="action" value="reply">
+      <div class="rp-panel-h"><h3><i class="bi bi-reply"></i> Your reply</h3></div>
+      <div class="rp-panel-b">
+        <div class="fld">
+          <label class="lbl" for="qyBody">Your explanation</label>
+          <textarea name="body" id="qyBody" rows="9" maxlength="8000" placeholder="Explain in your own words. Address each point raised in the query."></textarea>
+        </div>
+        <div class="fld">
+          <label class="lbl">Reply letter or supporting document</label>
+          <label class="qy-drop"><i class="bi bi-cloud-arrow-up"></i><span><b data-name>Upload your signed reply letter or evidence (optional)</b>PDF, Word or photo · up to 10 MB</span>
+            <input type="file" name="attachment" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"></label>
+          <div class="hint">Write your explanation above, upload a document, or both.</div>
+        </div>
+        <button class="rp-btn gold" type="submit" style="width:100%;justify-content:center;padding:.8rem" onclick="return confirm('Send your reply? It cannot be changed once sent.')"><i class="bi bi-send"></i> Send my reply</button>
+        <p class="rp-muted" style="font-size:.74rem;margin:.6rem 0 0;text-align:center">Once sent, your reply cannot be edited. It goes to {{ query.issuer_name|default:"the issuer" }}.</p>
+      </div>
+    </form>
+    {% endif %}
+
+    {# The issuer decides #}
+    {% if decider and not query.is_closed %}
+    <div class="rp-panel qy-form no-print" id="qyReview">
+      <div class="rp-panel-h"><h3><i class="bi bi-clipboard-check"></i> Review and decide</h3></div>
+      <div class="rp-panel-b">
+        <div class="qy-choice" style="grid-template-columns:repeat({% if query.status == 'ANSWERED' %}4{% elif can_reject %}2{% else %}1{% endif %},1fr)">
+          {% if query.status == 'ANSWERED' %}
+          <input type="radio" name="pick" id="pAccept" value="accept"><label for="pAccept" style="--c:var(--green)"><i class="bi bi-check2-circle" style="color:var(--green)"></i>Accept</label>
+          {% endif %}
+          {% if can_reject %}
+          <input type="radio" name="pick" id="pReject" value="reject"><label for="pReject" style="--c:var(--red)"><i class="bi bi-x-octagon" style="color:var(--red)"></i>Reject</label>
+          {% endif %}
+          {% if query.status == 'ANSWERED' %}
+          <input type="radio" name="pick" id="pMore" value="more"><label for="pMore" style="--c:var(--amber)"><i class="bi bi-question-diamond" style="color:var(--amber)"></i>Ask for more</label>
+          {% endif %}
+          <input type="radio" name="pick" id="pWithdraw" value="withdraw"><label for="pWithdraw" style="--c:var(--slate)"><i class="bi bi-arrow-counterclockwise"></i>Withdraw</label>
+        </div>
+
+        {% if query.status == 'ANSWERED' %}
+        <form method="post" class="qy-pane" data-pane="accept">{% csrf_token %}<input type="hidden" name="action" value="accept">
+          <div class="fld"><label class="lbl" for="aNote">Comment to the staff member</label>
+            <textarea name="note" id="aNote" rows="4" maxlength="8000" placeholder="e.g. Your explanation is accepted. Please ensure it does not happen again."></textarea></div>
+          <div class="fld"><label class="lbl" for="aAct">Action</label>
+            <select name="action_taken" id="aAct"><option value="NONE">No further action</option><option value="CAUTION">Verbal caution</option></select></div>
+          <button class="rp-btn gold" type="submit" style="width:100%;justify-content:center"><i class="bi bi-check2-circle"></i> Accept the reply and close</button>
+        </form>
+        {% endif %}
+        {% if can_reject %}
+        <form method="post" class="qy-pane" data-pane="reject">{% csrf_token %}<input type="hidden" name="action" value="reject">
+          <div class="fld"><label class="lbl req" for="rNote">Reason</label>
+            <textarea name="note" id="rNote" rows="4" maxlength="8000" required placeholder="{% if query.status == 'OPEN' %}e.g. No reply was received by the date given.{% else %}Why the explanation is not satisfactory.{% endif %}"></textarea></div>
+          <div class="fld"><label class="lbl req" for="rAct">Action taken</label>
+            <select name="action_taken" id="rAct" required><option value="">Choose…</option>{% for k, l in actions %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select>
+            <div class="hint">This is recorded on {{ query.staff.full_name }}'s HR file.</div></div>
+          <button class="rp-btn" type="submit" style="width:100%;justify-content:center;background:var(--red-dim);border-color:var(--red-border);color:var(--red)" onclick="return confirm('Reject the reply and close this query?')"><i class="bi bi-x-octagon"></i> Reject and close</button>
+        </form>
+        {% endif %}
+        {% if query.status == 'ANSWERED' %}
+        <form method="post" enctype="multipart/form-data" class="qy-pane" data-pane="more">{% csrf_token %}<input type="hidden" name="action" value="more">
+          <div class="fld"><label class="lbl req" for="mBody">What more do you need?</label>
+            <textarea name="body" id="mBody" rows="4" maxlength="8000" required placeholder="The points the staff member did not answer, or what they must clarify."></textarea></div>
+          <div class="row">
+            <div class="fld"><label class="lbl req" for="mDue">New reply date</label>
+              <input type="date" name="respond_by" id="mDue" required min="{{ today|date:'Y-m-d' }}" value="{{ default_deadline|date:'Y-m-d' }}"></div>
+            <div class="fld"><label class="lbl">Document</label>
+              <label class="qy-drop" style="padding:.6rem .8rem"><i class="bi bi-paperclip"></i><span><b data-name>Optional</b></span>
+                <input type="file" name="attachment" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"></label></div>
+          </div>
+          <button class="rp-btn gold" type="submit" style="width:100%;justify-content:center"><i class="bi bi-question-diamond"></i> Send back for more explanation</button>
+        </form>
+        {% endif %}
+        <form method="post" class="qy-pane" data-pane="withdraw">{% csrf_token %}<input type="hidden" name="action" value="withdraw">
+          <div class="fld"><label class="lbl req" for="wNote">Why is the query withdrawn?</label>
+            <textarea name="note" id="wNote" rows="3" maxlength="8000" required placeholder="e.g. Issued in error — the staff member was on approved leave."></textarea></div>
+          <button class="rp-btn" type="submit" style="width:100%;justify-content:center" onclick="return confirm('Withdraw this query?')"><i class="bi bi-arrow-counterclockwise"></i> Withdraw the query</button>
+        </form>
+        <p class="rp-muted qy-pick-hint" style="font-size:.8rem;margin:0;text-align:center">Choose what to do above.</p>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="qy-side" style="display:grid;gap:1.1rem">
+    <div class="rp-panel"><div class="rp-panel-b qy-meta">
+      <div><span>Reference</span><b class="qy-ref">{{ query.reference }}</b></div>
+      <div><span>Issued</span><b>{{ query.created_at|date:"j M Y, g:i A" }}</b></div>
+      <div><span>Reply by</span><b{% if query.overdue %} style="color:var(--red)"{% endif %}>{{ query.respond_by|date:"D j M Y" }}</b></div>
+      <div><span>Opened by staff</span><b>{% if query.seen_at %}{{ query.seen_at|date:"j M Y, g:i A" }}{% else %}<span class="rp-muted">Not yet</span>{% endif %}</b></div>
+      {% if query.responded_at %}<div><span>Last reply</span><b>{{ query.responded_at|date:"j M Y, g:i A" }}</b></div>{% endif %}
+      {% if query.decided_at %}<div><span>Closed</span><b>{{ query.decided_at|date:"j M Y, g:i A" }}</b></div>{% endif %}
+      {% if query.action_taken %}<div><span>Action</span><b>{{ query.get_action_taken_display }}</b></div>{% endif %}
+    </div></div>
+
+    {% if history %}
+    <div class="rp-panel"><div class="rp-panel-h"><h3><i class="bi bi-clock-history"></i> Earlier queries to {{ query.staff.full_name|truncatewords:2 }}</h3></div>
+      <div class="rp-panel-b rd-hist" style="padding-top:.3rem;padding-bottom:.3rem">
+        {% for h in history %}
+        <a href="{% url 'hr:query' h.pk %}" style="display:flex;justify-content:space-between;gap:.6rem;padding:.6rem 0;border-bottom:1px solid var(--rim);font-size:.8rem;color:var(--slate2)">
+          <span><span class="qy-ref" style="font-size:.74rem">{{ h.reference }}</span><br>{{ h.subject|truncatechars:42 }}</span>
+          <span>{% with q=h %}{% include "hr/_query_status.html" %}{% endwith %}</span></a>
+        {% endfor %}
+      </div>
+    </div>
+    {% elif decider %}
+    <div class="rp-panel"><div class="rp-panel-b rp-muted" style="font-size:.82rem"><i class="bi bi-clock-history"></i> This is the first query issued to {{ query.staff.full_name }}.</div></div>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+(function () {
+  var box = document.getElementById('qyReview');
+  if (box) {
+    var panes = box.querySelectorAll('.qy-pane'), hint = box.querySelector('.qy-pick-hint');
+    box.querySelectorAll('input[name=pick]').forEach(function (r) {
+      r.addEventListener('change', function () {
+        panes.forEach(function (p) { p.classList.toggle('on', p.dataset.pane === r.value); });
+        if (hint) hint.style.display = 'none';
+      });
+    });
+  }
+  document.querySelectorAll('.qy-drop input[type=file]').forEach(function (inp) {
+    inp.addEventListener('change', function () {
+      var b = inp.parentNode.querySelector('[data-name]');
+      if (b && inp.files.length) b.textContent = inp.files[0].name;
+    });
+  });
+})();
+</script>
+{% endblock %}

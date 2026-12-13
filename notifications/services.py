@@ -49,6 +49,7 @@ KINDS = {
     'password': ('Administration', 'key-fill'),
     'meeting': ('Academics', 'camera-video-fill'),
     'lesson': ('Academics', 'door-open-fill'),
+    'query': ('Administration', 'envelope-exclamation-fill'),
 }
 CATEGORIES = sorted({c for c, _ in KINDS.values()})
 

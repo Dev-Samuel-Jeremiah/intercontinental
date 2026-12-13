@@ -21,7 +21,7 @@ from users.views_profile import can_manage, can_view
 
 from . import services as svc
 from .models import (Appraisal, AppraisalCycle, Contract, DisciplinaryCase, ExitCase, JobApplication,
-                     OnboardingStep, OnboardingTask, StaffRecord, TrainingRecord, Vacancy)
+                     OnboardingStep, OnboardingTask, StaffQuery, StaffRecord, TrainingRecord, Vacancy)
 
 
 def _deny(request, text='Only administrators can manage HR.'):
@@ -189,8 +189,10 @@ def staff_file(request, staff_id):
         'staff': staff, 'rec': rec, 'steps': steps, 'done': sum(1 for s in steps if s.done),
         'contracts': staff.contracts.all(), 'current': svc.current_contract(staff),
         'training': staff.training.all(), 'cases': staff.disciplinary.all(), 'exits': staff.exits.all(),
+        'queries': staff.queries.all(),
         'appraisals': staff.appraisals.select_related('cycle'), 'departments': Department.objects.filter(tenant=request.tenant),
-        'contract_kinds': Contract.KINDS, 'case_kinds': DisciplinaryCase.KINDS, 'exit_kinds': ExitCase.KINDS,
+        'contract_kinds': Contract.KINDS, 'case_kinds': [k for k in DisciplinaryCase.KINDS if k[0] != 'QUERY'],
+        'exit_kinds': ExitCase.KINDS,
         'today': timezone.localdate(), 'personal_view': _personal_view(staff.user)})
 
 
@@ -215,6 +217,8 @@ def people(request):
     return render(request, 'hr/people.html', {
         'rows': rows, 'expiring': svc.expiring(request.tenant, 60),
         'open_cases': DisciplinaryCase.objects.filter(tenant=request.tenant, closed_at__isnull=True).select_related('staff'),
+        'open_queries': StaffQuery.objects.filter(tenant=request.tenant, status__in=(StaffQuery.OPEN, StaffQuery.ANSWERED))
+                                         .select_related('staff'),
         'open_exits': ExitCase.objects.filter(tenant=request.tenant, completed_at__isnull=True).select_related('staff'),
         'new_applications': JobApplication.objects.filter(tenant=request.tenant, status='NEW').count()})
 
@@ -496,6 +500,6 @@ def my_hr(request):
     steps = svc.checklist(me)
     return render(request, 'hr/my_hr.html', {
         'me': me, 'rec': rec, 'contract': svc.current_contract(me), 'contracts': me.contracts.all(),
-        'appraisals': me.appraisals.select_related('cycle'), 'cases': me.disciplinary.all(),
+        'appraisals': me.appraisals.select_related('cycle'), 'cases': me.disciplinary.all(), 'queries': me.queries.all(),
         'training': me.training.all(), 'steps': steps, 'done': sum(1 for s in steps if s.done),
         'to_review': Appraisal.objects.filter(reviewer=me, status=Appraisal.REVIEW).select_related('staff', 'cycle')})

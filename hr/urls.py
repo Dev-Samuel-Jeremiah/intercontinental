@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views, views_handbook, views_reports
+from . import views, views_handbook, views_queries, views_reports
 
 app_name = 'hr'
 
@@ -29,4 +29,10 @@ urlpatterns = [
     path('reports/write/', views_reports.write_report, name='write_report'),
     path('reports/<int:pk>/', views_reports.report_detail, name='report'),
     path('reports/<int:pk>/attachment/', views_reports.report_attachment, name='report_attachment'),
+    # Staff queries
+    path('queries/', views_queries.queries, name='queries'),
+    path('queries/new/', views_queries.query_new, name='query_new'),
+    path('queries/<int:pk>/', views_queries.query_detail, name='query'),
+    path('queries/<int:pk>/document/', views_queries.query_file, name='query_file'),
+    path('queries/<int:pk>/document/<int:entry>/', views_queries.query_file, name='query_entry_file'),
 ]

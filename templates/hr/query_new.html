@@ -1,0 +1,109 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Issue a query{% endblock %}
+{% block content %}
+{% include "hr/_report_styles.html" %}
+{% include "hr/_query_styles.html" %}
+
+<div class="rp-head">
+  <div>
+    <div class="rp-eyebrow"><a href="{% url 'hr:queries' %}?tab=issued" style="color:inherit">Staff queries</a></div>
+    <h1 class="rp-title">Issue a <em>query</em></h1>
+    <p class="rp-sub">A formal written query asking a member of staff to explain a matter. They are notified straight away and reply on the portal.</p>
+  </div>
+  <div class="rp-actions"><a class="rp-btn" href="{% url 'hr:queries' %}?tab=issued"><i class="bi bi-arrow-left"></i> Back</a></div>
+</div>
+
+{% if no_one %}
+<div class="qy-note amber"><i class="bi bi-info-circle"></i><div>There is no one you can query. A query goes to staff below you in the school's line of authority.</div></div>
+{% else %}
+<div class="qy-grid">
+  <form method="post" enctype="multipart/form-data" class="rp-panel qy-form" id="qyForm">{% csrf_token %}
+    <div class="rp-panel-h"><h3><i class="bi bi-envelope-paper"></i> The query</h3></div>
+    <div class="rp-panel-b">
+      <div class="fld">
+        <label class="lbl req" for="qyStaff">To</label>
+        <input type="search" id="qyFind" placeholder="Type to find a member of staff…" style="margin-bottom:.45rem" autocomplete="off">
+        <select name="staff" id="qyStaff" required size="1">
+          <option value="">Choose the member of staff…</option>
+          {% for role, people in groups %}<optgroup label="{{ role }}">{% for s in people %}<option value="{{ s.pk }}"{% if s.pk == chosen %} selected{% endif %}>{{ s.full_name }}</option>{% endfor %}</optgroup>{% endfor %}
+        </select>
+      </div>
+      <div class="row">
+        <div class="fld">
+          <label class="lbl req" for="qyCat">Nature of the query</label>
+          <select name="category" id="qyCat" required>
+            <option value="">Choose…</option>
+            {% for k, l in categories %}<option value="{{ k }}"{% if form.category == k %} selected{% endif %}>{{ l }}</option>{% endfor %}
+          </select>
+        </div>
+        <div class="fld">
+          <label class="lbl" for="qyInc">Date of the incident</label>
+          <input type="date" name="incident_date" id="qyInc" max="{{ today|date:'Y-m-d' }}" value="{{ form.incident_date }}">
+          <div class="hint">If it is about something on a particular day.</div>
+        </div>
+      </div>
+      <div class="fld">
+        <label class="lbl req" for="qySubj">Subject</label>
+        <input type="text" name="subject" id="qySubj" maxlength="160" required value="{{ form.subject }}" placeholder="e.g. Failure to submit lesson notes for Week 6">
+      </div>
+      <div class="fld">
+        <label class="lbl req" for="qyDetails">The matter</label>
+        <textarea name="details" id="qyDetails" rows="9" maxlength="8000" required placeholder="Set out the facts: what happened, when and where, and what is expected of the staff member. End by asking them to explain in writing why disciplinary action should not be taken.">{{ form.details }}</textarea>
+        <div class="hint">Be factual and specific. The staff member and anyone overseeing the query will read exactly what you write here.</div>
+      </div>
+      <div class="row">
+        <div class="fld">
+          <label class="lbl req" for="qyDue">Reply by</label>
+          <input type="date" name="respond_by" id="qyDue" required min="{{ today|date:'Y-m-d' }}" value="{{ due }}">
+          <div class="hint">Usually 48–72 hours. At most {{ max_days }} days.</div>
+        </div>
+        <div class="fld">
+          <label class="lbl">Supporting document</label>
+          <label class="qy-drop"><i class="bi bi-paperclip"></i><span><b data-name>Attach evidence (optional)</b>PDF, Word or photo · up to 10 MB</span>
+            <input type="file" name="attachment" accept=".pdf,.doc,.docx,.jpg,.jpeg,.png,.webp"></label>
+        </div>
+      </div>
+      <button class="rp-btn gold" type="submit" style="width:100%;justify-content:center;padding:.8rem"><i class="bi bi-send"></i> Issue the query</button>
+    </div>
+  </form>
+
+  <div class="qy-side" style="display:grid;gap:1.1rem">
+    <div class="rp-panel"><div class="rp-panel-h"><h3><i class="bi bi-diagram-3"></i> What happens next</h3></div>
+      <div class="rp-panel-b"><ol class="qy-steps">
+        <li><b>1</b><span>The staff member is notified on the portal and by email, with a reference number.</span></li>
+        <li><b>2</b><span>They reply in writing, and may attach a signed reply letter or supporting document.</span></li>
+        <li><b>3</b><span>You are notified of the reply. You can <b style="all:unset;color:var(--white)">accept</b> it, <b style="all:unset;color:var(--white)">reject</b> it and record the action taken, or ask for more explanation.</span></li>
+        <li><b>4</b><span>If no reply comes by the date, you can close the query as rejected.</span></li>
+      </ol></div>
+    </div>
+    <div class="qy-note blue"><i class="bi bi-shield-lock"></i><div>Queries are confidential: only the staff member, you, and the school's administrators, proprietor and head of school can open them.</div></div>
+  </div>
+</div>
+{% endif %}
+
+<script>
+(function () {
+  var find = document.getElementById('qyFind'), sel = document.getElementById('qyStaff');
+  if (find && sel) {
+    find.addEventListener('input', function () {
+      var t = find.value.trim().toLowerCase(), first = null;
+      Array.prototype.forEach.call(sel.querySelectorAll('optgroup'), function (g) {
+        var any = false;
+        Array.prototype.forEach.call(g.children, function (o) {
+          var hit = !t || o.text.toLowerCase().indexOf(t) > -1;
+          o.hidden = !hit; if (hit) { any = true; if (!first) first = o; }
+        });
+        g.hidden = !any;
+      });
+      if (t && first) sel.value = first.value;
+    });
+  }
+  document.querySelectorAll('.qy-drop input[type=file]').forEach(function (inp) {
+    inp.addEventListener('change', function () {
+      var b = inp.parentNode.querySelector('[data-name]');
+      if (b && inp.files.length) b.textContent = inp.files[0].name;
+    });
+  });
+})();
+</script>
+{% endblock %}

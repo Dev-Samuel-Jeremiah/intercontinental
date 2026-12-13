@@ -53,7 +53,9 @@
     </form>
   </details>
 
-  <details class="panel"><summary><i class="bi bi-exclamation-octagon"></i> Issue a query or warning</summary>
+  <a class="panel" href="{% url 'hr:query_new' %}?staff={{ staff.pk }}" style="display:flex;align-items:center;gap:.6rem;padding:1rem 1.2rem;color:inherit;text-decoration:none"><i class="bi bi-envelope-exclamation"></i> <b style="font-weight:600">Issue a query</b><span class="hint" style="margin:0 0 0 auto">Staff Queries <i class="bi bi-arrow-right"></i></span></a>
+
+  <details class="panel"><summary><i class="bi bi-exclamation-octagon"></i> Issue a warning letter or suspension</summary>
     <form method="post" class="fin-form" style="padding:0 1.2rem 1.2rem">{% csrf_token %}<input type="hidden" name="action" value="issue">
       <div class="row2"><div><label>Kind</label><select name="kind">{% for k, l in case_kinds %}<option value="{{ k }}">{{ l }}</option>{% endfor %}</select></div>
         <div><label>Reply by</label><input type="date" name="respond_by"></div></div>
@@ -113,6 +115,14 @@
     {% for t in training %}<tr><td class="name">{{ t.title }}{% if t.provider %}<br><small class="hint">{{ t.provider }}</small>{% endif %}</td><td>{{ t.date|date:"j M Y" }}</td><td>{{ t.hours }} h</td><td class="money">₦{{ t.cost|floatformat:"2g" }}</td>
       <td>{% if t.certificate %}<a href="{% url 'hr:document' 'training' t.pk %}" target="_blank"><i class="bi bi-award"></i></a>{% endif %}</td></tr>
     {% empty %}<tr><td class="empty">No training recorded.</td></tr>{% endfor %}
+    </tbody></table>
+  </div></div>
+
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-envelope-exclamation"></i> Queries</h3><a class="fin-btn fin-btn-sm" href="{% url 'hr:query_new' %}?staff={{ staff.pk }}"><i class="bi bi-plus-lg"></i> Issue</a></div><div class="panel-b">
+    <table class="tbl" data-no-export><tbody>
+    {% for q in queries %}<tr><td class="name"><a href="{% url 'hr:query' q.pk %}">{{ q.reference }}</a><br><small class="hint">{{ q.subject|truncatechars:50 }}</small></td><td>{{ q.created_at|date:"j M Y" }}</td>
+      <td>{% include "hr/_query_status_plain.html" %}</td></tr>
+    {% empty %}<tr><td class="empty">No queries.</td></tr>{% endfor %}
     </tbody></table>
   </div></div>
 

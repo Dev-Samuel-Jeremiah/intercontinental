@@ -159,6 +159,7 @@ TEMPLATES = [{
         'dashboard.menu.context',
         'announcement.context.announcements',
         'taskdesk.context.counts',
+        'hr.context.query_counts',
         'birthdays.context.today_count',
         'teaching.my_class.context',
         'users.enrolments.context',

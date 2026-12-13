@@ -218,6 +218,22 @@ MORE = [
           who=('admin', 'leader', 'hod'), owner=ADMIN,
           steps=['Open [[hr:staff_reports]].', 'Use **To review**, **Late** or **Outstanding** to find reports, open one '
                  'and give feedback. **Print** prints the register.']),
+    Guide('reply_to_query', 'Reply to a query issued to me', ['hr:queries'],
+          ask=['query', 'i was queried', 'reply to query', 'answer a query', 'query letter', 'respond to query'],
+          who=('staff',), owner=ADMIN,
+          steps=['Open [[hr:queries]] (the badge shows a query waiting for you) and click **Read & reply**.',
+                 'Write your explanation and/or upload your signed reply letter (PDF, Word or photo), then click '
+                 '**Send my reply**. You are notified when it is accepted or rejected.'],
+          tips=['A reply cannot be edited once sent. If more explanation is asked for, the query opens again for you.']),
+    Guide('issue_query', 'Issue a query to a member of staff and review the reply', ['hr:queries'],
+          ask=['issue query', 'query a teacher', 'query a staff', 'query letter to staff', 'review query reply'],
+          who=('admin', 'leader', 'hod', 'qa'), owner=ADMIN,
+          steps=['Open [[hr:queries]] and click **Issue a query**. Choose the staff member, the nature of the query, the subject, the facts '
+                 'and the date to reply by, and click **Issue the query**.',
+                 'When they reply, open it from [[hr:queries]] (Issued by me) and **Accept**, **Reject** (with the '
+                 'action taken), **Ask for more** or **Withdraw**.'],
+          tips=['A query can only go to staff below you: heads of department query teachers, the heads of the school '
+                'query heads of department, administrators query anyone.']),
     Guide('assigned_tasks', 'Report on a task the school gave me', ['taskdesk:mine'],
           ask=['assigned tasks', 'task from the principal', 'task given to me', 'report on a task'],
           who=('staff',), owner=ADMIN,

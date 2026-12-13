@@ -1,0 +1,79 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Staff Queries{% endblock %}
+{% block content %}
+{% include "hr/_report_styles.html" %}
+{% include "hr/_query_styles.html" %}
+
+<div class="rp-head">
+  <div>
+    <div class="rp-eyebrow">Human resources</div>
+    <h1 class="rp-title">Staff <em>queries</em></h1>
+    <p class="rp-sub">{% if tab == 'mine' %}Queries issued to you. Read each one carefully and reply in writing before the date it is due.{% elif tab == 'issued' %}Queries you have issued. Review each reply, then accept it, reject it, or ask for more.{% else %}Every query in the school.{% endif %}</p>
+  </div>
+  {% if issuer %}<div class="rp-actions"><a class="rp-btn gold" href="{% url 'hr:query_new' %}"><i class="bi bi-envelope-plus"></i> Issue a query</a></div>{% endif %}
+</div>
+
+{% if tabs|length > 1 %}
+<div class="rp-seg qy-tabs" style="margin-bottom:1.2rem">
+  {% for t in tabs %}
+  <a href="?tab={{ t }}" class="{% if t == tab %}on{% endif %}">
+    {% if t == 'mine' %}Issued to me{% if tab_counts.mine %} <span class="qy-dot">{{ tab_counts.mine }}</span>{% endif %}
+    {% elif t == 'issued' %}Issued by me{% if tab_counts.issued %} <span class="qy-dot">{{ tab_counts.issued }}</span>{% endif %}
+    {% else %}All queries{% if tab_counts.all %} <span class="qy-dot grey">{{ tab_counts.all }}</span>{% endif %}{% endif %}
+  </a>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="rp-stats" style="grid-template-columns:repeat(4,1fr)">
+  <a href="?tab={{ tab }}&status=open" class="rp-stat" style="--c:var(--amber)"><small><i class="bi bi-hourglass-split"></i> Awaiting reply</small><b>{{ stats.open }}</b><span>{% if tab == 'mine' %}for you to answer{% else %}with the staff member{% endif %}</span></a>
+  <a href="?tab={{ tab }}&status=overdue" class="rp-stat" style="--c:var(--red)"><small><i class="bi bi-alarm"></i> Overdue</small><b>{{ stats.overdue }}</b><span>past the reply date</span></a>
+  <a href="?tab={{ tab }}&status=review" class="rp-stat" style="--c:var(--blue)"><small><i class="bi bi-inboxes"></i> Awaiting review</small><b>{{ stats.review }}</b><span>replied, to be decided</span></a>
+  <a href="?tab={{ tab }}&status=closed" class="rp-stat" style="--c:var(--green)"><small><i class="bi bi-check2-all"></i> Closed</small><b>{{ stats.closed }}</b><span>accepted, rejected or withdrawn</span></a>
+</div>
+
+<div class="rp-panel">
+  <div class="rp-panel-h">
+    <h3><i class="bi bi-envelope-paper"></i> {% if status == 'open' %}Awaiting reply{% elif status == 'overdue' %}Overdue{% elif status == 'review' %}Awaiting review{% elif status == 'closed' %}Closed{% else %}All{% endif %} <span class="rp-muted" style="font-weight:400">({{ page.paginator.count }})</span></h3>
+    <form method="get" style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:center">
+      <input type="hidden" name="tab" value="{{ tab }}">
+      <div class="rp-filters">
+        <button type="submit" name="status" value="" class="{% if not status %}on{% endif %}">All</button>
+        <button type="submit" name="status" value="open" class="{% if status == 'open' %}on{% endif %}">Awaiting reply</button>
+        <button type="submit" name="status" value="review" class="{% if status == 'review' %}on{% endif %}">Awaiting review</button>
+        <button type="submit" name="status" value="closed" class="{% if status == 'closed' %}on{% endif %}">Closed</button>
+      </div>
+      {% if tab != 'mine' %}<label class="rp-search"><i class="bi bi-search"></i><input type="search" name="q" value="{{ term }}" placeholder="Name, reference or subject"></label>{% endif %}
+    </form>
+  </div>
+  {% if page.object_list %}
+  <table class="rp-table">
+    <thead><tr><th>Reference</th>{% if tab != 'mine' %}<th>Staff</th>{% endif %}<th>Subject</th>{% if tab != 'issued' %}<th>Issued by</th>{% endif %}<th>Reply by</th><th>Status</th><th></th></tr></thead>
+    <tbody>
+    {% for q in page.object_list %}
+    <tr>
+      <td data-label="Reference"><a href="{% url 'hr:query' q.pk %}" class="qy-ref">{{ q.reference }}</a><br><small class="rp-muted">{{ q.created_at|date:"j M Y" }}</small></td>
+      {% if tab != 'mine' %}<td data-label="Staff"><div class="rp-person"><div class="rp-av">{{ q.staff.full_name|slice:":1" }}</div><div><b>{{ q.staff.full_name }}</b><small>{{ q.staff.get_role_display }}</small></div></div></td>{% endif %}
+      <td data-label="Subject"><b style="font-weight:600">{{ q.subject }}</b><div class="rp-snip">{{ q.get_category_display }}</div></td>
+      {% if tab != 'issued' %}<td data-label="Issued by">{{ q.issuer_name|default:"—" }}<br><small class="rp-muted">{{ q.issuer_title }}</small></td>{% endif %}
+      <td data-label="Reply by">{{ q.respond_by|date:"j M Y" }}</td>
+      <td data-label="Status">{% include "hr/_query_status.html" %}</td>
+      <td style="text-align:right"><a class="rp-btn sm{% if tab == 'mine' and q.status == 'OPEN' or tab == 'issued' and q.status == 'ANSWERED' %} gold{% endif %}" href="{% url 'hr:query' q.pk %}">{% if tab == 'mine' and q.status == 'OPEN' %}Read &amp; reply{% elif tab != 'mine' and q.status == 'ANSWERED' %}Review{% else %}Open{% endif %}</a></td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  {% if page.has_other_pages %}
+  <div class="rp-panel-b" style="display:flex;justify-content:space-between;align-items:center;border-top:1px solid var(--rim)">
+    <span class="rp-muted" style="font-size:.8rem">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    <div style="display:flex;gap:.4rem">
+      {% if page.has_previous %}<a class="rp-btn sm" href="?tab={{ tab }}&status={{ status }}&q={{ term|urlencode }}&page={{ page.previous_page_number }}"><i class="bi bi-chevron-left"></i> Newer</a>{% endif %}
+      {% if page.has_next %}<a class="rp-btn sm" href="?tab={{ tab }}&status={{ status }}&q={{ term|urlencode }}&page={{ page.next_page_number }}">Older <i class="bi bi-chevron-right"></i></a>{% endif %}
+    </div>
+  </div>
+  {% endif %}
+  {% else %}
+  <div class="rp-empty"><i class="bi bi-envelope-check"></i>{% if tab == 'mine' and not status and not term %}No query has been issued to you.{% elif tab == 'issued' and not status and not term %}You have not issued any query yet.{% else %}Nothing here.{% endif %}</div>
+  {% endif %}
+</div>
+{% endblock %}
