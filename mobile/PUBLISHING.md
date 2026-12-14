@@ -170,16 +170,19 @@ under the run's *Artifacts* (`iphone-ipa`). Pushing a tag such as `ios-v1.0.1` r
   **AltStore** and a free Apple ID. That copy stops opening after 7 days and has no push.
   It is not for parents.
 - **With an Apple Developer account** (US$99/year), do step 1 of the Codemagic list below
-  (App ID, and the app in App Store Connect). Then generate an App Store Connect API key
-  with **Admin** access (Admin lets Xcode create the distribution certificate itself).
-  Add these repository secrets (GitHub → Settings → Secrets and variables → Actions):
-  `APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` (the whole `.p8` text) and,
-  for push, `GOOGLE_SERVICE_INFO_PLIST` (`base64 -w0 GoogleService-Info.plist`).
-  The same workflow then signs the app and, with *distribution* `app-store-connect`,
-  sends it to **TestFlight**. Testers install it with Apple's TestFlight app; submit it
-  for the App Store from App Store Connect. With *distribution* `release-testing` it makes
-  an ad hoc `.ipa` that installs only on iPhones registered in the Apple account
-  (up to 100).
+  (App ID with Push Notifications, and the app in App Store Connect). Then generate an
+  App Store Connect API **team key** with **Admin** access and add these repository secrets
+  (GitHub → Settings → Secrets and variables → Actions): `APPLE_TEAM_ID`, `ASC_KEY_ID`,
+  `ASC_ISSUER_ID`, `ASC_KEY_P8` (the whole `.p8` text) and, for push,
+  `GOOGLE_SERVICE_INFO_PLIST` (`base64 -w0 GoogleService-Info.plist`).
+  The workflow then signs the app and sends it to **TestFlight**. No Mac and no registered
+  iPhone are needed: `.github/scripts/ios-signing.mjs` asks Apple, through the API, for an
+  Apple Distribution certificate and an App Store profile named `GitHub CI <id>`. It removes
+  those from earlier builds once they are 2 hours old. (Apple only checks them at upload;
+  apps already in TestFlight or on the App Store are not affected.) Testers install the app with
+  Apple's TestFlight app; submit it for the App Store from App Store Connect.
+  To test the key from a computer: `ASC_KEY_ID=… ASC_ISSUER_ID=… ASC_KEY_P8="$(cat AuthKey_….p8)"
+  node .github/scripts/ios-signing.mjs check ng.com.intercontinentalschools.portal`.
 - When it is on the App Store, put its link in `APP_IOS_URL` in the live `.env`. The
   home page's "Get the app" section then shows the iPhone button.
 

@@ -7,7 +7,9 @@
 # only by re-signing it (Sideloadly or AltStore with an Apple ID). iPhones refuse unsigned apps.
 #
 # With an Apple Developer account (US$99/year) add these repository secrets (Settings → Secrets and variables →
-# Actions) and the same run makes a signed .ipa, and can send it to TestFlight / the App Store:
+# Actions) and the same run makes a signed .ipa and sends it to TestFlight / the App Store. No Mac and no registered
+# iPhone are needed: .github/scripts/ios-signing.mjs gets an Apple Distribution certificate and an App Store profile
+# for each build through the API, and removes the earlier ones:
 #   APPLE_TEAM_ID      the 10-character Team ID (developer.apple.com → Membership)
 #   ASC_KEY_ID         App Store Connect → Users and Access → Integrations → Team keys: a key with Admin access
 #   ASC_ISSUER_ID      the Issuer ID shown above that list of keys
@@ -19,13 +21,8 @@ name: iPhone app
 on:
   workflow_dispatch:
     inputs:
-      distribution:
-        description: 'Signed builds only: app-store-connect (TestFlight and App Store) or release-testing (ad hoc: iPhones registered in the Apple account)'
-        type: choice
-        options: [app-store-connect, release-testing]
-        default: app-store-connect
       testflight:
-        description: 'Signed app-store-connect builds only: send the .ipa to TestFlight'
+        description: 'Signed builds: send the .ipa to TestFlight (App Store Connect)'
         type: boolean
         default: true
   push:
@@ -42,7 +39,6 @@ jobs:
       ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
       ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
       GOOGLE_SERVICE_INFO_PLIST: ${{ secrets.GOOGLE_SERVICE_INFO_PLIST }}
-      DISTRIBUTION: ${{ inputs.distribution || 'app-store-connect' }}
       TESTFLIGHT: ${{ github.event_name == 'push' || inputs.testflight }}
       PROJECT: ios/App/App.xcodeproj
     steps:
@@ -75,7 +71,7 @@ jobs:
         run: |
           if [ -n "$APPLE_TEAM_ID" ] && [ -n "$ASC_KEY_ID" ] && [ -n "$ASC_ISSUER_ID" ] && [ -n "$ASC_KEY_P8" ]; then
             echo "signed=true" >> "$GITHUB_OUTPUT"
-            echo "Signed build for team $APPLE_TEAM_ID ($DISTRIBUTION)"
+            echo "Signed App Store build for team $APPLE_TEAM_ID"
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::No Apple secrets: building an UNSIGNED .ipa. iPhones will not install it until it is signed (see mobile/PUBLISHING.md)."
@@ -98,54 +94,83 @@ jobs:
           cp -R build/dd/Build/Products/Release-iphoneos/App.app build/ipa/Payload/
           (cd build/ipa && zip -qry "Intercontinental-School-${{ steps.mode.outputs.version }}-unsigned.ipa" Payload && rm -rf Payload)
 
-      # ── With an Apple account: archive, let Xcode make the certificate and profile, export a signed .ipa ──
+      # ── With an Apple account: a certificate and App Store profile from the API, manual signing, signed .ipa ──
       - name: Apple API key
         if: steps.mode.outputs.signed == 'true'
         run: |
           mkdir -p ~/.appstoreconnect/private_keys
           printf '%s\n' "$ASC_KEY_P8" > ~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
-          if [ "$DISTRIBUTION" = "app-store-connect" ]; then
-            /usr/libexec/PlistBuddy -c "Set :aps-environment production" ios/App/App/App.entitlements
-          fi
+          /usr/libexec/PlistBuddy -c "Set :aps-environment production" ios/App/App/App.entitlements
+          node ../.github/scripts/ios-signing.mjs check ng.com.intercontinentalschools.portal
+
+      - name: Signing certificate and profile
+        if: steps.mode.outputs.signed == 'true'
+        run: |
+          S=build/sign && rm -rf $S && mkdir -p $S && chmod 700 $S
+          # Certificates from builds over 2 hours ago (Apple has processed those uploads) are no longer needed.
+          node ../.github/scripts/ios-signing.mjs tidy 2
+          /usr/bin/openssl genrsa -out $S/dist.key 2048 2>/dev/null
+          /usr/bin/openssl req -new -key $S/dist.key -out $S/dist.csr -subj "/CN=Intercontinental CI/C=NG"
+          node ../.github/scripts/ios-signing.mjs create $S/dist.csr ng.com.intercontinentalschools.portal $S
+          cat $S/info.env >> "$GITHUB_ENV"
+          PROFILE_UUID=$(sed -n 's/^PROFILE_UUID=//p' $S/info.env)
+
+          /usr/bin/openssl x509 -inform DER -in $S/dist.cer -out $S/dist.pem
+          LEGACY=""; /usr/bin/openssl version | grep -q '^OpenSSL 3' && LEGACY="-legacy"
+          P12_PASS=$(uuidgen)
+          /usr/bin/openssl pkcs12 -export $LEGACY -inkey $S/dist.key -in $S/dist.pem -out $S/dist.p12 -passout "pass:$P12_PASS"
+
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db" && KC_PASS=$(uuidgen)
+          security create-keychain -p "$KC_PASS" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KC_PASS" "$KEYCHAIN"
+          security import $S/dist.p12 -k "$KEYCHAIN" -P "$P12_PASS" -f pkcs12 -T /usr/bin/codesign -T /usr/bin/security
+          curl -sfL https://www.apple.com/certificateauthority/AppleWWDRCAG3.cer -o $S/wwdr.cer \
+            && security import $S/wwdr.cer -k "$KEYCHAIN" -T /usr/bin/codesign || true
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KC_PASS" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          security find-identity -v -p codesigning "$KEYCHAIN"
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+          rm -f $S/dist.key $S/dist.p12
+
+          for d in "$HOME/Library/MobileDevice/Provisioning Profiles" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"; do
+            mkdir -p "$d" && cp $S/app.mobileprovision "$d/$PROFILE_UUID.mobileprovision"
+          done
 
       - name: Build and sign
         if: steps.mode.outputs.signed == 'true'
         run: |
           set -o pipefail
-          KEY=~/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8
-          AUTH=(-allowProvisioningUpdates -authenticationKeyPath "$KEY" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           mkdir -p build && : > build/xcodebuild.log
-          archive() {
-            echo "── Archive: $*" | tee -a build/xcodebuild.log
-            rm -rf build/App.xcarchive
-            xcodebuild -project "$PROJECT" -scheme App -configuration Release \
-              -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
-              MARKETING_VERSION=${{ steps.mode.outputs.version }} CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER \
-              "$@" archive 2>&1 | tee -a build/xcodebuild.log | grep -E '^(\*\*|error:)' || true
-            test -d build/App.xcarchive/Products/Applications/App.app
-          }
-          # Automatic signing makes a development profile while archiving, which needs a registered iPhone.
-          # A new account may have none, so fall back to a distribution identity, then to an archive that only
-          # the export step signs (with Apple's cloud-managed distribution certificate; no device needed).
-          archive DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic "${AUTH[@]}" \
-          || archive DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Automatic CODE_SIGN_IDENTITY="Apple Distribution" "${AUTH[@]}" \
-          || archive DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO PROVISIONING_PROFILE_SPECIFIER="" \
-          || archive DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGNING_ALLOWED=NO
+          # Manual signing for the app target only (the Swift packages' resource bundles are not signed).
+          perl -pi -e 's/CODE_SIGN_STYLE = Automatic;/CODE_SIGN_STYLE = Manual;\n\t\t\t\tDEVELOPMENT_TEAM = $ENV{APPLE_TEAM_ID};\n\t\t\t\t"CODE_SIGN_IDENTITY[sdk=iphoneos*]" = "Apple Distribution";\n\t\t\t\tPROVISIONING_PROFILE_SPECIFIER = "$ENV{PROFILE_NAME}";/' "$PROJECT/project.pbxproj"
+          grep -c 'CODE_SIGN_STYLE = Manual' "$PROJECT/project.pbxproj"
+          xcodebuild -project "$PROJECT" -scheme App -configuration Release \
+            -destination 'generic/platform=iOS' -archivePath build/App.xcarchive \
+            MARKETING_VERSION=${{ steps.mode.outputs.version }} CURRENT_PROJECT_VERSION=$GITHUB_RUN_NUMBER \
+            OTHER_CODE_SIGN_FLAGS="--keychain $KEYCHAIN" \
+            archive 2>&1 | tee -a build/xcodebuild.log | grep -E '^(\*\*|error:)' || true
+          test -d build/App.xcarchive/Products/Applications/App.app
           cat > build/ExportOptions.plist <<EOF
           <?xml version="1.0" encoding="UTF-8"?>
           <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
           <plist version="1.0"><dict>
-            <key>method</key><string>$DISTRIBUTION</string>
+            <key>method</key><string>app-store-connect</string>
             <key>teamID</key><string>$APPLE_TEAM_ID</string>
-            <key>signingStyle</key><string>automatic</string>
+            <key>signingStyle</key><string>manual</string>
+            <key>signingCertificate</key><string>Apple Distribution</string>
+            <key>provisioningProfiles</key><dict>
+              <key>ng.com.intercontinentalschools.portal</key><string>$PROFILE_NAME</string>
+            </dict>
             <key>destination</key><string>export</string>
             <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>uploadSymbols</key><true/>
           </dict></plist>
           EOF
           xcodebuild -exportArchive -archivePath build/App.xcarchive -exportPath build/ipa \
-            -exportOptionsPlist build/ExportOptions.plist "${AUTH[@]}" 2>&1 | tee -a build/xcodebuild.log | grep -E '^(\*\*|error:)' || true
+            -exportOptionsPlist build/ExportOptions.plist 2>&1 | tee -a build/xcodebuild.log | grep -E '^(\*\*|error:)' || true
           ipa=$(ls build/ipa/*.ipa)
-          mv "$ipa" "build/ipa/Intercontinental-School-${{ steps.mode.outputs.version }}-$DISTRIBUTION.ipa"
+          mv "$ipa" "build/ipa/Intercontinental-School-${{ steps.mode.outputs.version }}-app-store.ipa"
 
       - name: Check the .ipa
         run: |
@@ -172,7 +197,7 @@ jobs:
           fi
 
       - name: Send to TestFlight
-        if: steps.mode.outputs.signed == 'true' && env.DISTRIBUTION == 'app-store-connect' && env.TESTFLIGHT == 'true'
+        if: steps.mode.outputs.signed == 'true' && env.TESTFLIGHT == 'true'
         run: |
           xcrun altool --upload-app -t ios -f build/ipa/*.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee -a build/xcodebuild.log
           echo "::notice::Uploaded. In about 15 minutes it appears in App Store Connect → TestFlight."
@@ -192,3 +217,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with: { name: xcodebuild-log, path: mobile/build/xcodebuild.log, if-no-files-found: ignore }
+
+      - name: Remove the signing keychain
+        if: always() && env.KEYCHAIN != ''
+        run: security delete-keychain "$KEYCHAIN" || true
