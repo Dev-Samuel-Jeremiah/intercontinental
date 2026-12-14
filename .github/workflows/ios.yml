@@ -157,20 +157,37 @@ jobs:
             -c 'Print :CFBundleVersion' -c 'Print :MinimumOSVersion' "$app/Info.plist"
           lipo -info "$app/App"
           test -f "$app/capacitor.config.json" && grep -q intercontinentalschools.com.ng "$app/capacitor.config.json"
-          codesign -dv "$app" 2>&1 | grep -E 'Authority|TeamIdentifier|not signed' || true
+          # Read codesign's output whole first: "codesign | grep -q" can fail under pipefail (grep stops reading early).
+          sig=$(codesign -dv "$app" 2>&1 || true)
+          grep -E 'Authority|TeamIdentifier|not signed' <<< "$sig" || true
+          signer=$(sed -n 's/^Authority=//p' <<< "$sig" | head -1)
+          echo "::notice::App $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist") ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")) signed by: ${signer:-nobody (unsigned)}"
           if [ "${{ steps.mode.outputs.signed }}" = "true" ]; then
-            codesign -dv "$app" 2>&1 | grep -q 'Authority=Apple Distribution' || { echo "::error::The .ipa is not signed for distribution"; exit 1; }
-            codesign -d --entitlements - "$app" 2>/dev/null | grep -E -A1 'aps-environment|application-identifier' || true
+            case "$signer" in
+              "Apple Distribution"*|"iPhone Distribution"*) ;;
+              *) echo "::error::The .ipa is not signed for distribution (signer: ${signer:-none})"; exit 1 ;;
+            esac
+            ents=$(codesign -d --entitlements - "$app" 2>/dev/null || true)
+            grep -E -A1 'aps-environment|application-identifier' <<< "$ents" || true
           fi
 
       - name: Send to TestFlight
         if: steps.mode.outputs.signed == 'true' && env.DISTRIBUTION == 'app-store-connect' && env.TESTFLIGHT == 'true'
         run: |
-          xcrun altool --upload-app -t ios -f build/ipa/*.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID"
+          xcrun altool --upload-app -t ios -f build/ipa/*.ipa --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" 2>&1 | tee -a build/xcodebuild.log
           echo "::notice::Uploaded. In about 15 minutes it appears in App Store Connect → TestFlight."
 
       - uses: actions/upload-artifact@v4
         with: { name: iphone-ipa, path: mobile/build/ipa/*.ipa, if-no-files-found: error }
+
+      # Job logs need a GitHub login to download; annotations don't, so the first errors are repeated there.
+      - name: Errors in short
+        if: failure()
+        run: |
+          [ -f build/xcodebuild.log ] || exit 0
+          grep -E '(^|[^a-z])error[: ]|ERROR|No profiles|requires a provisioning|failed' build/xcodebuild.log \
+            | grep -v -E '^\s*$|warning:' | awk '!seen[$0]++' | head -8 \
+            | while IFS= read -r line; do echo "::error::${line:0:900}"; done || true
 
       - uses: actions/upload-artifact@v4
         if: failure()
