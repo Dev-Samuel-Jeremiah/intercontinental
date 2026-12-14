@@ -183,9 +183,10 @@ jobs:
           lipo -info "$app/App"
           test -f "$app/capacitor.config.json" && grep -q intercontinentalschools.com.ng "$app/capacitor.config.json"
           # Read codesign's output whole first: "codesign | grep -q" can fail under pipefail (grep stops reading early).
-          sig=$(codesign -dv "$app" 2>&1 || true)
+          sig=$(codesign -dvv "$app" 2>&1 || true)
           grep -E 'Authority|TeamIdentifier|not signed' <<< "$sig" || true
           signer=$(sed -n 's/^Authority=//p' <<< "$sig" | head -1)
+          if [ -z "$signer" ]; then echo "codesign said:"; cat <<< "$sig"; fi
           echo "::notice::App $(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Info.plist") ($(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$app/Info.plist")) signed by: ${signer:-nobody (unsigned)}"
           if [ "${{ steps.mode.outputs.signed }}" = "true" ]; then
             case "$signer" in
