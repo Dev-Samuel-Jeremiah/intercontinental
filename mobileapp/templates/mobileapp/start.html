@@ -6,10 +6,15 @@
   <meta name="theme-color" content="#081a3a">
   <title>{{ tenant.name|default:"School Portal" }}</title>
   <script>
-    /* Seen the welcome pages already (before the server knew): go straight to the school's home page. */
+    /* Seen the welcome pages already (before the server knew): go straight to the school's home page.
+       Moves on only once this page has finished loading: leaving while it still loads cancels the load,
+       and the iPhone app shows "You're offline" for a cancelled load. The page stays hidden meanwhile. */
     try { if (localStorage.getItem('appWelcomeDone') === '1' && !/[?&]welcome=1/.test(location.search)) {
             document.cookie = 'app_welcomed=1; path=/; max-age=315360000; SameSite=Lax';
-            location.replace('{% url "users:home" %}');
+            document.documentElement.style.visibility = 'hidden';
+            window.addEventListener('load', function () {
+              setTimeout(function () { location.replace('{% url "users:home" %}'); }, 0);
+            });
           } } catch (e) {}
   </script>
   <link rel="icon" href="{% school_crest %}" type="image/png">
