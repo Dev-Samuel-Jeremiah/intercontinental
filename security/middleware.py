@@ -120,10 +120,12 @@ CSP_SOURCES = {
     'font-src': ["'self'", 'data:', 'https://fonts.gstatic.com', 'https://cdn.jsdelivr.net', 'https://unpkg.com',
                  'https://cdnjs.cloudflare.com'],
     'img-src': ["'self'", 'data:', 'blob:', 'https:'],
-    'media-src': ["'self'", 'blob:'],
+    # Cloudflare R2: private videos (School Moments, the Learning Vault) stream from there once the site has checked
+    'media-src': ["'self'", 'blob:', 'https://*.r2.cloudflarestorage.com'],
     'connect-src': ["'self'", 'https://*.facebook.com', 'https://api.paystack.co'],
     'frame-src': ["'self'", 'https://checkout.paystack.com', 'https://www.youtube.com', 'https://www.youtube-nocookie.com',
-                  'https://player.vimeo.com', 'https://www.google.com'],      # google.com: the home page's map
+                  'https://player.vimeo.com', 'https://www.google.com',      # google.com: the home page's map
+                  'https://drive.google.com', 'https://*.r2.cloudflarestorage.com'],   # Learning Vault videos, PDFs
     'worker-src': ["'self'", 'blob:'],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],

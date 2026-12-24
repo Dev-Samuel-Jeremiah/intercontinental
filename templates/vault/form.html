@@ -1,0 +1,211 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{% if m %}Edit material{% else %}Add material{% endif %} · Learning Vault{% endblock %}
+{% block content %}
+{% include "vault/_styles.html" %}
+<style>
+.vt-classes{display:grid;gap:.9rem}
+.vt-lv{border:1px solid var(--rim);border-radius:14px;padding:.75rem .85rem}
+.vt-lv-h{display:flex;justify-content:space-between;align-items:center;gap:.5rem;margin-bottom:.55rem;font-size:.74rem;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--slate)}
+.vt-lv-h button{font:inherit;font-size:.72rem;letter-spacing:0;text-transform:none;font-weight:600;background:none;border:1px solid var(--rim2);color:var(--slate2);padding:.2rem .6rem;border-radius:99px;cursor:pointer}
+.vt-lv-h button:hover{color:var(--gold-ink-lt, var(--champagne-lt));border-color:var(--champagne-border)}
+.vt-pills{display:flex;flex-wrap:wrap;gap:.4rem}
+.vt-pill{position:relative}
+.vt-pill input{position:absolute;opacity:0;pointer-events:none}
+.fin-form .vt-pill label{margin:0;display:inline-flex;align-items:center;gap:.35rem;padding:.38rem .75rem;border-radius:99px;border:1px solid var(--rim2);background:rgba(255,255,255,.03);color:var(--slate2);font-size:.8rem;font-weight:600;cursor:pointer;user-select:none}
+.vt-pill input:checked + label{background:var(--champagne-dim);border-color:var(--champagne-border);color:var(--gold-ink-lt, var(--champagne-lt))}
+.vt-pill input:checked + label::before{content:"\2713";font-weight:800}
+.vt-pill input:focus-visible + label{box-shadow:0 0 0 3px rgba(244,210,31,.25)}
+.vt-source{display:grid;grid-template-columns:1fr 1fr;gap:.6rem}
+.vt-source input{position:absolute;opacity:0;pointer-events:none}
+.fin-form .vt-source label{margin:0;display:flex;align-items:center;gap:.7rem;padding:.85rem 1rem;border-radius:14px;border:1px solid var(--rim2);cursor:pointer;color:var(--slate2);font-size:.86rem;background:rgba(255,255,255,.03)}
+.vt-source label i{font-size:1.4rem;color:var(--gold-ink-lt, var(--champagne-lt))}
+.vt-source label small{display:block;font-weight:500;color:var(--slate);font-size:.72rem}
+.vt-source input:checked + label{border-color:var(--champagne);background:var(--champagne-dim);color:var(--white)}
+.vt-drop{position:relative;border:1.5px dashed var(--rim2);border-radius:16px;padding:1.6rem 1rem;text-align:center;transition:border-color .2s,background .2s}
+.vt-drop.over{border-color:var(--champagne);background:var(--champagne-dim)}
+.vt-drop input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.vt-drop .big{font-size:2rem;color:var(--gold-ink-lt, var(--champagne-lt))}
+.vt-drop b{display:block;color:var(--white);margin:.35rem 0 .15rem}
+.vt-progress{position:fixed;inset:0;z-index:9999;display:grid;place-items:center;background:rgba(4,10,25,.78);backdrop-filter:blur(6px)}
+.vt-progress[hidden]{display:none}
+.vt-progress .box{width:min(440px,90vw);padding:1.6rem;border-radius:20px;background:var(--surface2, #0e2347);border:1px solid var(--rim2);text-align:center}
+.vt-bar{height:10px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden;margin:1rem 0 .6rem}
+.vt-bar span{display:block;height:100%;width:0;border-radius:99px;background:linear-gradient(90deg,var(--champagne-lt),var(--champagne));transition:width .25s}
+.vt-err{border:1px solid var(--red-border);background:var(--red-dim);color:var(--red);border-radius:14px;padding:.8rem 1rem;margin-bottom:1rem;font-size:.86rem}
+.vt-err ul{margin:.2rem 0 0 1.1rem;padding:0}
+@media(max-width:560px){.vt-source{grid-template-columns:1fr}}
+</style>
+
+<nav class="vt-crumbs" aria-label="Breadcrumb"><a href="{% url 'vault:home' %}"><i class="bi bi-collection-play-fill" style="font-size:.8rem;opacity:1"></i> Learning Vault</a><i class="bi bi-chevron-right"></i><span>{% if m %}Edit material{% else %}Add material{% endif %}</span></nav>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Learning Vault</div>
+  <h1 class="fin-title">{% if m %}Edit <em>material</em>{% else %}Add <em>material</em>{% endif %}</h1>
+  <p class="fin-sub">Upload a video, notes, slides, audio or a picture, or paste a YouTube, Vimeo or Google Drive link. Tick every class it is for: the teachers of those classes see it at once.</p>
+</div></div>
+
+<div id="errBox" class="vt-err"{% if not errors %} hidden{% endif %}><b><i class="bi bi-exclamation-circle"></i> Please check the form</b><ul id="errList">{% for e in errors %}<li>{{ e }}</li>{% endfor %}</ul></div>
+
+<form method="post" enctype="multipart/form-data" class="fin-form" id="vtForm" novalidate>{% csrf_token %}
+<div class="fin-grid" style="grid-template-columns:minmax(0,1.25fr) minmax(0,1fr)">
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-collection-play-fill"></i> The material</h3></div><div class="panel-b fin-form">
+    <div class="vt-source">
+      <div><input type="radio" name="source" id="srcFile" value="file"{% if v.source != 'link' %} checked{% endif %}><label for="srcFile"><i class="bi bi-cloud-arrow-up-fill"></i><span>Upload a file<small>Video, PDF, Word, PowerPoint, audio, picture</small></span></label></div>
+      <div><input type="radio" name="source" id="srcLink" value="link"{% if v.source == 'link' %} checked{% endif %}><label for="srcLink"><i class="bi bi-youtube"></i><span>Paste a link<small>YouTube, Vimeo, Google Drive, a website</small></span></label></div>
+    </div>
+    <div id="fileBox"{% if v.source == 'link' %} hidden{% endif %}>
+      <div class="vt-drop" id="drop">
+        <input type="file" name="file" id="fileInput" accept="{{ accept }}">
+        <i class="bi bi-cloud-arrow-up big"></i>
+        <b id="fileName">{% if m and m.is_file %}{{ m.original_name }} (keep this file){% else %}Choose a file, or drop it here{% endif %}</b>
+        <span class="hint" id="fileHint">{% if m and m.is_file %}{{ m.size_label }} · choose another file to replace it{% else %}Videos up to {{ largest }} MB (MP4 plays everywhere) · documents up to 60 MB · slides and audio up to 150 MB{% endif %}</span>
+      </div>
+    </div>
+    <div id="linkBox"{% if v.source != 'link' %} hidden{% endif %}>
+      <label for="link">Web address</label>
+      <input type="url" name="link" id="link" value="{{ v.link }}" placeholder="https://www.youtube.com/watch?v=…" inputmode="url">
+      <p class="hint" style="margin-top:.35rem">YouTube, Vimeo and Google Drive videos play inside the Learning Vault. For Google Drive, set sharing to “Anyone with the link”.</p>
+    </div>
+    <div><label for="title">Title</label><input type="text" name="title" id="title" value="{{ v.title }}" maxlength="200" placeholder="e.g. Introduction to fractions" required></div>
+    <div><label for="description">Description <span class="hint">(optional)</span></label><textarea name="description" id="description" rows="4" placeholder="What the material covers, and how to use it in class">{{ v.description }}</textarea></div>
+  </div></div>
+
+  <div>
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-diagram-3-fill"></i> Where it belongs</h3></div><div class="panel-b fin-form">
+    <div><label for="subject">Subject</label>
+      <select name="subject" id="subject" required><option value="">Choose the subject…</option>
+        {% for s in subjects %}<option value="{{ s.pk }}"{% if s.pk == v.subject %} selected{% endif %}>{{ s.name }}</option>{% endfor %}</select></div>
+    <div class="row2">
+      <div><label for="term">Term</label><select name="term" id="term"><option value="">Any term</option>{% for t in terms %}<option value="{{ t }}"{% if v.term == t %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+      <div><label for="topic">Topic <span class="hint">(optional)</span></label><input type="text" name="topic" id="topic" value="{{ v.topic }}" maxlength="160" list="topicList" placeholder="e.g. Week 3 · Fractions">
+        <datalist id="topicList">{% for t in topics %}<option value="{{ t }}">{% endfor %}</datalist></div>
+    </div>
+  </div></div>
+
+  <div class="panel"><div class="panel-h"><h3><i class="bi bi-people-fill"></i> Classes</h3><span class="hint" id="classCount"></span></div><div class="panel-b">
+    <div class="vt-classes">
+      {% for level, classes in groups %}<div class="vt-lv">
+        <div class="vt-lv-h"><span>{{ level }}</span>{% if classes|length > 1 %}<button type="button" data-level="{{ forloop.counter }}">Tick all {{ classes|length }}</button>{% endif %}</div>
+        <div class="vt-pills">{% for c in classes %}<span class="vt-pill"><input type="checkbox" name="classes" value="{{ c.pk }}" id="cl{{ c.pk }}" data-lv="{{ forloop.parentloop.counter }}"{% if c.pk in v.classes %} checked{% endif %}><label for="cl{{ c.pk }}">{{ c.name }}</label></span>{% endfor %}</div>
+      </div>{% empty %}<p class="hint">No class has been set up yet.</p>{% endfor %}
+    </div>
+  </div></div>
+  </div>
+</div>
+<div style="display:flex;gap:.6rem;flex-wrap:wrap;justify-content:flex-end;margin-top:.4rem">
+  <a class="fin-btn" href="{{ back }}">Cancel</a>
+  <button class="fin-btn fin-btn-gold" type="submit" id="saveBtn"><i class="bi bi-check2-circle"></i> {% if m %}Save changes{% else %}Add to the Learning Vault{% endif %}</button>
+</div>
+</form>
+
+<div class="vt-progress" id="progress" hidden role="dialog" aria-live="polite"><div class="box">
+  <i class="bi bi-cloud-arrow-up-fill" style="font-size:2rem;color:var(--gold-ink-lt, var(--champagne-lt))"></i>
+  <h3 style="margin:.5rem 0 .2rem;color:var(--white)" id="progTitle">Uploading…</h3>
+  <div class="vt-bar"><span id="progBar"></span></div>
+  <p class="hint" id="progText">Starting…</p>
+  <p class="hint" style="margin-top:.6rem">Keep this page open until it finishes.</p>
+  <button type="button" class="fin-btn fin-btn-sm" id="progCancel" style="margin-top:.8rem">Cancel upload</button>
+</div></div>
+
+{{ limits|json_script:"vtLimits" }}
+<script>
+(function () {
+  var form = document.getElementById('vtForm'), fileInput = document.getElementById('fileInput');
+  var srcFile = document.getElementById('srcFile'), srcLink = document.getElementById('srcLink');
+  var fileBox = document.getElementById('fileBox'), linkBox = document.getElementById('linkBox');
+  var title = document.getElementById('title'), drop = document.getElementById('drop');
+  var limits = JSON.parse(document.getElementById('vtLimits').textContent || '{}');
+  var errBox = document.getElementById('errBox'), errList = document.getElementById('errList');
+
+  function mb(n) { return n >= 1073741824 ? (n / 1073741824).toFixed(1) + ' GB' : (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + ' MB'; }
+  function showErrors(list) {
+    errList.innerHTML = '';
+    list.forEach(function (t) { var li = document.createElement('li'); li.textContent = t; errList.appendChild(li); });
+    errBox.hidden = !list.length;
+    if (list.length) errBox.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
+  function source() {
+    fileBox.hidden = !srcFile.checked; linkBox.hidden = !srcLink.checked;
+  }
+  srcFile.addEventListener('change', source); srcLink.addEventListener('change', source);
+
+  function checkFile() {
+    var f = fileInput.files[0];
+    if (!f) return '';
+    var ext = (f.name.match(/\.[^.]+$/) || [''])[0].toLowerCase(), most = limits[ext];
+    document.getElementById('fileName').textContent = f.name;
+    document.getElementById('fileHint').textContent = mb(f.size);
+    if (!most) return 'That type of file is not accepted.';
+    if (f.size > most * 1048576) return 'The file is ' + mb(f.size) + '; this type can be up to ' + most + ' MB.';
+    return '';
+  }
+  fileInput.addEventListener('change', function () {
+    var f = fileInput.files[0];
+    if (f && !title.value.trim()) title.value = f.name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').trim();
+    var problem = checkFile();
+    showErrors(problem ? [problem] : []);
+  });
+  ['dragenter', 'dragover'].forEach(function (e) { drop.addEventListener(e, function () { drop.classList.add('over'); }); });
+  ['dragleave', 'drop'].forEach(function (e) { drop.addEventListener(e, function () { drop.classList.remove('over'); }); });
+
+  // "Tick all" for a year group, and the count of ticked classes
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('input[name=classes]'));
+  function count() {
+    var n = boxes.filter(function (b) { return b.checked; }).length;
+    document.getElementById('classCount').textContent = n ? n + ' ticked' : '';
+  }
+  boxes.forEach(function (b) { b.addEventListener('change', count); });
+  document.querySelectorAll('[data-level]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var mine = boxes.filter(function (b) { return b.dataset.lv === btn.dataset.level; });
+      var all = mine.every(function (b) { return b.checked; });
+      mine.forEach(function (b) { b.checked = !all; });
+      count();
+    });
+  });
+  count();
+
+  // Upload with a progress bar (large videos take a while)
+  var xhr = null;
+  document.getElementById('progCancel').addEventListener('click', function () {
+    if (xhr) xhr.abort();
+    document.getElementById('progress').hidden = true;
+  });
+  form.addEventListener('submit', function (e) {
+    var problems = [];
+    if (!document.getElementById('subject').value) problems.push('Choose the subject.');
+    if (!boxes.some(function (b) { return b.checked; })) problems.push('Tick the class or classes this material is for.');
+    if (srcFile.checked) { var p = checkFile(); if (p) problems.push(p); }
+    if (problems.length) { e.preventDefault(); showErrors(problems); return; }
+    if (!srcFile.checked || !fileInput.files[0] || !window.FormData) return;      // nothing big to send: post as usual
+    e.preventDefault();
+    var bar = document.getElementById('progBar'), text = document.getElementById('progText');
+    document.getElementById('progress').hidden = false;
+    document.getElementById('progTitle').textContent = 'Uploading…';
+    xhr = new XMLHttpRequest();
+    xhr.open('POST', form.action || location.href);
+    xhr.setRequestHeader('X-Requested-With', 'XMLHttpRequest');
+    xhr.upload.onprogress = function (ev) {
+      if (!ev.lengthComputable) return;
+      var pc = Math.round(ev.loaded / ev.total * 100);
+      bar.style.width = pc + '%';
+      text.textContent = pc + '% · ' + mb(ev.loaded) + ' of ' + mb(ev.total);
+      if (pc >= 100) { document.getElementById('progTitle').textContent = 'Saving…'; text.textContent = 'Almost done: the file is being stored safely.'; }
+    };
+    xhr.onload = function () {
+      var data = null;
+      try { data = JSON.parse(xhr.responseText); } catch (err) {}
+      if (data && data.ok) { location.href = data.url; return; }
+      document.getElementById('progress').hidden = true;
+      if (data && data.errors) showErrors(data.errors);
+      else if (xhr.status === 413) showErrors(['The file is too large for the server. Upload a smaller file, or put the video on YouTube and paste its link.']);
+      else showErrors(['The upload did not finish (error ' + xhr.status + '). Please try again.']);
+    };
+    xhr.onerror = function () {
+      document.getElementById('progress').hidden = true;
+      showErrors(['The connection dropped during the upload. Check your internet and try again.']);
+    };
+    xhr.send(new FormData(form));
+  });
+})();
+</script>
+{% endblock %}

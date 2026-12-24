@@ -1,0 +1,15 @@
+{# One material as a card. Needs m; cls (optional) keeps the class for the next page. #}
+<a class="vt-mat" href="{% url 'vault:item' m.pk %}{% if cls %}?c={{ cls.pk }}{% endif %}">
+  <div class="vt-thumb k-{{ m.kind }}">
+    {% if m.thumb %}<img src="{{ m.thumb }}" alt="" loading="lazy" referrerpolicy="no-referrer">{% endif %}
+    {% if m.kind == 'VIDEO' %}<span class="vt-play"><i class="bi bi-play-fill"></i></span>
+    {% else %}<i class="bi {{ m.icon }} big"></i>{% endif %}
+    <span class="vt-badge"><i class="bi {{ m.icon }}"></i> {{ m.kind_label }}</span>
+    <span class="vt-fmt">{{ m.format_label }}</span>
+  </div>
+  <div class="body">
+    <div class="title">{{ m.title }}</div>
+    {% if show_subject %}<div class="sub hint">{{ m.subject.name }} · {% for c in m.classes.all|slice:":3" %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if m.classes.all|length > 3 %} +{{ m.classes.all|length|add:"-3" }}{% endif %}</div>{% endif %}
+    <div class="meta">{% if m.topic and not hide_topic %}<span><i class="bi bi-bookmark"></i> {{ m.topic }}</span>{% endif %}{% if m.size_label %}<span>{{ m.size_label }}</span>{% endif %}<span>{{ m.created_at|date:"j M Y" }}</span>{% if m.views %}<span><i class="bi bi-eye"></i> {{ m.views }}</span>{% endif %}</div>
+  </div>
+</a>

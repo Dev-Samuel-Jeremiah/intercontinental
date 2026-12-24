@@ -1,0 +1,51 @@
+{% extends "dashboard/base.html" %}
+{% block title %}Learning Vault{% endblock %}
+{% block content %}
+{% include "vault/_styles.html" %}
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Instructional Materials Archive</div>
+  <h1 class="fin-title">Learning <em>Vault</em></h1>
+  <p class="fin-sub">{% if sees_all %}Educational videos, notes, slides and other teaching materials for every class and subject. Open a class to see its subjects, then a subject to see its materials.{% else %}Educational videos, notes, slides and other teaching materials for the classes you teach. Open a class to see its subjects, then a subject to see its materials.{% endif %}</p>
+</div>
+{% if manager %}<div class="vt-actions"><a class="fin-btn fin-btn-gold" href="{% url 'vault:new' %}"><i class="bi bi-cloud-arrow-up-fill"></i> Add material</a></div>{% endif %}
+</div>
+
+{% if stats %}<div class="fin-stats">
+  <div class="fin-stat"><small>Materials</small><b>{{ stats.total }}</b></div>
+  <div class="fin-stat"><small>Videos</small><b>{{ stats.videos }}</b></div>
+  <div class="fin-stat"><small>Documents &amp; slides</small><b>{{ stats.docs }}</b></div>
+  <div class="fin-stat"><small>Classes with materials</small><b>{{ stats.covered }}<span class="hint" style="font-family:inherit;font-size:.8rem"> / {{ total_classes }}</span></b></div>
+  <div class="fin-stat"><small>Storage used</small><b>{{ stats.size }}</b></div>
+</div>{% endif %}
+
+<form method="get" class="vt-search" role="search">
+  <input type="search" name="q" value="{{ q }}" placeholder="Search videos and materials by title, topic or subject…" aria-label="Search the Learning Vault">
+  <button class="fin-btn" type="submit"><i class="bi bi-search"></i> Search</button>
+  {% if q %}<a class="fin-btn" href="{% url 'vault:home' %}">Clear</a>{% endif %}
+</form>
+
+{% if q %}
+  <div class="vt-level"><b>{{ results|length }}{% if results|length == 60 %}+{% endif %} result{{ results|length|pluralize }}</b> for “{{ q }}”</div>
+  {% if results %}<div class="vt-grid wide">{% for m in results %}{% include "vault/_mat.html" with show_subject=1 %}{% endfor %}</div>
+  {% else %}<div class="panel"><div class="empty"><i class="bi bi-search"></i><p>Nothing in the Learning Vault matches “{{ q }}”.</p></div></div>{% endif %}
+{% else %}
+
+  {% if recent %}
+  <div class="vt-level"><b>Recently added</b></div>
+  <div class="vt-grid wide">{% for m in recent %}{% include "vault/_mat.html" with show_subject=1 %}{% endfor %}</div>
+  {% endif %}
+
+  {% if sees_all and own %}
+  <div class="vt-level"><b>Your classes</b></div>
+  <div class="vt-grid">{% for c in own %}{% include "vault/_class_card.html" %}{% endfor %}</div>
+  {% endif %}
+
+  {% for level, classes in groups %}
+  <div class="vt-level"><b>{{ level }}</b> {{ classes|length }} class{{ classes|length|pluralize:"es" }}</div>
+  <div class="vt-grid">{% for c in classes %}{% include "vault/_class_card.html" %}{% endfor %}</div>
+  {% empty %}
+  <div class="panel"><div class="empty"><i class="bi bi-collection-play"></i>
+    <p>{% if sees_all %}No class has been set up yet.{% else %}No class is linked to you yet. The office links teachers to their classes in Subject Allocation; your classes then appear here.{% endif %}</p></div></div>
+  {% endfor %}
+{% endif %}
+{% endblock %}

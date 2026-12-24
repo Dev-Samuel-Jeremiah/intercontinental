@@ -42,6 +42,7 @@ urlpatterns = [
     path('staff-chat/', include('staffchat.urls', namespace='staffchat')),
     path('moments/', include('moments.urls', namespace='moments')),
     path('labs/', include('labs.urls', namespace='labs')),
+    path('vault/', include('vault.urls', namespace='vault')),
     path('school-ai/', include('schoolai.urls', namespace='schoolai')),
     path('curriculum/', include('curriculum.urls', namespace='curriculum')),
     path('assistant/', include('assistant.urls', namespace='assistant')),

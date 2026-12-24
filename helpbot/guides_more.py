@@ -245,6 +245,34 @@ MORE = [
                  'write the task and the due date, then click **Give the task**.',
                  'Open a task to read the reports and give feedback and a rating.']),
 
+    # ─── Learning Vault ──────────────────────────────────────────────────────
+    Guide('vault_add', 'Add a video or teaching material to the Learning Vault', ['vault:home'],
+          ask=['learning vault', 'upload video', 'educational video', 'instructional materials', 'add material',
+               'upload lesson video', 'teaching video', 'video archive', 'upload notes for a class', 'youtube link'],
+          who=('qa', 'admin', 'leader'), owner=QA_OFFICE,
+          steps=['Open [[vault:home]] and click **Add material** (or click it on a class or subject page, to fill that in).',
+                 'Choose **Upload a file** (a video, PDF, Word, PowerPoint, audio or picture) or **Paste a link** '
+                 '(YouTube, Vimeo, Google Drive or a website).',
+                 'Give it a **Title**, choose the **Subject**, and optionally the **Term** and **Topic**.',
+                 'Tick every **Class** it is for. **Tick all** ticks every arm of a year group at once.',
+                 'Click **Add to the Learning Vault**. A bar shows the upload; keep the page open until it finishes.'],
+          tips=['Videos can be up to 500 MB; MP4 plays on every phone and computer. For a longer video, put it on '
+                'YouTube and paste the link: it plays inside the Learning Vault.',
+                'The teachers of the ticked classes see the material at once.',
+                'Open a material and click **Edit** to change it or move it to other classes, or **Remove** to '
+                'delete it for every class.'],
+          then=['vault_open']),
+    Guide('vault_open', 'Watch the videos and materials for my classes (Learning Vault)', ['vault:home'],
+          ask=['learning vault', 'watch video', 'lesson videos', 'materials for my class', 'educational videos',
+               'instructional materials', 'teaching materials', 'video for my subject'],
+          who=('teacher', 'staff', 'admin'), owner=QA_OFFICE,
+          steps=['Open [[vault:home]]. Your classes are listed (the office and the heads see every class).',
+                 'Click a class to see its subjects, then a subject to see its videos and materials by term and topic.',
+                 'Click a material to watch it, read it, or download it to use in class.'],
+          tips=['Use **Search** at the top to find a material by title, topic or subject.',
+                'A class appears here once the office has given you a subject in it (Subject Allocation) or made you '
+                'its form teacher.']),
+
     # ─── CBT and exams ───────────────────────────────────────────────────────
     Guide('question_bank', 'Add questions to the question bank', ['cbt:bank'],
           ask=['question bank', 'add question', 'save questions', 'write questions with ai', 'release questions to students'],

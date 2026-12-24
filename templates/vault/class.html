@@ -1,0 +1,33 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ cls.name }} · Learning Vault{% endblock %}
+{% block content %}
+{% include "vault/_styles.html" %}
+<nav class="vt-crumbs" aria-label="Breadcrumb"><a href="{% url 'vault:home' %}"><i class="bi bi-collection-play-fill" style="font-size:.8rem;opacity:1"></i> Learning Vault</a><i class="bi bi-chevron-right"></i><span>{{ cls.name }}</span></nav>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">Class{% if cls.level %} · {{ cls.level }}{% endif %}</div>
+  <h1 class="fin-title">{{ cls.name }}</h1>
+  <p class="fin-sub">{{ rows|length }} subject{{ rows|length|pluralize }} · {{ total }} material{{ total|pluralize }}{% if videos %} · {{ videos }} video{{ videos|pluralize }}{% endif %}. Open a subject to see its videos and materials.</p>
+</div>
+{% if manager %}<div class="vt-actions"><a class="fin-btn fin-btn-gold" href="{% url 'vault:new' %}?c={{ cls.pk }}&back={{ request.get_full_path|urlencode }}"><i class="bi bi-cloud-arrow-up-fill"></i> Add material for {{ cls.name }}</a></div>{% endif %}
+</div>
+
+{% if rows %}
+<div class="vt-grid">
+  {% for r in rows %}
+  <a class="vt-card{% if not r.total %} empty-card{% endif %}" style="--h:{{ r.hue }}" href="{% url 'vault:subject' cls.pk r.subject.pk %}">
+    {% if r.mine %}<span class="chip gold vt-flag">You teach</span>{% endif %}
+    <div class="top"><span class="vt-mono">{{ r.mono }}</span><div><div class="name">{{ r.subject.name }}</div>
+      <div class="sub">{% if r.last %}Updated {{ r.last|date:"j M Y" }}{% else %}Nothing added yet{% endif %}</div></div></div>
+    <div class="vt-counts">
+      {% if r.videos %}<span class="vt-count"><i class="bi bi-play-btn-fill"></i> {{ r.videos }} video{{ r.videos|pluralize }}</span>{% endif %}
+      {% if r.docs %}<span class="vt-count"><i class="bi bi-file-earmark-text-fill"></i> {{ r.docs }} document{{ r.docs|pluralize }}</span>{% endif %}
+      {% if r.other %}<span class="vt-count"><i class="bi bi-three-dots"></i> {{ r.other }} other</span>{% endif %}
+      {% if not r.total %}<span class="vt-count"><i class="bi bi-inbox"></i> Empty</span>{% endif %}
+    </div>
+  </a>
+  {% endfor %}
+</div>
+{% else %}
+<div class="panel"><div class="empty"><i class="bi bi-journal-x"></i><p>No subject is set up for {{ cls.name }} yet{% if manager %}. Add the class's subjects in the school's settings, or add a material for it straight away{% endif %}.</p></div></div>
+{% endif %}
+{% endblock %}

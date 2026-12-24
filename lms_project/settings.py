@@ -103,6 +103,7 @@ INSTALLED_APPS = [
     'staffchat.apps.StaffchatConfig',
     'moments.apps.MomentsConfig',
     'labs.apps.LabsConfig',
+    'vault.apps.VaultConfig',
     'schoolai.apps.SchoolaiConfig',
     'mobileapp.apps.MobileappConfig',
     'blog.apps.BlogConfig',

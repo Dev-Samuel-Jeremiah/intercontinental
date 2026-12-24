@@ -1,0 +1,85 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ m.title }} · Learning Vault{% endblock %}
+{% block content %}
+{% include "vault/_styles.html" %}
+<nav class="vt-crumbs" aria-label="Breadcrumb"><a href="{% url 'vault:home' %}"><i class="bi bi-collection-play-fill" style="font-size:.8rem;opacity:1"></i> Learning Vault</a>
+  {% if cls %}<i class="bi bi-chevron-right"></i><a href="{% url 'vault:class' cls.pk %}">{{ cls.name }}</a><i class="bi bi-chevron-right"></i><a href="{% url 'vault:subject' cls.pk m.subject.pk %}">{{ m.subject.name }}</a>{% endif %}</nav>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">{{ m.subject.name }}{% if m.term %} · {{ m.term }}{% endif %}{% if m.topic %} · {{ m.topic }}{% endif %}</div>
+  <h1 class="fin-title" style="font-size:clamp(1.45rem,2.6vw,2rem)">{{ m.title }}</h1>
+</div>
+{% if manager %}<div class="vt-actions">
+  <a class="fin-btn" href="{% url 'vault:edit' m.pk %}{% if cls %}?back={{ request.get_full_path|urlencode }}{% endif %}"><i class="bi bi-pencil-square"></i> Edit</a>
+  <form method="post" action="{% url 'vault:delete' m.pk %}" onsubmit="return confirm('Remove “{{ m.title|escapejs }}” from the Learning Vault for every class? This cannot be undone.')">{% csrf_token %}
+    {% if cls %}<input type="hidden" name="c" value="{{ cls.pk }}">{% endif %}
+    <button class="fin-btn fin-btn-danger" type="submit"><i class="bi bi-trash3"></i> Remove</button></form>
+</div>{% endif %}
+</div>
+
+<div class="vt-view">
+  <div>
+    {% if m.plays_here and m.kind == 'VIDEO' %}
+      <div class="vt-stage"><div class="ratio">
+        <video controls playsinline preload="metadata" controlsList="nodownload" src="{{ file_url }}">Your browser cannot play this video. <a href="{{ file_url }}">Open it</a>.</video>
+      </div></div>
+      {% if m.ext == '.mov' %}<p class="hint" style="margin-top:.5rem">If the video does not play, the office can upload it again as MP4, which plays on every phone and computer.</p>{% endif %}
+    {% elif m.plays_here %}
+      <div class="vt-stage"><div class="vt-audio"><i class="bi bi-music-note-beamed big"></i><audio controls preload="metadata" src="{{ file_url }}"></audio></div></div>
+    {% elif m.embed %}
+      <div class="vt-stage"><div class="ratio">
+        <iframe src="{{ m.embed }}" title="{{ m.title }}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
+      </div></div>
+    {% elif m.kind == 'IMAGE' and m.is_file %}
+      <div class="vt-stage" style="background:#0b1020"><img src="{{ file_url }}" alt="{{ m.title }}"></div>
+    {% elif m.is_pdf %}
+      <div class="vt-stage" id="pdfStage"><iframe class="doc" src="{{ file_url }}#view=FitH" title="{{ m.title }}"></iframe></div>
+      <div class="vt-stage plain" id="pdfPlain" hidden><i class="bi bi-file-earmark-pdf-fill big"></i>
+        <p style="margin:.6rem 0 1rem;color:var(--slate2)">{{ m.original_name|default:m.title }} · {{ m.size_label }}</p>
+        <a class="fin-btn fin-btn-gold" href="{{ file_url }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open the PDF</a></div>
+      <script>/* phones can't show a PDF inside a page: offer to open it instead */
+        if (/Android|iPhone|iPad|IntercontinentalSchoolApp/i.test(navigator.userAgent)) {
+          document.getElementById('pdfStage').hidden = true; document.getElementById('pdfPlain').hidden = false; }</script>
+    {% elif m.is_file %}
+      <div class="vt-stage plain"><i class="bi {{ m.icon }} big"></i>
+        <p style="margin:.6rem 0 1rem;color:var(--slate2)">{{ m.original_name|default:m.title }} · {{ m.size_label }}</p>
+        <a class="fin-btn fin-btn-gold" href="{{ file_url }}?download=1"><i class="bi bi-download"></i> Download {{ m.format_label }}</a></div>
+    {% else %}
+      <div class="vt-stage plain"><i class="bi bi-globe2 big"></i>
+        <p style="margin:.6rem 0 1rem;color:var(--slate2);word-break:break-all">{{ m.link }}</p>
+        <a class="fin-btn fin-btn-gold" href="{{ m.link }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open {{ m.site|default:"the website" }}</a></div>
+    {% endif %}
+
+    <div class="vt-next">
+      {% if prev_item %}<a class="fin-btn" href="{% url 'vault:item' prev_item.pk %}?c={{ cls.pk }}"><i class="bi bi-arrow-left"></i> {{ prev_item.title|truncatechars:38 }}</a>{% else %}<span></span>{% endif %}
+      {% if next_item %}<a class="fin-btn" href="{% url 'vault:item' next_item.pk %}?c={{ cls.pk }}">{{ next_item.title|truncatechars:38 }} <i class="bi bi-arrow-right"></i></a>{% endif %}
+    </div>
+
+    {% if m.description %}<div class="panel" style="margin-top:1rem"><div class="panel-h"><h3><i class="bi bi-text-paragraph"></i> About this material</h3></div>
+      <div class="panel-b vt-desc">{{ m.description }}</div></div>{% endif %}
+  </div>
+
+  <aside>
+    <div class="panel"><div class="panel-h"><h3><i class="bi bi-info-circle"></i> Details</h3></div><div class="panel-b" style="padding-top:.4rem;padding-bottom:.4rem">
+      <ul class="vt-dl">
+        <li><span>Type</span><b><i class="bi {{ m.icon }}"></i> {{ m.kind_label }}{% if not m.is_file and m.site %} · {{ m.site }}{% endif %}</b></li>
+        <li><span>Subject</span><b>{{ m.subject.name }}</b></li>
+        <li><span>Class{{ all_classes|length|pluralize:"es" }}</span><b>{% for c in all_classes %}{{ c.name }}{% if not forloop.last %}, {% endif %}{% endfor %}</b></li>
+        <li><span>Term</span><b>{{ m.term|default:"Any term" }}</b></li>
+        {% if m.topic %}<li><span>Topic</span><b>{{ m.topic }}</b></li>{% endif %}
+        {% if m.is_file %}<li><span>File</span><b>{{ m.format_label }} · {{ m.size_label }}</b></li>{% endif %}
+        <li><span>Added</span><b>{{ m.created_at|date:"j M Y" }}{% if m.uploaded_by %} by {{ m.uploaded_by.get_full_name|default:m.uploaded_by.username }}{% endif %}</b></li>
+        <li><span>Views</span><b>{{ m.views }}</b></li>
+      </ul>
+      {% if m.is_file %}<div style="display:flex;gap:.4rem;flex-wrap:wrap;padding:.6rem 0 .7rem">
+        <a class="fin-btn fin-btn-sm" href="{{ file_url }}?{% if m.size > 62914560 %}save{% else %}download{% endif %}=1"><i class="bi bi-download"></i> Download</a>
+        {% if m.is_pdf or m.kind == 'IMAGE' %}<a class="fin-btn fin-btn-sm" href="{{ file_url }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open full screen</a>{% endif %}
+      </div>{% elif m.link %}<div style="padding:.6rem 0 .7rem"><a class="fin-btn fin-btn-sm" href="{{ m.link }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open on {{ m.site|default:"the website" }}</a></div>{% endif %}
+    </div></div>
+
+    {% if siblings|length > 1 %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-list-ul"></i> More in {{ m.subject.name }}</h3>{% if cls %}<span class="hint">{{ cls.name }}</span>{% endif %}</div>
+      <div class="panel-b vt-list" style="padding:.5rem">
+        {% for s in siblings %}<a href="{% url 'vault:item' s.pk %}?c={{ cls.pk }}" class="{% if s.pk == m.pk %}on{% endif %}"><i class="bi {{ s.icon }}"></i><span>{{ s.title }}</span></a>{% endfor %}
+      </div></div>{% endif %}
+  </aside>
+</div>
+{% endblock %}

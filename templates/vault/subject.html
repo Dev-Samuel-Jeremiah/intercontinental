@@ -1,0 +1,45 @@
+{% extends "dashboard/base.html" %}
+{% block title %}{{ subject.name }} · {{ cls.name }} · Learning Vault{% endblock %}
+{% block content %}
+{% include "vault/_styles.html" %}
+<nav class="vt-crumbs" aria-label="Breadcrumb"><a href="{% url 'vault:home' %}"><i class="bi bi-collection-play-fill" style="font-size:.8rem;opacity:1"></i> Learning Vault</a><i class="bi bi-chevron-right"></i><a href="{% url 'vault:class' cls.pk %}">{{ cls.name }}</a><i class="bi bi-chevron-right"></i><span>{{ subject.name }}</span></nav>
+<div class="fin-head"><div>
+  <div class="fin-eyebrow">{{ cls.name }}{% if mine %} · You teach this{% endif %}</div>
+  <h1 class="fin-title">{{ subject.name }}</h1>
+  <p class="fin-sub">{% if total %}{{ total }} material{{ total|pluralize }} for {{ cls.name }}, by term and topic.{% else %}Nothing has been added for {{ subject.name }} in {{ cls.name }} yet.{% endif %}</p>
+</div>
+{% if manager %}<div class="vt-actions"><a class="fin-btn fin-btn-gold" href="{% url 'vault:new' %}?c={{ cls.pk }}&s={{ subject.pk }}&back={{ request.get_full_path|urlencode }}"><i class="bi bi-cloud-arrow-up-fill"></i> Add material</a></div>{% endif %}
+</div>
+
+{% if total %}
+<div class="vt-tabs">
+  <a class="vt-tab{% if not kind %} on{% endif %}" href="?{% if term %}term={{ term|urlencode }}{% endif %}"><i class="bi bi-grid-fill"></i> All <small>{{ total }}</small></a>
+  {% for t in tabs %}<a class="vt-tab{% if kind == t.key %} on{% endif %}" href="?kind={{ t.key }}{% if term %}&term={{ term|urlencode }}{% endif %}"><i class="bi {{ t.icon }}"></i> {{ t.label }} <small>{{ t.n }}</small></a>{% endfor %}
+</div>
+<form method="get" class="vt-search">
+  {% if kind %}<input type="hidden" name="kind" value="{{ kind }}">{% endif %}
+  <input type="search" name="q" value="{{ q }}" placeholder="Search {{ subject.name|lower }} materials…">
+  <select name="term" class="fin-btn" style="padding:.62rem .8rem;background:rgba(0,0,0,.28)" onchange="this.form.submit()" aria-label="Term">
+    <option value="">Every term</option>{% for t in terms %}<option value="{{ t }}"{% if term == t %} selected{% endif %}>{{ t }}</option>{% endfor %}
+  </select>
+  <button class="fin-btn" type="submit"><i class="bi bi-search"></i> Search</button>
+  {% if q or term or kind %}<a class="fin-btn" href="?">Clear</a>{% endif %}
+  {% if shown != total %}<span class="hint">{{ shown }} of {{ total }} shown</span>{% endif %}
+</form>
+
+{% for g in groups %}
+  <div class="vt-term">{{ g.term }} <small>{{ g.count }} material{{ g.count|pluralize }}</small></div>
+  {% for t in g.topics %}
+    {% if g.topics|length > 1 or t.topic != 'General' %}<div class="vt-topic"><i class="bi bi-bookmark-fill"></i> {{ t.topic }}</div>{% endif %}
+    <div class="vt-grid wide" style="margin-top:.6rem">{% for m in t.items %}{% include "vault/_mat.html" with hide_topic=1 %}{% endfor %}</div>
+  {% endfor %}
+{% empty %}
+  <div class="panel"><div class="empty"><i class="bi bi-search"></i><p>No material matches. <a href="?">Show everything</a></p></div></div>
+{% endfor %}
+{% else %}
+<div class="panel"><div class="empty"><i class="bi bi-collection-play"></i>
+  <p>{% if manager %}Add the first video or material for {{ subject.name }}: an uploaded video, a YouTube link, notes, slides or past questions.{% else %}The office has not added materials for {{ subject.name }} in {{ cls.name }} yet.{% endif %}</p>
+  {% if manager %}<a class="fin-btn fin-btn-gold" style="margin-top:.6rem" href="{% url 'vault:new' %}?c={{ cls.pk }}&s={{ subject.pk }}&back={{ request.get_full_path|urlencode }}"><i class="bi bi-cloud-arrow-up-fill"></i> Add material</a>{% endif %}
+</div></div>
+{% endif %}
+{% endblock %}
