@@ -40,8 +40,11 @@
   <div class="vt-grid">{% for c in own %}{% include "vault/_class_card.html" %}{% endfor %}</div>
   {% endif %}
 
-  {% for level, classes in groups %}
-  <div class="vt-level"><b>{{ level }}</b> {{ classes|length }} class{{ classes|length|pluralize:"es" }}</div>
+  {% if groups|length > 1 %}<div class="vt-jump">{% for name, classes in groups %}<a href="#sec{{ forloop.counter }}">{{ name }} <small>{{ classes|length }}</small></a>{% endfor %}</div>{% endif %}
+
+  {% for name, classes in groups %}
+  {% if name %}<div class="vt-section" id="sec{{ forloop.counter }}"><h2>{{ name }}</h2><span>{{ classes|length }} class{{ classes|length|pluralize:"es" }}</span></div>
+  {% elif recent or own %}<div class="vt-level"><b>All classes</b> {{ classes|length }}</div>{% endif %}
   <div class="vt-grid">{% for c in classes %}{% include "vault/_class_card.html" %}{% endfor %}</div>
   {% empty %}
   <div class="panel"><div class="empty"><i class="bi bi-collection-play"></i>

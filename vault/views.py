@@ -74,14 +74,51 @@ def _decorate(classes):
     return classes
 
 
+# The stages of a school, youngest first: classes are listed in this order, not the alphabet's
+STAGES = [r'\bCR[EÈ]CHE\b|\bDAY ?CARE\b', r'\bPLAY ?GROUP\b|\bTODDLERS?\b', r'\bPRE[- ]?NURSERY\b|\bPRE[- ]?SCHOOL\b',
+          r'\bNURSERY\b', r'\bK\.?G\.?\b|\bKINDERGARTEN\b|\bRECEPTION\b',
+          r'\bPRIMARY\b|\bPRY\b|\bBASIC\b|\bGRADE\b|\bYEAR\b|\bCLASS\b|\bSTANDARD\b',
+          r'\bJ\.?S\.?S?\b|\bJUNIOR\b', r'\bS\.?S\.?S?\b|\bSENIOR\b']
+STAGE_RES = [re.compile(p) for p in STAGES]
+
+
+def _stage(c):
+    text = f'{c.level or ""} {c.name or ""}'.upper()
+    return next((i for i, rx in enumerate(STAGE_RES) if rx.search(text)), len(STAGE_RES))
+
+
+def _school_order(c):
+    """Creche, nursery, KG, primary, JSS, SS, then everything else; within a stage JSS 1 before JSS 2, A before B."""
+    return (_stage(c), _natural(c.level or c.name), _natural(c.name))
+
+
 def _by_level(classes):
-    """[(level, [class, …]), …] — year groups in natural order (JSS 1 before JSS 2 before SS 1)."""
+    """[(level, [class, …]), …] — year groups in school order (for ticking every arm of a year at once)."""
     groups = {}
-    for c in classes:
-        groups.setdefault(c.level or '', []).append(c)
-    out = []
-    for level in sorted(groups, key=lambda lv: (lv == '', _natural(lv))):
-        out.append((level or 'Other classes', sorted(groups[level], key=lambda c: _natural(c.name))))
+    for c in sorted(classes, key=_school_order):
+        groups.setdefault(c.level or c.name, []).append(c)
+    return list(groups.items())
+
+
+def _by_section(classes, tenant):
+    """[(section name or '', [class, …]), …] — the school's sections, each class once, in school order. A school
+    without sections gets one group with no name."""
+    from saas_admin.models import Campus
+    classes = sorted(classes, key=_school_order)
+    if not classes:
+        return []
+    sections = list(Campus.objects.filter(tenant=tenant, active=True).order_by('pk').prefetch_related('classes'))
+    if not sections:
+        return [('', classes)]
+    home = {}
+    for sec in sections:
+        for cid in (c.pk for c in sec.classes.all()):
+            home.setdefault(cid, sec.pk)
+    out = [(sec.name, [c for c in classes if home.get(c.pk) == sec.pk]) for sec in sections]
+    out.append(('Other classes', [c for c in classes if c.pk not in home]))
+    out = [(name, rows) for name, rows in out if rows]
+    if len(out) == 1 and out[0][0] == 'Other classes':        # no class is in a section yet
+        out = [('All classes', out[0][1])]
     return out
 
 
@@ -123,7 +160,7 @@ def home(request):
         stats['covered'] = sum(1 for c in classes if c.n_materials)
     own = [c for c in classes if c.mine]
     return render(request, 'vault/home.html', {
-        'groups': _by_level(classes), 'own': sorted(own, key=lambda c: _natural(c.name)),
+        'groups': _by_section(classes, request.tenant), 'own': sorted(own, key=_school_order),
         'sees_all': ids is None, 'manager': access.may_manage(user), 'stats': stats, 'total_classes': len(classes),
         'q': q, 'results': results, 'recent': recent,
     })
@@ -217,7 +254,7 @@ def _context_class(request, m):
     for c in classes:
         if c.pk == want:
             return c, classes
-    return (min(classes, key=lambda c: _natural(c.name)) if classes else None), classes
+    return (min(classes, key=_school_order) if classes else None), classes
 
 
 @login_required
@@ -388,7 +425,7 @@ def _form(request, m=None):
                 m.original_name, m.size, m.kind, m.link = upload.name[:255], upload.size, kind, ''
             m.save()
             m.classes.set(classes)
-            url = reverse('vault:item', args=[m.pk]) + f'?c={min(classes, key=lambda c: _natural(c.name)).pk}'
+            url = reverse('vault:item', args=[m.pk]) + f'?c={min(classes, key=_school_order).pk}'
             messages.success(request, f'“{m.title}” {"added to" if new else "updated in"} the Learning Vault for '
                                       f'{subject.name}, {len(classes)} class{"es" if len(classes) != 1 else ""}.')
             if ajax:
