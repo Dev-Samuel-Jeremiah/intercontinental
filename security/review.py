@@ -15,9 +15,15 @@ the real school, so they are fenced in:
     show their own child), without the school-wide photo feed, staff chat
     and birthday board.
 
+Pages served to these accounts lose their links to what they can't open
+(without_closed_links), so a reviewer never taps a button that goes nowhere.
+
 The accounts are the usernames in settings.APP_REVIEW_ACCOUNTS. Their demo
 class, teacher and data are made (and removed) by `manage.py app_review_demo`.
 """
+import re
+from html import unescape
+
 from django.conf import settings
 from django.contrib import messages
 from django.http import JsonResponse
@@ -40,6 +46,8 @@ TEACHER_PAGES = {
     'staffchat:api_unread', 'platform_school:help', 'signed_media', 'privacy_notice', 'healthz', 'users:home',
     # clock in by phone (camera and location; the demo teacher's own clock-ins only, see safety.views.phone_clock)
     'safety:phone_clock',
+    # its own staff ID card
+    'idcards:my_id_card',
     # its own lesson notes and plans, and the schemes of work (it may change only its own class's)
     'curriculum:notes', 'curriculum:note_new', 'curriculum:note', 'curriculum:note_edit', 'curriculum:note_file',
     'curriculum:schemes', 'curriculum:scheme', 'curriculum:scheme_document',
@@ -91,8 +99,9 @@ def _numbers(values):
     return {int(v) for v in values if str(v).strip().isdigit()}
 
 
-def teacher_may(request, match):
-    """May the demo teacher open this page with these classes and learners?"""
+def teacher_may(request, match, data=None):
+    """May the demo teacher open this page with these classes and learners? data: the query and form to check
+    (the request's own by default)."""
     name = match.view_name
     if name not in TEACHER_PAGES and name not in NEEDS_CLASS and name.split(':')[0] not in TEACHER_NAMESPACES:
         return False
@@ -102,11 +111,11 @@ def teacher_may(request, match):
             asked_classes |= _numbers([value])
         elif key in STUDENT_FIELDS:
             asked_students |= _numbers([value])
-    for data in (request.GET, request.POST):
+    for values in (data if data is not None else (request.GET, request.POST)):
         for key in CLASS_FIELDS:
-            asked_classes |= _numbers(data.getlist(key))
+            asked_classes |= _numbers(values.getlist(key))
         for key in STUDENT_FIELDS:
-            asked_students |= _numbers(data.getlist(key))
+            asked_students |= _numbers(values.getlist(key))
     if not asked_classes and not asked_students:
         return name not in NEEDS_CLASS
     classes = own_classes(request.user)
@@ -117,6 +126,41 @@ def teacher_may(request, match):
         mine = set(Student.objects.filter(class_assigned_id__in=classes).values_list('pk', flat=True))
         return asked_students <= mine
     return True
+
+
+def refused(request, who, match, data=None):
+    if who == 'staff':
+        return not teacher_may(request, match, data)
+    return match.view_name.split(':')[0] in FAMILY_CLOSED and match.view_name != 'staffchat:api_unread'
+
+
+LINK = re.compile(r'<a\b[^>]*?\bhref=(["\'])(/[^"\']*)\1[^>]*>.*?</a\s*>', re.S | re.I)
+
+
+def without_closed_links(request, who, html):
+    """The page without the links a demo account would only be turned away from (dashboard buttons, the scan
+    button, cards that lead to the school-wide feed…): a reviewer never meets a button that goes nowhere."""
+    from django.http import QueryDict
+    seen = {}
+
+    def keep(m):
+        href = unescape(m.group(2))
+        if href not in seen:
+            path, _, query = href.partition('#')[0].partition('?')
+            try:
+                match = resolve(path)
+            except Resolver404:
+                seen[href] = True
+            else:
+                seen[href] = not refused(request, who, match, [QueryDict(query)])
+        return m.group(0) if seen[href] else ''
+    return LINK.sub(keep, html)
+
+
+def context(request):
+    """review_demo: 'staff' or 'family' for the App Review demo accounts (templates leave out what they can't
+    open), else None."""
+    return {'review_demo': kind(getattr(request, 'user', None)) if accounts() else None}
 
 
 class ReviewSandboxMiddleware:
@@ -131,13 +175,17 @@ class ReviewSandboxMiddleware:
             except Resolver404:
                 match = None
             if match is not None:
-                ns = match.view_name.split(':')[0]
-                refused = (not teacher_may(request, match)) if who == 'staff' else (
-                    ns in FAMILY_CLOSED and match.view_name != 'staffchat:api_unread')
-                if refused:
+                if refused(request, who, match):
                     if request.headers.get('x-requested-with') == 'XMLHttpRequest' or \
                             'application/json' in request.headers.get('Accept', ''):
                         return JsonResponse({'ok': False, 'message': REFUSED}, status=403)
                     messages.info(request, REFUSED)
                     return redirect('dashboard:router')
-        return self.get_response(request)
+        response = self.get_response(request)
+        if who and not response.streaming and 'text/html' in response.get('Content-Type', '') \
+                and response.status_code == 200:
+            charset = response.charset or 'utf-8'
+            response.content = without_closed_links(request, who, response.content.decode(charset)).encode(charset)
+            if response.has_header('Content-Length'):
+                response['Content-Length'] = str(len(response.content))
+        return response

@@ -67,9 +67,11 @@
         <div style="font-size:.84rem;color:var(--slate2);line-height:1.7">{{ ins.quiz.quizzes|default:0 }} quizzes done<br>{% if ins.quiz.mistakes %}{{ ins.quiz.mistakes }} mistakes to fix{% else %}no mistakes waiting{% endif %}<br>
           {% if ins.quiz.daily %}<span style="color:var(--green)">✓ Today's challenge done</span>{% else %}<a href="{% url 'cbt:practice' %}" style="color:var(--acc2)">Take today's challenge →</a>{% endif %}</div></div></div>
 
+    {% if not review_demo %}
     <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-camera"></i> School Moments</h3><a href="{% url 'moments:home' %}">All →</a></div>
       {% if ins.moments %}<div class="db-mom">{% for p in ins.moments %}{% with m=p.items.0 %}<a href="{% url 'moments:detail' p.id %}" {% if m and m.thumb %}style="background-image:url('{% url 'moments:thumb' m.id %}')"{% endif %}><span>{{ p.get_category_display }}</span></a>{% endwith %}{% endfor %}</div>
       {% else %}<div class="db-empty"><i class="bi bi-camera"></i>No moments shared yet.</div>{% endif %}</div>
+    {% endif %}
 
     <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-calendar-event"></i> Coming up</h3></div>
       {% for e in ins.events %}<div class="db-row"><span class="ico" style="flex-direction:column;line-height:1"><b style="font-size:.85rem">{{ e.start_date|date:"j" }}</b><small style="font-size:.55rem">{{ e.start_date|date:"M" }}</small></span><div class="t"><b>{{ e.title }}</b><span>{{ e.start_date|date:"l" }}{% if e.venue %} · {{ e.venue }}{% endif %}</span></div></div>

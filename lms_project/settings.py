@@ -166,6 +166,7 @@ TEMPLATES = [{
         'birthdays.context.today_count',
         'teaching.my_class.context',
         'users.enrolments.context',
+        'security.review.context',
     ],
         'builtins': ['dashboard.templatetags.paging'],     # {% paginate %} / {% pager %} on every page
     },

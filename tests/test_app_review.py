@@ -146,6 +146,26 @@ class AppReviewDemoTests(TenantTestCase):
         self.assertTrue(r.json()['ok'])
         self.assertTrue(StaffClockLog.objects.filter(staff__user=self.teacher).exists())
 
+    def test_demo_dashboards_have_no_link_that_goes_nowhere(self):
+        import re
+        def links(page):
+            return sorted({h for h in re.findall(r'href="(/[^"#]*)', page) if 'logout' not in h and
+                           not h.startswith(('/static', '/media'))})
+        self.client.force_login(User.objects.get(pk=self.demo_kid.user_id))
+        accounts = [('student', '/dashboard/student/'), ('teacher', '/dashboard/teacher/')]
+        for who, start in accounts:
+            if who == 'teacher':
+                self.as_teacher()
+            page = self.client.get(start, HTTP_HOST=self.h, follow=True).content.decode()
+            self.assertNotIn('href="/moments/', page, who)
+            self.assertNotIn('href="/staff-chat/"', page, who)
+            for href in links(page):
+                r = self.client.get(href.replace('&amp;', '&'), HTTP_HOST=self.h, follow=True)
+                self.assertFalse(self.refused(r), f'{who}: {href} is shown but refused')
+        real = make_teacher(self.school, 'real.teacher')
+        self.client.force_login(real)
+        self.assertContains(self.client.get('/dashboard/teacher/', HTTP_HOST=self.h, follow=True), '/moments/new/')
+
     def test_remove(self):
         from announcement.models import Announcement
         from cbt.models import BankQuestion, Exam

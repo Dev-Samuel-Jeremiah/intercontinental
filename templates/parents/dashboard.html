@@ -88,9 +88,11 @@
       {% for e in ins.events %}<div class="db-row"><span class="ico" style="flex-direction:column;line-height:1"><b style="font-size:.85rem">{{ e.start_date|date:"j" }}</b><small style="font-size:.55rem">{{ e.start_date|date:"M" }}</small></span><div class="t"><b>{{ e.title }}</b><span>{{ e.start_date|date:"l" }}{% if e.venue %} · {{ e.venue }}{% endif %}</span></div></div>
       {% empty %}<div class="db-empty"><i class="bi bi-calendar"></i>Nothing on the calendar.</div>{% endfor %}</div>
 
+    {% if not review_demo %}
     <div class="db-card c5"><div class="db-card-h"><h3><i class="bi bi-camera"></i> School Moments</h3><a href="{% url 'moments:home' %}">See all →</a></div>
       {% if ins.moments %}<div class="db-mom">{% for p in ins.moments %}{% with m=p.items.0 %}<a href="{% url 'moments:detail' p.id %}" {% if m and m.thumb %}style="background-image:url('{% url 'moments:thumb' m.id %}')"{% endif %}><span>{{ p.get_category_display }}</span></a>{% endwith %}{% endfor %}</div>
       {% else %}<div class="db-empty"><i class="bi bi-camera"></i>Photos from school will show here.</div>{% endif %}</div>
+    {% endif %}
 
     <div class="db-card c7"><div class="db-card-h"><h3><i class="bi bi-grid"></i> Everything for {{ student.full_name }}</h3></div>
       <div class="db-card-b"><div class="db-links">
