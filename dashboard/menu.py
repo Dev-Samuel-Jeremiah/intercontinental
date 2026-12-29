@@ -305,6 +305,13 @@ def can_open(request, target):
     return not blocked(role, hidden, name)
 
 
+def _review_staff(request):
+    """The app store reviewers' demo teacher: its menu only tidies the sidebar, security/review.py decides what
+    opens (only its own class), so My Class's shortcuts work for it."""
+    from security.review import accounts, kind
+    return bool(accounts()) and kind(getattr(request, 'user', None)) == 'staff'
+
+
 class MenuAccessMiddleware:
     """Closes the pages of hidden sections and links for the roles they are hidden from."""
 
@@ -316,7 +323,7 @@ class MenuAccessMiddleware:
         refused = _admin_limit(request)
         if refused:
             return _refuse(request, refused)
-        if hidden:
+        if hidden and not _review_staff(request):
             try:
                 view_name = resolve(request.path_info).view_name
             except Resolver404:

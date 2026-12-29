@@ -133,6 +133,8 @@ MIDDLEWARE = [
     'security.middleware.PlatformHeartbeatMiddleware',
     # Pages of sidebar sections the school has hidden from a staff role
     'dashboard.menu.MenuAccessMiddleware',
+    # The app store reviewers' demo accounts see only their own demo class (security/review.py)
+    'security.review.ReviewSandboxMiddleware',
     # What each signed-in person opens and sends, for the superuser's User activity page
     'security.middleware.ActivityMiddleware',
     # Last, so it sees a view's error first: a form that fails on bad input shows a message, not "Server error"
@@ -208,6 +210,8 @@ else:
     DATABASES = {'default': {
         'ENGINE': 'django.db.backends.sqlite3',
         'NAME': Path(config('SQLITE_PATH', default=str(BASE_DIR / 'db.sqlite3'))),
+        # A file, so `manage.py test --keepdb` reuses it instead of building every table again (minutes)
+        'TEST': {'NAME': str(BASE_DIR / 'test_db.sqlite3')},
         'OPTIONS': {
             'timeout': 20,
             'transaction_mode': 'IMMEDIATE',
@@ -359,6 +363,8 @@ PLATFORM_2FA = config('PLATFORM_2FA', default='ADMINS')          # NONE | ADMINS
 FIELD_ENCRYPTION_KEY = config('FIELD_ENCRYPTION_KEY', default='')
 # Signed links for personal files (F459)
 SIGNED_MEDIA_HOURS = config('SIGNED_MEDIA_HOURS', default=6, cast=int)
+# The app store reviewers' demonstration logins (usernames, comma separated): fenced in by security/review.py
+APP_REVIEW_ACCOUNTS = config('APP_REVIEW_ACCOUNTS', default='appreview.teacher')
 SIGNED_MEDIA_ACCEL = config('SIGNED_MEDIA_ACCEL', default='')     # e.g. /protected-media/ with nginx
 # Content-Security-Policy (F457). CSP_REPORT_ONLY=True to try it without blocking anything.
 CSP_ENABLED = config('CSP_ENABLED', default=True, cast=bool)
