@@ -86,6 +86,21 @@ def clock_by_phone(staff, lat, lon, accuracy):
                                         method='PHONE', latitude=lat, longitude=lon, distance_m=dist)
 
 
+def demo_clock(staff, lat, lon):
+    """The App Review demo teacher's clock-in (security/review.py): the phone's camera and location are used as for
+    everyone, but the reviewer is far from the school and in another time zone, so the distance, the clock-in hours
+    and the registered-phone rule are not applied, and its selfie is kept without face matching."""
+    cfg = settings_for(staff.tenant)
+    lat, lon = _coord(lat, -90, 90), _coord(lon, -180, 180)
+    dist = None
+    if cfg.school_latitude is not None and cfg.school_longitude is not None:
+        dist = distance_m(lat, lon, cfg.school_latitude, cfg.school_longitude)
+    last = (StaffClockLog.objects.filter(tenant_id=staff.tenant_id, staff=staff,
+                                         **_d.on_days('scanned_at', timezone.localdate())).order_by('scanned_at').last())
+    return StaffClockLog.objects.create(tenant_id=staff.tenant_id, staff=staff, direction=_next_direction(last),
+                                        method='PHONE', latitude=lat, longitude=lon, distance_m=dist)
+
+
 def today_logs(staff):
     return list(StaffClockLog.objects.filter(tenant_id=staff.tenant_id, staff=staff,
                                              **_d.on_days('scanned_at', timezone.localdate())).order_by('scanned_at'))

@@ -15,7 +15,7 @@ from tenants.middleware import set_current_tenant
 from users.models import Class, Staff, Subject, User
 from vault.models import Material
 
-from .factories import TenantTestCase, make_class, make_school, make_student
+from .factories import TenantTestCase, make_class, make_school, make_student, make_teacher
 
 
 @override_settings(APP_REVIEW_ACCOUNTS='appreview.teacher,PLAY/REVIEW')
@@ -101,9 +101,65 @@ class AppReviewDemoTests(TenantTestCase):
         r = self.client.get('/moments/', HTTP_HOST=self.h, follow=True)
         self.assertFalse(self.refused(r))
 
+    def test_every_described_feature_has_something_to_show(self):
+        from security.management.commands.app_review_demo import FEE_NAME, TEST_TITLE
+        self.client.force_login(User.objects.get(pk=self.demo_kid.user_id))
+        for name, text in (('cbt:available_exams', TEST_TITLE), ('cbt:practice', 'MATHEMATICS'),
+                           ('curriculum:family', 'Place value practice'), ('timetable:class_pdfs', 'Class timetable'),
+                           ('announcements:announcement_list', 'Welcome back to school')):
+            r = self.client.get(reverse(name), HTTP_HOST=self.h, follow=True)
+            self.assertContains(r, text, msg_prefix=name)
+        self.client.logout()
+        r = self.client.post('/parent/login/', {'admission_number': 'PLAY/REVIEW', 'password': 'par-pass-1'},
+                             HTTP_HOST=self.h, follow=True)
+        r = self.client.get(reverse('finance:parent_wallet'), HTTP_HOST=self.h, follow=True)
+        self.assertContains(r, FEE_NAME)
+        self.assertContains(r, 'Welcome back', count=0)                 # (the notice is on its own page)
+        self.as_teacher()
+        for name, text in (('announcements:announcement_list', 'Welcome back to school'),
+                           ('curriculum:notes', 'Place value of whole numbers'), ('curriculum:schemes', 'MATHEMATICS')):
+            r = self.client.get(reverse(name), HTTP_HOST=self.h, follow=True)
+            self.assertFalse(self.refused(r), name)
+            self.assertContains(r, text, msg_prefix=name)
+
+    def test_demo_content_stays_in_the_demo_class(self):
+        from announcement.services import visible
+        from finance.models import FeeStructure
+        from finance.scope import student_q
+        self.assertFalse(FeeStructure.objects.filter(student_q(self.real_kid)).exists())
+        real_teacher = make_teacher(self.school, 'real.teacher')
+        for user in (User.objects.get(pk=self.real_kid.user_id), real_teacher):
+            self.assertFalse(visible(user, self.school).filter(title='Welcome back to school').exists(), user)
+        self.client.force_login(User.objects.get(pk=self.real_kid.user_id))
+        r = self.client.get(reverse('cbt:available_exams'), HTTP_HOST=self.h, follow=True)
+        self.assertNotContains(r, 'Place value')
+
+    def test_demo_teacher_clocks_in_from_far_away(self):
+        from idcards.models import StaffClockLog
+        self.as_teacher()
+        r = self.client.get(reverse('safety:phone_clock'), HTTP_HOST=self.h, follow=True)
+        self.assertFalse(self.refused(r))
+        self.assertContains(r, 'App Review demonstration account')
+        r = self.client.post(reverse('safety:phone_clock'), {'lat': '37.33', 'lng': '-122.01', 'accuracy': '900'},
+                             HTTP_HOST=self.h)
+        self.assertEqual(r.status_code, 200, r.content)
+        self.assertTrue(r.json()['ok'])
+        self.assertTrue(StaffClockLog.objects.filter(staff__user=self.teacher).exists())
+
     def test_remove(self):
+        from announcement.models import Announcement
+        from cbt.models import BankQuestion, Exam
+        from finance.models import FeeStructure
+        from idcards.models import StaffClockLog
+        self.as_teacher()
+        self.client.post(reverse('safety:phone_clock'), {'lat': '37.33', 'lng': '-122.01'}, HTTP_HOST=self.h)
         call_command('app_review_demo', school=self.school.subdomain, remove=True, stdout=StringIO())
         set_current_tenant(self.school)
+        self.assertFalse(Announcement.objects.exists())
+        self.assertFalse(FeeStructure.objects.exists())
+        self.assertFalse(Exam.objects.exists())
+        self.assertFalse(BankQuestion.objects.exists())
+        self.assertFalse(StaffClockLog.objects.exists())
         self.assertFalse(Class.objects.filter(name='APP REVIEW CLASS').exists())
         self.assertFalse(User.objects.filter(username='appreview.teacher').exists())
         self.demo_kid.refresh_from_db()

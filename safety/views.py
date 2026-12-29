@@ -760,12 +760,28 @@ def phone_clock(request):
     staff = getattr(request.user, 'staff', None)
     if not staff:
         return _deny(request, 'staff can clock in')
+    from security import review
+    demo = review.kind(request.user) == 'staff'     # the App Review demo teacher: see clock.demo_clock
     if request.method == 'POST':
         from . import clock_devices as phones
         from . import clock_selfie as selfies
         device_id, new_phone = phones.device_of(request)
         cfg = svc.settings_for(request.tenant)
         selfie = None
+        if demo:
+            try:
+                shots = selfies.read_all(request.FILES) if request.FILES.get('selfie') else []
+                log = clock.demo_clock(staff, request.POST.get('lat'), request.POST.get('lng'))
+                log.device_id, log.device = device_id, phones.describe(request.META.get('HTTP_USER_AGENT', ''))
+                log.save(update_fields=['device_id', 'device'])
+                if shots:
+                    selfies.attach(log, shots[0], None)
+                response = JsonResponse({'ok': True, 'direction': log.get_direction_display(),
+                                         'time': timezone.localtime(log.scanned_at).strftime('%-I:%M %p'),
+                                         'distance': log.distance_m})
+            except (selfies.SelfieRejected, clock.ClockError) as problem:
+                response = JsonResponse({'ok': False, 'error': str(problem)}, status=400)
+            return phones.remember_phone(response, request, device_id, new_phone)
         try:
             new_phone_for = phones.check(staff, device_id, cfg,
                                          selfies.matching(cfg) and bool(request.FILES.get('selfie')))
@@ -802,6 +818,7 @@ def phone_clock(request):
     cfg = svc.settings_for(request.tenant)
     logs = clock.today_logs(staff)
     return render(request, 'safety/phone_clock.html', {
-        'cfg': cfg, 'logs': logs, 'staff': staff, 'accuracy_limit': clock.accuracy_limit(cfg),
+        'cfg': cfg, 'logs': logs, 'staff': staff, 'demo': demo,
+        'accuracy_limit': 100000 if demo else clock.accuracy_limit(cfg),
         'next_direction': 'out' if logs and logs[-1].direction == 'IN' else 'in',
     })

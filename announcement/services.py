@@ -95,6 +95,10 @@ def visible(user, tenant, include_all=False):
     if include_all and can_post(user, tenant):
         return qs.distinct()
     role = role_of(user, tenant)
+    from security import review
+    if review.kind(user) == 'staff':                # the App Review demo teacher: only its own class's notices
+        own = review.own_classes(user)
+        return qs.filter(Q(classes__in=own) | Q(school_class__in=own)).distinct()
     if role in ('admin', 'staff'):
         qs = qs.filter(audience__in=STAFF_AUDIENCES)
     elif role == 'parent':

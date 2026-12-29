@@ -6,10 +6,11 @@ student, a parent and a staff login with something to look at). They live in
 the real school, so they are fenced in:
 
   * the demo teacher (a staff account) can open only the pages of its own
-    class: its dashboard, My Class, score entry, attendance, gradebook, the
-    Learning Vault and its own account. Any class or learner in the address
-    or the form must be its own. Everything else sends it back to its
-    dashboard;
+    class: its dashboard, My Class, score entry, attendance, gradebook,
+    messages to the class's parents, its own lesson notes, the schemes of
+    work, notices sent to its class, clock-in by phone, the Learning Vault
+    and its own account. Any class or learner in the address or the form
+    must be its own. Everything else sends it back to its dashboard;
   * the demo learner and its parent keep their own pages (which only ever
     show their own child), without the school-wide photo feed, staff chat
     and birthday board.
@@ -37,6 +38,14 @@ TEACHER_PAGES = {
     'timetable:teacher_timetable', 'curriculum:homework',
     'security:me', 'security:verify', 'security:setup', 'security:backup_codes', 'security:serve',
     'staffchat:api_unread', 'platform_school:help', 'signed_media', 'privacy_notice', 'healthz', 'users:home',
+    # clock in by phone (camera and location; the demo teacher's own clock-ins only, see safety.views.phone_clock)
+    'safety:phone_clock',
+    # its own lesson notes and plans, and the schemes of work (it may change only its own class's)
+    'curriculum:notes', 'curriculum:note_new', 'curriculum:note', 'curriculum:note_edit', 'curriculum:note_file',
+    'curriculum:schemes', 'curriculum:scheme', 'curriculum:scheme_document',
+    # notices sent to its own class (announcement.services.visible), and messages to its class's parents
+    'announcements:announcement_list', 'announcements:detail', 'announcements:react', 'announcements:like',
+    'announcements:mark_read', 'announcements:mark_announcement_read', 'teaching:mc_message',
 }
 TEACHER_NAMESPACES = {'vault', 'notifications', 'helpbot', 'mobileapp'}
 # Where My Class's shortcuts lead: open only with the teacher's own class in the address
@@ -47,7 +56,9 @@ TEACHER_MENU = {'teaching:home', 'timetable:teacher_timetable', 'teaching:my_cla
                 'teaching:mc_register', 'teaching:mc_attendance', 'teaching:mc_students', 'teaching:mc_results',
                 'teaching:mc_remarks', 'teaching:mc_behaviour', 'teaching:mc_homework', 'teaching:mc_timetable',
                 'teaching:mc_print', 'vault:home', 'teaching:gradebooks', 'teaching:comments', 'teaching:picker',
-                'results:manual_score_entry', 'users:attendance_home', 'security:me', 'platform_school:help'}
+                'results:manual_score_entry', 'users:attendance_home', 'security:me', 'platform_school:help',
+                'safety:phone_clock', 'curriculum:notes', 'curriculum:schemes', 'announcements:announcement_list',
+                'teaching:mc_message'}
 FAMILY_CLOSED = {'moments', 'birthdays', 'staffchat'}
 CLASS_FIELDS = ('class_id', 'class', 'school_class', 'cls', 'class_assigned', 'class_pk')
 STUDENT_FIELDS = ('student_id', 'student')

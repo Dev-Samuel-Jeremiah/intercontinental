@@ -16,10 +16,11 @@
 <div class="clk">
   <div class="fin-eyebrow">Staff</div>
   <h1 class="fin-title" style="margin:.2rem 0">Clock <em id="dir-word">{{ next_direction }}</em></h1>
-  {% if not cfg.phone_clock_in %}
+  {% if not cfg.phone_clock_in and not demo %}
     <div class="panel" style="margin-top:1rem"><div class="empty"><i class="bi bi-phone"></i><p>Phone clock-in is not switched on. Use the reception QR code{% if request.user.is_superuser %}, or switch it on in Gate &amp; safety settings{% endif %}.</p></div></div>
   {% else %}
-    <p class="hint">You need to be within {{ cfg.clock_radius_m }} m of school. Your phone will ask to share its location.</p>
+    {% if demo %}<p class="hint">App Review demonstration account: your phone will ask to share its location and open its camera, as for every member of staff. Staff must be within {{ cfg.clock_radius_m }} m of school; for this account the distance and clock-in hours are not checked.</p>
+    {% else %}<p class="hint">You need to be within {{ cfg.clock_radius_m }} m of school. Your phone will ask to share its location.</p>{% endif %}
     {% if cfg.clock_selfie != 'OFF' %}
     <div class="clk-cam"><video id="video" autoplay playsinline muted></video><span class="oval"></span></div>
     <p class="hint" style="margin:.3rem 0 0">Look at the camera. A selfie is taken when you tap the button below; only administrators can see it.</p>
@@ -32,7 +33,7 @@
     {% empty %}<p class="hint" id="none">Not clocked in yet today.</p>{% endfor %}{% pager %}
   </div></div>
 </div>
-{% if cfg.phone_clock_in %}
+{% if cfg.phone_clock_in or demo %}
 <script>
 (function () {
   var btn = document.getElementById('clk'), msg = document.getElementById('msg');
