@@ -1,6 +1,6 @@
 """
 Learning Vault: the office uploads videos and materials per class and subject; teachers open the classes they teach
-(every subject of those classes); others are kept out.
+(every subject of those classes) and add for them; only the super administrator downloads; others are kept out.
 """
 from django.core.files.uploadedfile import SimpleUploadedFile
 
@@ -95,12 +95,65 @@ class LearningVaultTests(TenantTestCase):
         page = self.get(self.teacher, f'/vault/item/{m.pk}/')
         self.assertContains(page, 'youtube-nocookie.com/embed/dQw4w9WgXcQ')
 
-    def test_teachers_cannot_add(self):
-        r = self.get(self.teacher, '/vault/new/', follow=True)
-        self.assertContains(r, 'Only the office')
-        self.add(self.teacher, [self.a], link='https://youtu.be/dQw4w9WgXcQ')
+    def test_teachers_add_for_their_own_classes_and_subjects(self):
+        r = self.add(self.teacher, [self.a], link='https://youtu.be/dQw4w9WgXcQ', title='Times tables')
+        self.assertEqual(r.status_code, 302)
         set_current_tenant(self.school)
-        self.assertFalse(Material.objects.exists())
+        mine = Material.objects.get(title='Times tables')
+        self.assertEqual(mine.uploaded_by_id, self.teacher.pk)
+        # not their class, not their subject there
+        for classes, subject in (([self.b], None), ([self.a], self.english)):
+            r = self.add(self.teacher, classes, subject=subject, link='https://youtu.be/dQw4w9WgXcQ', title='Nope')
+            self.assertContains(r, 'teach ' + (subject or self.maths).name + ' in')
+        self.assertFalse(Material.objects.filter(title='Nope').exists())
+        # the form offers only their own classes
+        page = self.get(self.teacher, '/vault/new/').content.decode()
+        self.assertIn('JSS 1A', page)
+        self.assertNotIn('JSS 1B', page)
+        # a form teacher adds any subject for the form class
+        self.b.form_teachers.add(self.teacher.staff)
+        self.add(self.teacher, [self.b], subject=self.english, link='https://youtu.be/dQw4w9WgXcQ', title='Form')
+        self.assertTrue(Material.objects.filter(title='Form').exists())
+        # they change their own material, not the office's
+        self.add(self.admin, [self.a], link='https://vimeo.com/123456', title='Office video')
+        set_current_tenant(self.school)
+        office = Material.objects.get(title='Office video')
+        self.assertContains(self.get(self.teacher, f'/vault/item/{mine.pk}/'), f'/vault/item/{mine.pk}/edit/')
+        self.assertNotContains(self.get(self.teacher, f'/vault/item/{office.pk}/'), f'/vault/item/{office.pk}/edit/')
+        r = self.get(self.teacher, f'/vault/item/{office.pk}/edit/', follow=True)
+        self.assertContains(r, 'only the materials you added')
+        self.login(self.teacher)
+        self.assertEqual(self.client.post(f'/vault/item/{office.pk}/delete/', HTTP_HOST=self.h).status_code, 404)
+        self.assertEqual(self.client.post(f'/vault/item/{mine.pk}/delete/', HTTP_HOST=self.h).status_code, 302)
+        # a member of staff without classes cannot add
+        r = self.get(self.idle, '/vault/new/', follow=True)
+        self.assertContains(r, 'the classes you teach')
+
+    def test_only_the_super_administrator_downloads(self):
+        self.add(self.admin, [self.a], upload=SimpleUploadedFile('notes.pdf', PDF, content_type='application/pdf'),
+                 title='Notes')
+        self.add(self.admin, [self.a], upload=SimpleUploadedFile('plan.docx', b'PK\x03\x04' + b'\x00' * 200),
+                 title='Plan')
+        set_current_tenant(self.school)
+        pdf, docx = Material.objects.get(title='Notes'), Material.objects.get(title='Plan')
+        for user in (self.teacher, self.qa):
+            page = self.get(user, f'/vault/item/{pdf.pk}/').content.decode()
+            self.assertNotIn('download=1', page)
+            self.assertIn('pdfViewer', page)
+            self.assertIn('View only', page)
+            self.assertEqual(self.get(user, f'/vault/item/{pdf.pk}/file/?download=1').status_code, 403)
+            self.assertEqual(self.get(user, f'/vault/item/{pdf.pk}/file/', HTTP_SEC_FETCH_DEST='document')
+                             .status_code, 403)                                # opened on its own: the browser's Save
+            r = self.get(user, f'/vault/item/{pdf.pk}/file/', HTTP_SEC_FETCH_DEST='empty')    # the page's reader
+            self.assertEqual(r.status_code, 200)
+            self.assertTrue(r['Content-Disposition'].startswith('inline'))
+            self.assertEqual(self.get(user, f'/vault/item/{docx.pk}/file/').status_code, 403)
+            self.assertNotContains(self.get(user, f'/vault/item/{docx.pk}/'), 'download=1')
+        page = self.get(self.admin, f'/vault/item/{docx.pk}/')
+        self.assertContains(page, 'download=1')
+        r = self.get(self.admin, f'/vault/item/{docx.pk}/file/?download=1')
+        self.assertEqual(r.status_code, 200)
+        self.assertIn('attachment', r['Content-Disposition'])
 
     # ── teachers open their classes ──
     def test_teacher_sees_their_classes_and_every_subject_in_them(self):
@@ -135,7 +188,8 @@ class LearningVaultTests(TenantTestCase):
         self.assertEqual(r.status_code, 206)
         self.assertEqual(r.content, MP4[:100])
         self.assertEqual(r['Content-Range'], f'bytes 0-99/{len(MP4)}')
-        r = self.get(self.teacher, f'/vault/item/{m.pk}/file/?download=1')
+        self.assertEqual(self.get(self.teacher, f'/vault/item/{m.pk}/file/?download=1').status_code, 403)
+        r = self.get(self.admin, f'/vault/item/{m.pk}/file/?download=1')
         self.assertEqual(r.status_code, 200)
         self.assertIn('attachment', r['Content-Disposition'])
         self.assertEqual(b''.join(r.streaming_content), MP4)

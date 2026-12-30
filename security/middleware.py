@@ -125,7 +125,8 @@ CSP_SOURCES = {
     'connect-src': ["'self'", 'https://*.facebook.com', 'https://api.paystack.co'],
     'frame-src': ["'self'", 'https://checkout.paystack.com', 'https://www.youtube.com', 'https://www.youtube-nocookie.com',
                   'https://player.vimeo.com', 'https://www.google.com',      # google.com: the home page's map
-                  'https://drive.google.com', 'https://*.r2.cloudflarestorage.com'],   # Learning Vault videos, PDFs
+                  'https://drive.google.com', 'https://*.r2.cloudflarestorage.com',   # Learning Vault videos, PDFs
+                  'https://view.officeapps.live.com'],     # Learning Vault Word and PowerPoint, view only
     'worker-src': ["'self'", 'blob:'],
     'object-src': ["'none'"],
     'base-uri': ["'self'"],

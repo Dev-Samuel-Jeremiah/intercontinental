@@ -21,6 +21,9 @@ KIND_ICON = {VIDEO: 'bi-play-btn-fill', DOCUMENT: 'bi-file-earmark-text-fill', S
              AUDIO: 'bi-music-note-beamed', IMAGE: 'bi-image-fill', LINK: 'bi-link-45deg'}
 
 # extension → (kind, largest size in MB)
+# Shown in Microsoft's online viewer (views.office_viewer), for those who may not download
+OFFICE_EXTS = ('.doc', '.docx', '.xls', '.xlsx', '.ppt', '.pptx', '.odt', '.odp')
+
 TYPES = {
     '.mp4': (VIDEO, 500), '.m4v': (VIDEO, 500), '.webm': (VIDEO, 500), '.mov': (VIDEO, 500),
     '.pdf': (DOCUMENT, 60), '.doc': (DOCUMENT, 60), '.docx': (DOCUMENT, 60), '.odt': (DOCUMENT, 60),

@@ -8,7 +8,7 @@
   <h1 class="fin-title">{{ subject.name }}</h1>
   <p class="fin-sub">{% if total %}{{ total }} material{{ total|pluralize }} for {{ cls.name }}, by term and topic.{% else %}Nothing has been added for {{ subject.name }} in {{ cls.name }} yet.{% endif %}</p>
 </div>
-{% if manager %}<div class="vt-actions"><a class="fin-btn fin-btn-gold" href="{% url 'vault:new' %}?c={{ cls.pk }}&s={{ subject.pk }}&back={{ request.get_full_path|urlencode }}"><i class="bi bi-cloud-arrow-up-fill"></i> Add material</a></div>{% endif %}
+{% if can_add %}<div class="vt-actions"><a class="fin-btn fin-btn-gold" href="{% url 'vault:new' %}?c={{ cls.pk }}&s={{ subject.pk }}&back={{ request.get_full_path|urlencode }}"><i class="bi bi-cloud-arrow-up-fill"></i> Add material</a></div>{% endif %}
 </div>
 
 {% if total %}
@@ -38,8 +38,8 @@
 {% endfor %}
 {% else %}
 <div class="panel"><div class="empty"><i class="bi bi-collection-play"></i>
-  <p>{% if manager %}Add the first video or material for {{ subject.name }}: an uploaded video, a YouTube link, notes, slides or past questions.{% else %}The office has not added materials for {{ subject.name }} in {{ cls.name }} yet.{% endif %}</p>
-  {% if manager %}<a class="fin-btn fin-btn-gold" style="margin-top:.6rem" href="{% url 'vault:new' %}?c={{ cls.pk }}&s={{ subject.pk }}&back={{ request.get_full_path|urlencode }}"><i class="bi bi-cloud-arrow-up-fill"></i> Add material</a>{% endif %}
+  <p>{% if can_add %}Add the first video or material for {{ subject.name }}: an uploaded video, a YouTube link, notes, slides or past questions.{% else %}No materials have been added for {{ subject.name }} in {{ cls.name }} yet.{% endif %}</p>
+  {% if can_add %}<a class="fin-btn fin-btn-gold" style="margin-top:.6rem" href="{% url 'vault:new' %}?c={{ cls.pk }}&s={{ subject.pk }}&back={{ request.get_full_path|urlencode }}"><i class="bi bi-cloud-arrow-up-fill"></i> Add material</a>{% endif %}
 </div></div>
 {% endif %}
 {% endblock %}

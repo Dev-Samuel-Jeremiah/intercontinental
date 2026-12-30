@@ -101,6 +101,12 @@ class Material(TenantModelMixin, models.Model):
         return self.is_file and self.ext == '.pdf'
 
     @property
+    def viewable_here(self):
+        """Shown inside the page by the browser itself (PDF reader, player, picture, plain text): what someone who
+        may not download is served. Word, Excel and PowerPoint go through the online viewer instead."""
+        return self.is_file and (self.is_pdf or self.kind in (media.VIDEO, media.AUDIO, media.IMAGE) or self.ext == '.txt')
+
+    @property
     def site(self):
         return '' if self.is_file else media.link_site(self.link)
 

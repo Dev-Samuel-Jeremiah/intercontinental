@@ -11,6 +11,7 @@ import re
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.core.exceptions import PermissionDenied
 from django.db.models import Count, F, Max, Q, Sum
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -161,7 +162,8 @@ def home(request):
     own = [c for c in classes if c.mine]
     return render(request, 'vault/home.html', {
         'groups': _by_section(classes, request.tenant), 'own': sorted(own, key=_school_order),
-        'sees_all': ids is None, 'manager': access.may_manage(user), 'stats': stats, 'total_classes': len(classes),
+        'sees_all': ids is None, 'manager': access.may_manage(user), 'can_add': access.may_upload(user),
+        'stats': stats, 'total_classes': len(classes),
         'q': q, 'results': results, 'recent': recent,
     })
 
@@ -191,7 +193,7 @@ def class_view(request, pk):
             for s in Subject.objects.filter(pk__in=subject_ids)]
     rows.sort(key=lambda r: (not r['mine'], r['subject'].name))
     return render(request, 'vault/class.html', {
-        'cls': cls, 'rows': rows, 'manager': access.may_manage(user),
+        'cls': cls, 'rows': rows, 'manager': access.may_manage(user), 'can_add': access.may_upload(user, cls),
         'total': sum(r['total'] for r in rows), 'videos': sum(r['videos'] for r in rows),
         'with_materials': sum(1 for r in rows if r['total']),
     })
@@ -239,6 +241,7 @@ def subject_view(request, cid, sid):
         'cls': cls, 'subject': subject, 'groups': groups, 'tabs': tabs, 'kind': kind, 'term': term, 'q': q,
         'terms': TERM_KEYS, 'total': sum(kind_counts.values()), 'shown': sum(g['count'] for g in groups),
         'manager': access.may_manage(user), 'mine': subject.pk in access.taught_subjects(user, cls),
+        'can_add': access.may_upload(user, cls, subject),
     })
 
 
@@ -283,9 +286,24 @@ def item(request, pk):
     return render(request, 'vault/item.html', {
         'm': m, 'cls': cls, 'classes': classes, 'all_classes': list(m.classes.all()),
         'prev_item': prev_item, 'next_item': next_item, 'siblings': siblings[:40],
-        'manager': access.may_manage(user),
+        'manager': access.may_manage(user), 'can_edit': access.may_edit(user, m),
+        'can_download': access.may_download(user),
         'file_url': reverse('vault:file', args=[m.pk]) if m.is_file else '',
+        'office_viewer': _office_viewer(m) if m.is_file and not m.viewable_here else '',
     })
+
+
+OFFICE_VIEWER = 'https://view.officeapps.live.com/op/embed.aspx?src='
+
+
+def _office_viewer(m):
+    """Word, Excel and PowerPoint files shown (not downloaded) in Microsoft's online viewer, which reads the file
+    from a short-lived Cloudflare R2 link. '' when the files are not on R2 (the viewer needs a web address)."""
+    from urllib.parse import quote
+    storage = m.file.storage
+    if m.ext not in media.OFFICE_EXTS or not hasattr(storage, 'link'):
+        return ''
+    return OFFICE_VIEWER + quote(storage.link(m.file.name, seconds=15 * 60, content_type=m.content_type), safe='')
 
 
 RANGE = re.compile(r'bytes=(\d*)-(\d*)$')
@@ -323,6 +341,11 @@ def _serve_local(request, path, ctype, download_name=None):
     return resp
 
 
+# What a browser fetches when someone opens the file itself (typing the address, a new tab, an iframe), not when the
+# page's own player or PDF reader loads it
+OPENED_DIRECTLY = ('document', 'iframe', 'frame', 'embed', 'object')
+
+
 @login_required
 def file(request, pk):
     user = request.user
@@ -331,6 +354,11 @@ def file(request, pk):
         raise Http404
     # ?save=1 is ?download=1 for large videos: the iPhone app would try to load all of it into memory first
     download = bool(request.GET.get('download') or request.GET.get('save'))
+    if not access.may_download(user):
+        # View only: no download, nothing the browser can only save (Word, PowerPoint: see _office_viewer), and the
+        # file only for the page's own player and PDF reader, not opened on its own (where the browser offers Save)
+        if download or not m.viewable_here or request.headers.get('Sec-Fetch-Dest', '') in OPENED_DIRECTLY:
+            raise PermissionDenied('Only the school administrator can download Learning Vault materials.')
     ctype = m.content_type
     storage = m.file.storage
     # Documents and pictures come through the site (same address: they show inside the page, and save in the
@@ -351,6 +379,8 @@ def file(request, pk):
         except (NotImplementedError, ValueError):
             raise Http404
         resp = _serve_local(request, path, ctype, m.download_name if download else None)
+    if not download and 'Content-Disposition' not in resp:
+        resp['Content-Disposition'] = 'inline'
     resp['X-Frame-Options'] = 'SAMEORIGIN'                  # a PDF shows inside the material's own page
     resp['Content-Security-Policy'] = "frame-ancestors 'self'"
     resp['Cache-Control'] = 'private, max-age=600'
@@ -364,9 +394,12 @@ def file(request, pk):
 
 def _form(request, m=None):
     user = request.user
-    if not access.may_manage(user):
-        return _deny(request, 'Only the office (administrators, the proprietor and Quality Assurance) adds '
-                              'materials to the Learning Vault.')
+    scope = access.upload_scope(user)
+    if scope is not None and not scope:
+        return _deny(request, 'You can add materials for the classes you teach or form-teach. Ask the office to '
+                              'add your classes to your subject allocation.')
+    if m is not None and not access.may_edit(user, m):
+        return _deny(request, 'You can change only the materials you added.')
     ajax = request.headers.get('X-Requested-With') == 'XMLHttpRequest'
     errors = []
     if request.method == 'POST':
@@ -386,6 +419,11 @@ def _form(request, m=None):
             errors.append('Choose the subject.')
         if not classes:
             errors.append('Tick the class or classes this material is for.')
+        if subject and scope is not None:
+            refused = [c.name for c in classes if not access.may_upload(user, c, subject)]
+            if refused:
+                errors.append(f"You don't teach {subject.name} in {', '.join(refused)}. Untick "
+                              f"{'it' if len(refused) == 1 else 'them'}, or choose a subject you teach there.")
         kind = None
         if values['source'] == 'link':
             from django.core.exceptions import ValidationError
@@ -441,9 +479,14 @@ def _form(request, m=None):
         c = _int(request.GET.get('c'))
         values = {'title': '', 'subject': _int(request.GET.get('s')), 'classes': [c] if c else [], 'term': '',
                   'topic': '', 'description': '', 'source': 'file', 'link': ''}
+    subjects, classes_offered = Subject.objects.order_by('name'), Class.objects.all()
+    if scope is not None:                         # a teacher: their own classes and the subjects they teach there
+        classes_offered = classes_offered.filter(pk__in=scope)
+        if all(v is not None for v in scope.values()):
+            subjects = subjects.filter(pk__in=set().union(*scope.values()))
     return render(request, 'vault/form.html', {
-        'm': m, 'v': values, 'errors': errors, 'subjects': Subject.objects.order_by('name'),
-        'groups': _by_level(Class.objects.all()), 'terms': TERM_KEYS, 'accept': media.ACCEPT,
+        'm': m, 'v': values, 'errors': errors, 'subjects': subjects, 'teacher': scope is not None,
+        'groups': _by_level(classes_offered), 'terms': TERM_KEYS, 'accept': media.ACCEPT,
         'topics': sorted({t for t in Material.objects.exclude(topic='').values_list('topic', flat=True)})[:400],
         'largest': media.LARGEST_MB, 'limits': {ext: most for ext, (_k, most) in media.TYPES.items()},
         'back': request.GET.get('back') or (reverse('vault:item', args=[m.pk]) if m else reverse('vault:home')),
@@ -457,17 +500,15 @@ def new(request):
 
 @login_required
 def edit(request, pk):
-    if not access.may_manage(request.user):
-        return _form(request)
     return _form(request, get_object_or_404(Material, pk=pk))
 
 
 @login_required
 @require_POST
 def delete(request, pk):
-    if not access.may_manage(request.user):
-        raise Http404
     m = get_object_or_404(Material, pk=pk)
+    if not access.may_edit(request.user, m):
+        raise Http404
     cls = Class.objects.filter(pk=_int(request.POST.get('c'))).first() or m.classes.first()
     title, subject_id = m.title, m.subject_id
     m.delete()

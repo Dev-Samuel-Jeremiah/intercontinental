@@ -1,4 +1,5 @@
 {% extends "dashboard/base.html" %}
+{% load static %}
 {% block title %}{{ m.title }} · Learning Vault{% endblock %}
 {% block content %}
 {% include "vault/_styles.html" %}
@@ -8,7 +9,7 @@
   <div class="fin-eyebrow">{{ m.subject.name }}{% if m.term %} · {{ m.term }}{% endif %}{% if m.topic %} · {{ m.topic }}{% endif %}</div>
   <h1 class="fin-title" style="font-size:clamp(1.45rem,2.6vw,2rem)">{{ m.title }}</h1>
 </div>
-{% if manager %}<div class="vt-actions">
+{% if can_edit %}<div class="vt-actions">
   <a class="fin-btn" href="{% url 'vault:edit' m.pk %}{% if cls %}?back={{ request.get_full_path|urlencode }}{% endif %}"><i class="bi bi-pencil-square"></i> Edit</a>
   <form method="post" action="{% url 'vault:delete' m.pk %}" onsubmit="return confirm('Remove “{{ m.title|escapejs }}” from the Learning Vault for every class? This cannot be undone.')">{% csrf_token %}
     {% if cls %}<input type="hidden" name="c" value="{{ cls.pk }}">{% endif %}
@@ -20,29 +21,38 @@
   <div>
     {% if m.plays_here and m.kind == 'VIDEO' %}
       <div class="vt-stage"><div class="ratio">
-        <video controls playsinline preload="metadata" controlsList="nodownload" src="{{ file_url }}">Your browser cannot play this video. <a href="{{ file_url }}">Open it</a>.</video>
+        <video controls playsinline preload="metadata" controlsList="nodownload" disableRemotePlayback{% if not can_download %} oncontextmenu="return false"{% endif %} src="{{ file_url }}">Your browser cannot play this video.</video>
       </div></div>
       {% if m.ext == '.mov' %}<p class="hint" style="margin-top:.5rem">If the video does not play, the office can upload it again as MP4, which plays on every phone and computer.</p>{% endif %}
     {% elif m.plays_here %}
-      <div class="vt-stage"><div class="vt-audio"><i class="bi bi-music-note-beamed big"></i><audio controls preload="metadata" src="{{ file_url }}"></audio></div></div>
+      <div class="vt-stage"><div class="vt-audio"><i class="bi bi-music-note-beamed big"></i><audio controls preload="metadata" controlsList="nodownload"{% if not can_download %} oncontextmenu="return false"{% endif %} src="{{ file_url }}"></audio></div></div>
     {% elif m.embed %}
       <div class="vt-stage"><div class="ratio">
         <iframe src="{{ m.embed }}" title="{{ m.title }}" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="strict-origin-when-cross-origin"></iframe>
       </div></div>
     {% elif m.kind == 'IMAGE' and m.is_file %}
-      <div class="vt-stage" style="background:#0b1020"><img src="{{ file_url }}" alt="{{ m.title }}"></div>
+      <div class="vt-stage" style="background:#0b1020"><img src="{{ file_url }}" alt="{{ m.title }}"{% if not can_download %} draggable="false" oncontextmenu="return false"{% endif %}></div>
     {% elif m.is_pdf %}
-      <div class="vt-stage" id="pdfStage"><iframe class="doc" src="{{ file_url }}#view=FitH" title="{{ m.title }}"></iframe></div>
-      <div class="vt-stage plain" id="pdfPlain" hidden><i class="bi bi-file-earmark-pdf-fill big"></i>
-        <p style="margin:.6rem 0 1rem;color:var(--slate2)">{{ m.original_name|default:m.title }} · {{ m.size_label }}</p>
-        <a class="fin-btn fin-btn-gold" href="{{ file_url }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open the PDF</a></div>
-      <script>/* phones can't show a PDF inside a page: offer to open it instead */
-        if (/Android|iPhone|iPad|IntercontinentalSchoolApp/i.test(navigator.userAgent)) {
-          document.getElementById('pdfStage').hidden = true; document.getElementById('pdfPlain').hidden = false; }</script>
+      {# Page by page in the page itself (every phone and computer), without the browser's PDF toolbar and its Save #}
+      <div class="vt-stage vt-pdf" id="pdfViewer" data-src="{{ file_url }}">
+        <div class="vt-pdf-tools"><span id="pdfInfo">Opening…</span>
+          <span><button type="button" id="pdfOut" aria-label="Smaller"><i class="bi bi-zoom-out"></i></button>
+            <button type="button" id="pdfIn" aria-label="Larger"><i class="bi bi-zoom-in"></i></button></span></div>
+        <div class="vt-pdf-pages" id="pdfPages"{% if not can_download %} oncontextmenu="return false"{% endif %}><div class="vt-pdf-wait">Opening the document…</div></div>
+      </div>
+    {% elif m.ext == '.txt' %}
+      <div class="vt-stage plain" style="text-align:left"><pre class="vt-text" id="txtView">Opening…</pre></div>
+      <script>fetch("{{ file_url }}", {credentials: 'same-origin'}).then(function (r) { return r.ok ? r.text() : Promise.reject(); })
+        .then(function (t) { document.getElementById('txtView').textContent = t; })
+        .catch(function () { document.getElementById('txtView').textContent = 'The file could not be opened.'; });</script>
+    {% elif office_viewer %}
+      <div class="vt-stage"><iframe class="doc" src="{{ office_viewer }}" title="{{ m.title }}" referrerpolicy="no-referrer"></iframe></div>
+      <p class="hint" style="margin-top:.5rem">Shown with Microsoft's online viewer.{% if not can_download %} Only the school administrator can download Learning Vault materials.{% endif %}</p>
     {% elif m.is_file %}
       <div class="vt-stage plain"><i class="bi {{ m.icon }} big"></i>
         <p style="margin:.6rem 0 1rem;color:var(--slate2)">{{ m.original_name|default:m.title }} · {{ m.size_label }}</p>
-        <a class="fin-btn fin-btn-gold" href="{{ file_url }}?download=1"><i class="bi bi-download"></i> Download {{ m.format_label }}</a></div>
+        {% if can_download %}<a class="fin-btn fin-btn-gold" href="{{ file_url }}?download=1"><i class="bi bi-download"></i> Download {{ m.format_label }}</a>
+        {% else %}<p class="hint" style="margin:0">This {{ m.format_label }} file can't be shown in the page, and only the school administrator can download Learning Vault materials. Ask the office for a PDF copy.</p>{% endif %}</div>
     {% else %}
       <div class="vt-stage plain"><i class="bi bi-globe2 big"></i>
         <p style="margin:.6rem 0 1rem;color:var(--slate2);word-break:break-all">{{ m.link }}</p>
@@ -70,10 +80,10 @@
         <li><span>Added</span><b>{{ m.created_at|date:"j M Y" }}{% if m.uploaded_by %} by {{ m.uploaded_by.get_full_name|default:m.uploaded_by.username }}{% endif %}</b></li>
         <li><span>Views</span><b>{{ m.views }}</b></li>
       </ul>
-      {% if m.is_file %}<div style="display:flex;gap:.4rem;flex-wrap:wrap;padding:.6rem 0 .7rem">
+      {% if m.is_file and can_download %}<div style="display:flex;gap:.4rem;flex-wrap:wrap;padding:.6rem 0 .7rem">
         <a class="fin-btn fin-btn-sm" href="{{ file_url }}?{% if m.size > 62914560 %}save{% else %}download{% endif %}=1"><i class="bi bi-download"></i> Download</a>
         {% if m.is_pdf or m.kind == 'IMAGE' %}<a class="fin-btn fin-btn-sm" href="{{ file_url }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open full screen</a>{% endif %}
-      </div>{% elif m.link %}<div style="padding:.6rem 0 .7rem"><a class="fin-btn fin-btn-sm" href="{{ m.link }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open on {{ m.site|default:"the website" }}</a></div>{% endif %}
+      </div>{% elif m.is_file %}<p class="hint" style="margin:.6rem 0 .7rem"><i class="bi bi-shield-lock"></i> View only: only the school administrator can download Learning Vault materials.</p>{% elif m.link %}<div style="padding:.6rem 0 .7rem"><a class="fin-btn fin-btn-sm" href="{{ m.link }}" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Open on {{ m.site|default:"the website" }}</a></div>{% endif %}
     </div></div>
 
     {% if siblings|length > 1 %}<div class="panel"><div class="panel-h"><h3><i class="bi bi-list-ul"></i> More in {{ m.subject.name }}</h3>{% if cls %}<span class="hint">{{ cls.name }}</span>{% endif %}</div>
@@ -82,4 +92,37 @@
       </div></div>{% endif %}
   </aside>
 </div>
+{% if m.is_pdf %}
+<script src="{% static 'vendor/pdfjs/pdf.min.js' %}"></script>
+<script>
+(function () {
+  var box = document.getElementById('pdfViewer'), pages = document.getElementById('pdfPages'), info = document.getElementById('pdfInfo');
+  if (!box) return;
+  function failed() { info.textContent = ''; pages.innerHTML = '<div class="vt-pdf-wait">The document could not be opened here. Refresh the page to try again.</div>'; }
+  if (!window.pdfjsLib) { failed(); return; }
+  pdfjsLib.GlobalWorkerOptions.workerSrc = "{% static 'vendor/pdfjs/pdf.worker.min.js' %}";
+  var doc = null, zoom = 1, drawing = 0;
+  async function render() {
+    var mine = ++drawing;
+    pages.innerHTML = '';
+    var width = Math.min(pages.clientWidth - 28, 1000) * zoom, ratio = window.devicePixelRatio || 1;
+    for (var n = 1; n <= doc.numPages && mine === drawing; n++) {
+      var page = await doc.getPage(n), base = page.getViewport({scale: 1});
+      var vp = page.getViewport({scale: (width / base.width) * ratio});
+      var c = document.createElement('canvas'); c.width = vp.width; c.height = vp.height;
+      c.style.width = (vp.width / ratio) + 'px'; c.setAttribute('aria-label', 'Page ' + n);
+      if (mine !== drawing) return;
+      pages.appendChild(c);
+      await page.render({canvasContext: c.getContext('2d'), viewport: vp}).promise;
+    }
+  }
+  pdfjsLib.getDocument({url: box.dataset.src, withCredentials: true}).promise.then(function (d) {
+    doc = d; info.textContent = d.numPages + ' page' + (d.numPages === 1 ? '' : 's');
+    return render();
+  }).catch(failed);
+  document.getElementById('pdfIn').addEventListener('click', function () { if (doc && zoom < 2.5) { zoom += .25; render(); } });
+  document.getElementById('pdfOut').addEventListener('click', function () { if (doc && zoom > .5) { zoom -= .25; render(); } });
+})();
+</script>
+{% endif %}
 {% endblock %}

@@ -7,7 +7,12 @@ Who may do what in the Learning Vault.
     edits and removes materials, and opens every class.
   * Heads of department and the school's heads open every class.
   * Teachers open the classes they teach (Subject Allocation) and their form
-    classes: every subject of those classes, their own subjects first.
+    classes: every subject of those classes, their own subjects first. They
+    add materials for those classes (the subjects they teach there, or any
+    subject of their form class) and edit or remove what they added.
+  * Only the school's super administrator downloads a material. Everyone else
+    views it in the page (PDFs page by page, Word and PowerPoint in an online
+    viewer, videos and audio in the player), without a download button.
 """
 from users.models import Class, Staff, StaffSubjectClass
 
@@ -79,3 +84,42 @@ def may_open_material(user, material):
     if ids is None:
         return True
     return material.classes.filter(pk__in=ids).exists()
+
+
+def may_download(user):
+    """The school's super administrator only."""
+    return bool(getattr(user, 'is_superuser', False))
+
+
+def upload_scope(user):
+    """Where this person may add materials: None for anywhere (the office), else {class id: the subject ids they
+    may add for in it, or None for any subject (their form class)}. Empty: they may not add."""
+    if may_manage(user):
+        return None
+    staff = staff_of(user)
+    if staff is None:
+        return {}
+    scope = {}
+    for cid, sid in StaffSubjectClass.objects.filter(staff=staff).values_list('school_class_id', 'subject_id'):
+        scope.setdefault(cid, set()).add(sid)
+    for cid in Class.objects.filter(form_teachers=staff).values_list('pk', flat=True):
+        scope[cid] = None
+    return scope
+
+
+def may_upload(user, school_class=None, subject=None):
+    """May they add materials at all (no class given), for this class, or for this subject in it?"""
+    scope = upload_scope(user)
+    if scope is None:
+        return True
+    if school_class is None:
+        return bool(scope)
+    if school_class.pk not in scope:
+        return False
+    allowed = scope[school_class.pk]
+    return subject is None or allowed is None or subject.pk in allowed
+
+
+def may_edit(user, material):
+    """The office edits and removes any material; a teacher only what they added."""
+    return may_manage(user) or (material.uploaded_by_id is not None and material.uploaded_by_id == user.pk)
