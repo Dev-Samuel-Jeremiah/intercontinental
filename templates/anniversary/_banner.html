@@ -1,6 +1,6 @@
 {% load static %}{% comment %}
 The 30th anniversary across the dashboards (dashboard/base.html): the top bar's "30 Years" badge (styled here) and
-this banner, until the person closes it on that device.
+this banner. Closing it hides it for the rest of the day on that device; it is back the next day.
 {% endcomment %}
 <section class="anniv-banner" id="annivBanner" hidden aria-label="{{ anniversary.title }}">
   <a class="ab-art" href="{% url 'anniversary' %}" tabindex="-1"><picture>
@@ -50,11 +50,12 @@ this banner, until the person closes it on that device.
 <script>
   (function () {
     var KEY = 'anniversary30-closed', box = document.getElementById('annivBanner');
-    try { if (localStorage.getItem(KEY)) return; } catch (e) {}
+    var d = new Date(), today = d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate();
+    try { if (localStorage.getItem(KEY) === today) return; } catch (e) {}
     box.hidden = false;
     document.getElementById('annivClose').addEventListener('click', function () {
       box.hidden = true;
-      try { localStorage.setItem(KEY, '1'); } catch (e) {}
+      try { localStorage.setItem(KEY, today); } catch (e) {}
     });
   })();
 </script>
