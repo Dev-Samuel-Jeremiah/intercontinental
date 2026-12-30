@@ -3,6 +3,14 @@
 {% block title %}Command Centre{% endblock %}
 {% block content %}
 {% include "dashboard/_dash.html" %}
+<style>
+  .sa-split{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:1.25rem;align-items:start;margin-top:1.25rem}
+  .sa-stack{display:grid;gap:1.25rem;align-content:start;min-width:0}
+  .sa-pair{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.25rem;align-items:stretch}
+  .sa-pair>.db-card{height:100%;display:flex;flex-direction:column}
+  .sa-pair>.db-card>.db-card-b{flex:1}
+  @media(max-width:1100px){.sa-split{grid-template-columns:1fr}}
+</style>
 <div class="db" style="--acc:#60a5fa;--acc2:#93c5fd;--accdim:rgba(96,165,250,.14);--accbd:rgba(96,165,250,.4)">
 
   <section class="db-hero">
@@ -38,7 +46,11 @@
     {% my_tasks_card %}
     {% birthdays_card %}
     {% include "dashboard/_attention.html" with items=ins.approvals %}
-    {% if not closed.platform %}<div class="db-card c8"><div class="db-card-h"><h3><i class="bi bi-heart-pulse"></i> System health</h3><a href="{% url 'security:platform' %}">Open →</a></div>
+  </div>
+  {# Two columns that each flow down on their own, so a long card on one side leaves no gap on the other #}
+  <div class="sa-split">
+    <div class="sa-stack">
+    {% if not closed.platform %}<div class="db-card"><div class="db-card-h"><h3><i class="bi bi-heart-pulse"></i> System health</h3><a href="{% url 'security:platform' %}">Open →</a></div>
       <div class="db-card-b" style="display:flex;gap:1.2rem;align-items:center;flex-wrap:wrap">
         <div class="db-ring" style="--p:{% if ins.health_counts %}{% widthratio ins.health_counts.ok ins.health|length 100 %}{% else %}0{% endif %};--c:{% if ins.health_counts.bad %}var(--red){% elif ins.health_counts.warn %}var(--amber){% else %}var(--green){% endif %}"><span><b>{{ ins.health_counts.ok|default:0 }}/{{ ins.health|length }}</b><small>checks fine</small></span></div>
         <div style="flex:1;min-width:240px">
@@ -47,7 +59,28 @@
           <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:.35rem .9rem">{% for c in ins.health %}<span style="font-size:.8rem;color:var(--white)" title="{{ c.detail }}"><i class="bi bi-{% if c.level == 'ok' %}check-circle-fill{% elif c.level == 'warn' %}exclamation-triangle-fill{% else %}x-octagon-fill{% endif %}" style="color:{% if c.level == 'ok' %}var(--green){% elif c.level == 'warn' %}var(--amber){% else %}var(--red){% endif %}"></i> {{ c.name }}</span>{% endfor %}</div>
         </div></div></div>
 {% endif %}
-    {% if not closed.security %}<div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-shield-lock"></i> Security</h3><a href="{% url 'security:overview' %}">Overview →</a></div>
+    <div class="sa-pair">
+    {% if not closed.ai %}<div class="db-card"><div class="db-card-h"><h3><i class="bi bi-cpu"></i> School intelligence</h3><a href="{% url 'schoolai:dashboard' %}">Open →</a></div>
+      <div class="db-card-b" style="display:flex;gap:1rem;align-items:center">
+        <div class="db-ring" style="--p:{{ ins.ai.progress|default:0 }}"><span><b>{{ ins.ai.progress|default:0 }}%</b><small>{{ ins.ai.label|default:"—" }}</small></span></div>
+        <div style="font-size:.82rem;color:var(--slate2);line-height:1.6">{{ ins.ai.stats.terms|default:0 }} terms remembered<br>{{ ins.ai.stats.knowledge|default:0 }} things it knows<br>
+          {% if ins.risk and not closed.risk %}<a href="{% url 'schoolai:students' %}?band=HIGH" style="color:var(--red);text-decoration:none"><b>{{ ins.risk.high }}</b> students at high risk</a>{% endif %}</div></div></div>
+{% endif %}
+    {% if not closed.sections %}<div class="db-card"><div class="db-card-h"><h3><i class="bi bi-diagram-3"></i> Sections</h3><a href="{% url 'platform_school:campuses' %}">Manage →</a></div>
+      <div class="db-card-b">{% if ins.sections %}<div class="db-bars">{% for s in ins.sections %}<div>
+        <div style="display:flex;justify-content:space-between;font-size:.84rem;color:var(--white);margin-bottom:.3rem"><b>{{ s.name }}</b><span class="hint">{{ s.students }} students</span></div>
+        <div class="db-hbar"><span class="hint">Attendance</span><span class="tr"><span class="green" style="width:{{ s.attendance|default:0 }}%"></span></span><em>{{ s.attendance|default:"—" }}{% if s.attendance is not None %}%{% endif %}</em></div>
+        <div class="db-hbar"><span class="hint">Fees paid</span><span class="tr"><span style="width:{{ s.fees|default:0 }}%"></span></span><em>{{ s.fees|default:"—" }}{% if s.fees is not None %}%{% endif %}</em></div></div>{% endfor %}</div>
+      {% else %}<p class="hint" style="margin:0">No sections set up. <a href="{% url 'platform_school:campuses' %}" style="color:var(--acc2)">Add Nursery &amp; Primary, Secondary…</a></p>{% endif %}</div></div>
+{% endif %}
+    </div>
+    {% if not closed.activity %}<div class="db-card"><div class="db-card-h"><h3><i class="bi bi-activity"></i> Live activity</h3><a href="{% url 'analytics:activity' %}">All →</a></div>
+      {% for a in ins.activity %}<div class="db-row"><span class="ico"><i class="bi {{ a.icon }}"></i></span><div class="t"><b>{{ a.text }}</b></div><span class="end">{{ a.when|timesince }} ago</span></div>
+      {% empty %}<div class="db-empty"><i class="bi bi-activity"></i>Quiet for now.</div>{% endfor %}</div>
+{% endif %}
+    </div>
+    <div class="sa-stack">
+    {% if not closed.security %}<div class="db-card"><div class="db-card-h"><h3><i class="bi bi-shield-lock"></i> Security</h3><a href="{% url 'security:overview' %}">Overview →</a></div>
       <div class="db-card-b" style="display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;text-align:center">
         <div><b style="font-size:1.4rem;color:{% if ins.security.failed_24h %}var(--amber){% else %}var(--white){% endif %}">{{ ins.security.failed_24h|default:0 }}</b><div class="hint" style="font-size:.7rem">failed sign-ins 24h</div></div>
         <div><b style="font-size:1.4rem;color:{% if ins.security.denied_7d %}var(--red){% else %}var(--white){% endif %}">{{ ins.security.denied_7d|default:0 }}</b><div class="hint" style="font-size:.7rem">access refused 7d</div></div>
@@ -56,28 +89,12 @@
         <div class="t"><b>{{ e.summary|truncatechars:70 }}</b><span>{{ e.username|default:"System" }} · {{ e.at|timesince }} ago</span></div></div>{% empty %}<div class="db-empty">Nothing notable recorded.</div>{% endfor %}</div>
 
 {% endif %}
-    {% if not closed.ai %}<div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-cpu"></i> School intelligence</h3><a href="{% url 'schoolai:dashboard' %}">Open →</a></div>
-      <div class="db-card-b" style="display:flex;gap:1rem;align-items:center">
-        <div class="db-ring" style="--p:{{ ins.ai.progress|default:0 }}"><span><b>{{ ins.ai.progress|default:0 }}%</b><small>{{ ins.ai.label|default:"—" }}</small></span></div>
-        <div style="font-size:.82rem;color:var(--slate2);line-height:1.6">{{ ins.ai.stats.terms|default:0 }} terms remembered<br>{{ ins.ai.stats.knowledge|default:0 }} things it knows<br>
-          {% if ins.risk and not closed.risk %}<a href="{% url 'schoolai:students' %}?band=HIGH" style="color:var(--red);text-decoration:none"><b>{{ ins.risk.high }}</b> students at high risk</a>{% endif %}</div></div></div>
-{% endif %}
-    {% if not closed.sections %}<div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-diagram-3"></i> Sections</h3><a href="{% url 'platform_school:campuses' %}">Manage →</a></div>
-      <div class="db-card-b">{% if ins.sections %}<div class="db-bars">{% for s in ins.sections %}<div>
-        <div style="display:flex;justify-content:space-between;font-size:.84rem;color:var(--white);margin-bottom:.3rem"><b>{{ s.name }}</b><span class="hint">{{ s.students }} students</span></div>
-        <div class="db-hbar"><span class="hint">Attendance</span><span class="tr"><span class="green" style="width:{{ s.attendance|default:0 }}%"></span></span><em>{{ s.attendance|default:"—" }}{% if s.attendance is not None %}%{% endif %}</em></div>
-        <div class="db-hbar"><span class="hint">Fees paid</span><span class="tr"><span style="width:{{ s.fees|default:0 }}%"></span></span><em>{{ s.fees|default:"—" }}{% if s.fees is not None %}%{% endif %}</em></div></div>{% endfor %}</div>
-      {% else %}<p class="hint" style="margin:0">No sections set up. <a href="{% url 'platform_school:campuses' %}" style="color:var(--acc2)">Add Nursery &amp; Primary, Secondary…</a></p>{% endif %}</div></div>
-{% endif %}
-    {% if not closed.activity %}<div class="db-card c8"><div class="db-card-h"><h3><i class="bi bi-activity"></i> Live activity</h3><a href="{% url 'analytics:activity' %}">All →</a></div>
-      {% for a in ins.activity %}<div class="db-row"><span class="ico"><i class="bi {{ a.icon }}"></i></span><div class="t"><b>{{ a.text }}</b></div><span class="end">{{ a.when|timesince }} ago</span></div>
-      {% empty %}<div class="db-empty"><i class="bi bi-activity"></i>Quiet for now.</div>{% endfor %}</div>
-{% endif %}
-    <div class="db-card c4"><div class="db-card-h"><h3><i class="bi bi-clipboard-x"></i> Registers not taken today</h3></div>
+    <div class="db-card"><div class="db-card-h"><h3><i class="bi bi-clipboard-x"></i> Registers not taken today</h3></div>
       {% for c in ins.attendance.unmarked|slice:":8" %}<div class="db-row"><span class="ico amber"><i class="bi bi-easel2"></i></span><div class="t"><b>{{ c.name }}</b></div></div>
       {% empty %}<div class="db-empty"><i class="bi bi-check2-circle"></i>Every class has its register.</div>{% endfor %}
       <div class="db-card-h" style="border-top:1px solid var(--rim)"><h3><i class="bi bi-person-plus"></i> Newest students</h3>{% if not closed.students %}<a href="{% url 'users:all_students' %}">All →</a>{% endif %}</div>
       {% for s in recent_students %}<a class="db-row"{% if not closed.students %} href="{% url 'users:student_profile' s.id %}"{% endif %}><span class="ico blue"><i class="bi bi-person"></i></span><div class="t"><b>{{ s.full_name }}</b><span>{{ s.class_assigned.name|default:"No class" }}</span></div></a>{% empty %}<div class="db-empty">No students yet.</div>{% endfor %}</div>
+    </div>
   </div>
 </div>
 {% endblock %}
