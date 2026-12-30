@@ -530,8 +530,15 @@ class TopUpRequest(TenantModelMixin, models.Model):
     amount        = models.DecimalField(max_digits=14, decimal_places=2)
     method        = models.CharField(max_length=20, choices=METHOD_CHOICES,
                                      default='CASH')
-    payment_proof = models.ImageField(upload_to='topup_proofs/', storage=signed_storage, blank=True, null=True)
+    payment_proof = models.FileField(upload_to='topup_proofs/', storage=signed_storage, blank=True, null=True)
     reference     = models.CharField(max_length=100, blank=True)
+    # A school-fees bank transfer the parent reported: once the office confirms the money arrived, it pays this
+    # child's unpaid fees from the family wallet (what is left stays in the wallet).
+    for_fees      = models.BooleanField(default=False)
+    student       = models.ForeignKey('users.Student', on_delete=models.SET_NULL, null=True, blank=True,
+                                      related_name='fee_transfers')
+    payer_name    = models.CharField(max_length=120, blank=True)
+    paid_on       = models.DateField(null=True, blank=True)
     status        = models.CharField(max_length=10, choices=STATUS_CHOICES,
                                      default='PENDING')
     requested_at  = models.DateTimeField(default=timezone.now)

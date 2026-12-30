@@ -8,6 +8,7 @@ urlpatterns = [
     # Parent
     path("wallet/",                           views.parent_wallet,          name="parent_wallet"),
     path("wallet/topup/",                     views.request_topup,          name="request_topup"),
+    path("wallet/fees-paid/",                 views.fee_transfer,           name="fee_transfer"),
     path("wallet/pay-fee/",                   views.pay_fee,                name="pay_fee"),
     path("wallet/buy/",                       views.buy_item,               name="buy_item"),
     path("wallet/submit-payment/",            views.submit_payment,         name="submit_payment"),

@@ -265,6 +265,9 @@ def topup_approved_notify(sender, instance, **kwargs):
         return
 
     try:
+        if getattr(instance, 'for_fees', False) and instance.student_id:
+            _fee_transfer_confirmed(instance)
+            return
         student      = instance.wallet.student
         parent_email = student.parent_email
         parent_phone = student.parent_phone
@@ -295,3 +298,26 @@ def topup_approved_notify(sender, instance, **kwargs):
 
     except Exception as e:
         logger.error(f"[SIGNAL] topup_approved_notify failed: {e}")
+
+
+def _fee_transfer_confirmed(topup):
+    """A school-fees bank transfer the school confirmed: say what it paid."""
+    from django.utils.html import escape
+    student = topup.student
+    name = escape(student.parent_name or 'Parent/Guardian')
+    if student.parent_email:
+        html = _html_wrap(student=student, body_html=f"""
+            <p>Dear {name},</p>
+            <p>The school has received your bank transfer of <strong>₦{topup.amount:,.2f}</strong>
+            for <strong>{escape(student.full_name)}</strong>'s school fees.</p>
+            <div style="background:#f0fdf4;border-left:4px solid #16a34a;padding:14px;border-radius:0 8px 8px 0;margin:16px 0;">
+                {escape(topup.note)}
+            </div>
+            <p>You can see the receipts in the parent portal under Wallet &amp; fees.</p>
+            <p>Regards,<br><strong>{escape(_school_name(student))} Finance Office</strong></p>
+        """)
+        _safe_email(student.parent_email,
+                    f"{_school_name(student)}: School fees received — ₦{topup.amount:,.2f}", html, student)
+    if student.parent_phone:
+        _safe_sms(student.parent_phone, f"{_school_name(student)}: We received your transfer of NGN{topup.amount:,.2f} "
+                                        f"for {student.full_name}'s school fees. {topup.note}"[:300])

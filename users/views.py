@@ -490,6 +490,11 @@ def parent_dashboard(request):
  
     from dashboard import insights
     children = list(students.select_related('class_assigned').order_by('id'))
+    from finance.models import TopUpRequest                      # school fees by bank transfer
+    from finance.services.fee_transfer import school_account
+    context["school_account"] = school_account(request.tenant)
+    context["fee_transfers"] = list(TopUpRequest.objects.filter(for_fees=True, student__in=children)
+                                    .select_related('student').order_by('-requested_at')[:3])
     context.update(ins=insights.parent(request, children, student, active_term), greeting=insights.greeting(),
                    children=children)
     return render(request, "parents/dashboard.html", context)

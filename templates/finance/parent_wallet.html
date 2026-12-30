@@ -689,6 +689,9 @@ body, .wallet-wrap * {
       <button class="btn-champ" onclick="document.getElementById('topupModal').classList.add('active')">
         <i class="bi bi-plus-circle-fill"></i> Fund Wallet
       </button>
+      <a href="{% url 'finance:fee_transfer' %}?child={{ student.id }}" class="btn-ghost">
+        <i class="bi bi-bank"></i> Paid by transfer
+      </a>
       <a href="{% url 'finance:transaction_history' %}" class="btn-ghost">
         <i class="bi bi-clock-history"></i> History
       </a>
@@ -785,6 +788,23 @@ body, .wallet-wrap * {
         {% endfor %}
       </tbody>
     </table>
+  </div>
+</div>
+{% endif %}
+
+<!-- School fees by bank transfer -->
+{% if school_account %}
+<div class="panel" style="animation-delay:.22s;margin-bottom:1.5rem">
+  <div class="panel-header">
+    <div class="panel-title-group">
+      <div class="icon-badge ib-amber"><i class="bi bi-bank"></i></div>
+      <h3 class="panel-title">Pay school fees by bank transfer</h3>
+    </div>
+    <a href="{% url 'finance:fee_transfer' %}?child={{ student.id }}" class="btn-champ" style="text-decoration:none"><i class="bi bi-check2-circle"></i> I have paid</a>
+  </div>
+  <div class="panel-body">
+    <p style="font-size:.82rem;color:var(--slate);">Transfer into the school's account, then tap <b>I have paid</b>. When the school confirms the money arrived, {{ student.full_name }}'s fees show as paid.</p>
+    {% include "finance/_school_account.html" with account=school_account narration=student.admission_number %}
   </div>
 </div>
 {% endif %}
@@ -1169,7 +1189,7 @@ body, .wallet-wrap * {
   <div class="panel-header">
     <div class="panel-title-group">
       <div class="icon-badge ib-amber"><i class="bi bi-hourglass-split"></i></div>
-      <h3 class="panel-title">Pending Top-Up Requests</h3>
+      <h3 class="panel-title">Top-ups and transfers</h3>
     </div>
   </div>
   <div style="overflow-x:auto;">
@@ -1182,7 +1202,7 @@ body, .wallet-wrap * {
         <tr>
           <td style="color:var(--slate);">{{ t.requested_at|date:"d M Y" }}</td>
           <td style="color:var(--green);font-weight:700;">₦{{ t.amount|floatformat:2 }}</td>
-          <td style="color:var(--slate2);">{{ t.get_method_display }}</td>
+          <td style="color:var(--slate2);">{% if t.for_fees %}School fees{% if t.student %} · {{ t.student.full_name }}{% endif %}{% else %}{{ t.get_method_display }}{% endif %}</td>
           <td>
             {% if t.status == 'PENDING' %}<span class="badge badge-amber">Pending</span>
             {% elif t.status == 'APPROVED' %}<span class="badge badge-green">Approved</span>
@@ -1237,7 +1257,8 @@ body, .wallet-wrap * {
       </div>
       <div class="bank-box">
         <strong><i class="bi bi-bank"></i> Paying by bank transfer?</strong><br>
-        Pay only into {{ tenant.name }}'s official bank account — contact the school office to confirm the account details.<br>
+        {% if school_account %}Pay only into {{ school_account.account_name }}, {{ school_account.bank_name }} · {{ school_account.account_number }}.
+        Paying school fees? <a href="{% url 'finance:fee_transfer' %}?child={{ student.id }}">Tell us here</a> instead, and the fees are paid as soon as the school confirms it.{% else %}Pay only into {{ tenant.name }}'s official bank account — contact the school office to confirm the account details.{% endif %}<br>
         Use your child's admission number as narration.
       </div>
       <button type="submit" class="btn-submit">

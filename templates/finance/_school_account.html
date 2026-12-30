@@ -1,0 +1,28 @@
+{% comment %}The school's bank account for school fees (Admission settings). account; narration: what to write as the transfer's narration (the child's admission number).{% endcomment %}
+<div class="sa-bank">
+  <div class="sa-row"><span>Bank</span><b>{{ account.bank_name }}</b></div>
+  <div class="sa-row"><span>Account name</span><b>{{ account.account_name }}</b></div>
+  <div class="sa-row"><span>Account number</span>
+    <b class="sa-no">{{ account.account_number }} <button type="button" class="sa-copy" data-copy="{{ account.account_number }}" aria-label="Copy the account number"><i class="bi bi-clipboard"></i> Copy</button></b></div>
+  {% if narration %}<div class="sa-row"><span>Narration</span>
+    <b class="sa-no">{{ narration }} <button type="button" class="sa-copy" data-copy="{{ narration }}" aria-label="Copy the narration"><i class="bi bi-clipboard"></i> Copy</button></b></div>{% endif %}
+</div>
+{% if account.transfer_note %}<p class="sa-note">{{ account.transfer_note }}</p>{% endif %}
+<style>
+  .sa-bank{display:grid;gap:1px;border:1px solid var(--rim,rgba(255,255,255,.1));border-radius:14px;overflow:hidden;margin:.6rem 0 0}
+  .sa-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.55rem .85rem;background:rgba(255,255,255,.03)}
+  .sa-row span{color:var(--slate,#94a3b8);font-size:.78rem}
+  .sa-row b{color:var(--white,#fff);font-weight:600;text-align:right}
+  .sa-no{display:inline-flex;align-items:center;gap:.5rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.05em}
+  .sa-copy{font:inherit;font-family:inherit;letter-spacing:0;font-size:.7rem;padding:.18rem .5rem;border-radius:99px;border:1px solid var(--rim2,rgba(255,255,255,.2));background:none;color:var(--slate2,#cbd5e1);cursor:pointer}
+  .sa-note{font-size:.78rem;color:var(--slate,#94a3b8);margin:.55rem 0 0}
+</style>
+<script>
+  document.querySelectorAll('.sa-copy:not([data-ready])').forEach(function (b) {
+    b.dataset.ready = '1';
+    b.addEventListener('click', function () {
+      var done = function () { b.innerHTML = '<i class="bi bi-check2"></i> Copied'; setTimeout(function () { b.innerHTML = '<i class="bi bi-clipboard"></i> Copy'; }, 1800); };
+      if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done, done); else done();
+    });
+  });
+</script>

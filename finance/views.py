@@ -11,6 +11,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import F, Q, Sum
 from django.http import FileResponse, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -252,7 +253,9 @@ def parent_wallet(request):
         if f.attachment and f.attachment.name not in [d.name for d in nt_docs]:
             nt_docs.append(f.attachment)
 
+    from finance.services.fee_transfer import school_account
     return render(request, "finance/parent_wallet.html", dict(
+        school_account=school_account(request.tenant),
         next_term=nt, next_fees=nt_fees, next_paid=nt_paid, next_docs=nt_docs,
         next_total=sum((f.amount for f in nt_fees if f.pk not in nt_paid), Decimal("0")),
         student=student,
@@ -353,6 +356,36 @@ def request_topup(request):
         payment_proof=request.FILES.get("payment_proof"), status="PENDING")
     messages.success(request, f"Top-up ₦{amount:,.2f} submitted.")
     return redirect("finance:parent_wallet")
+
+
+@login_required
+def fee_transfer(request):
+    """The parent paid school fees into the school's bank account and says so; the office confirms it."""
+    from finance.forms import FeeTransferForm
+    from finance.services import fee_transfer as ft
+    children = list(_get_all_children(request))
+    if not children:
+        messages.error(request, "No child is linked to this account. Contact the school office.")
+        return redirect("users:parent_dashboard")
+    wallet = _get_family_wallet(_get_all_children(request))
+    chosen = next((c for c in children if str(c.pk) == (request.GET.get("child") or "")), children[0])
+    if request.method == "POST":
+        form = FeeTransferForm(request.POST, request.FILES, children=children)
+        if form.is_valid():
+            child = form.cleaned_data["child"]
+            ft.claim(wallet, child, form.cleaned_data, form.cleaned_data.get("proof"))
+            messages.success(request, f"Thank you. The school will check its account and confirm your transfer of "
+                                      f"{ft.naira(form.cleaned_data['amount'])}; {child.full_name}'s fees then show "
+                                      f"as paid.")
+            return redirect(f"{request.path}?child={child.pk}")
+    else:
+        form = FeeTransferForm(children=children, initial={
+            "child": chosen.pk, "amount": ft.owing(chosen) or None, "paid_on": timezone.localdate(),
+            "payer_name": (getattr(chosen, "parent_name", "") or "")})
+    owed = [{"student": c, "owing": ft.owing(c)} for c in children]
+    return render(request, "finance/fee_transfer.html", dict(
+        form=form, account=ft.school_account(request.tenant), chosen=chosen, owed=owed,
+        claims=TopUpRequest.objects.filter(wallet=wallet, for_fees=True).select_related("student")[:10]))
 
 
 @login_required
@@ -566,7 +599,7 @@ def admin_finance_dashboard(request):
     from academics.models import Term as T
     term    = T.objects.filter(id=term_id).first() if term_id else active_term
     summary        = get_finance_summary(session, term)
-    pending_topups = TopUpRequest.objects.filter(status="PENDING").select_related("wallet__student")
+    pending_topups = TopUpRequest.objects.filter(status="PENDING").select_related("wallet__student", "student__class_assigned")
     pending_pmts   = Payment.objects.filter(status=Payment.PENDING).select_related("wallet__student")
     recent_txns    = Transaction.objects.select_related("wallet__student").order_by("-created_at")[:20]
     low_stock      = SchoolItem.objects.filter(is_active=True, stock_qty__lte=5)
@@ -606,6 +639,24 @@ def review_topup(request, topup_id):
     from django.db import transaction as dbt
     topup  = get_object_or_404(TopUpRequest, id=topup_id, status="PENDING")
     action = request.POST.get("action"); note = request.POST.get("note","").strip()
+    if topup.for_fees:                              # a school-fees transfer the parent reported
+        from finance.services import fee_transfer as ft
+        try:
+            if action == "approve":
+                paid, left = ft.confirm(topup, request.user, note)
+                messages.success(request, f"Transfer of {ft.naira(topup.amount)} confirmed. " + (
+                    f"Paid {len(paid)} fee{'s' if len(paid) != 1 else ''} for {topup.student.full_name}"
+                    if paid else f"No fee could be paid in full for {topup.student.full_name}") + (
+                    f"; {ft.naira(left)} kept in the family wallet." if left > 0 else "."))
+            elif action == "reject":
+                if not note:
+                    messages.error(request, "Say why, so the parent knows what to check.")
+                    return redirect(reverse("finance:admin_dashboard") + "#topups")
+                ft.not_received(topup, request.user, note)
+                messages.warning(request, f"Marked not received. {topup.student.full_name}'s family has been told.")
+        except ValueError as problem:
+            messages.error(request, str(problem))
+        return redirect(reverse("finance:admin_dashboard") + "#topups")
     if action == "approve":
         with dbt.atomic():
             wallet = topup.wallet

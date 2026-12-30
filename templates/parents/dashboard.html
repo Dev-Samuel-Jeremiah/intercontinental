@@ -53,6 +53,26 @@
         {% if c.average is not None %}<span class="db-tag acc">avg {{ c.average }}</span>{% endif %}
         {% if c.fees.balance %}<span class="db-tag red">₦{{ c.fees.balance|floatformat:"0g" }} owing</span>{% elif c.fees.due %}<span class="db-tag green">Fees paid</span>{% endif %}{% if c.student.linked_records.exists %}<span class="db-tag acc"><i class="bi bi-diagram-2"></i> {{ c.student.linked_records.count|add:1 }} sections</span>{% endif %}</div></div></a>{% endif %}{% endfor %}</div>
 
+  {% if school_account or fee_transfers %}<section class="pf-bank">
+    <div class="pf-bank-h"><span class="ic"><i class="bi bi-bank"></i></span>
+      <div><b>Pay school fees by bank transfer</b><small>Transfer into the school's account, then tap <em>I have paid</em>. The school confirms it and the fees show as paid.</small></div>
+      <a class="db-btn pri" href="{% url 'finance:fee_transfer' %}{% if student %}?child={{ student.id }}{% endif %}"><i class="bi bi-check2-circle"></i> I have paid</a></div>
+    {% if school_account %}{% include "finance/_school_account.html" with account=school_account narration=student.admission_number %}{% endif %}
+    {% for t in fee_transfers %}<div class="pf-bank-st {% if t.status == 'PENDING' %}amber{% elif t.status == 'APPROVED' %}green{% else %}red{% endif %}">
+      <i class="bi {% if t.status == 'PENDING' %}bi-hourglass-split{% elif t.status == 'APPROVED' %}bi-check-circle-fill{% else %}bi-x-circle-fill{% endif %}"></i>
+      <span>₦{{ t.amount|floatformat:"0g" }} for {{ t.student.full_name }}, sent {{ t.paid_on|date:"j M" }}: {% if t.status == 'PENDING' %}the school is checking its account.{% elif t.status == 'APPROVED' %}received. {{ t.note }}{% else %}not received. {{ t.note }}{% endif %}</span></div>{% endfor %}
+  </section>
+  <style>
+    .pf-bank{border:1px solid var(--accbd);background:var(--accdim);border-radius:18px;padding:1rem 1.1rem;margin:0 0 1.1rem}
+    .pf-bank-h{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}
+    .pf-bank-h>div{flex:1;min-width:14rem}
+    .pf-bank-h b{display:block;color:var(--white)}
+    .pf-bank-h small{color:var(--slate2);font-size:.8rem}
+    .pf-bank-h .ic{width:2.4rem;height:2.4rem;border-radius:12px;display:grid;place-items:center;background:var(--accdim);color:var(--acc2);font-size:1.15rem}
+    .pf-bank-st{display:flex;gap:.55rem;align-items:flex-start;margin-top:.6rem;font-size:.82rem;padding:.5rem .7rem;border-radius:10px;background:rgba(255,255,255,.03)}
+    .pf-bank-st.amber i{color:var(--amber)}.pf-bank-st.green i{color:var(--green)}.pf-bank-st.red i{color:var(--red)}
+  </style>{% endif %}
+
   <div class="db-kpis">
     <div class="db-kpi"><span class="ic"><i class="bi bi-calendar-check-fill"></i></span><div class="v">{% if ins.att.rate is not None %}{{ ins.att.rate }}%{% else %}—{% endif %}</div><div class="l">Attendance this term</div><div class="s">{{ ins.att.absent|default:0 }} day{{ ins.att.absent|pluralize }} absent · <a href="{% url 'users:parent_absences' %}" style="color:var(--acc2)">explain an absence</a></div></div>
     <div class="db-kpi"><span class="ic"><i class="bi bi-graph-up-arrow"></i></span><div class="v">{% with t=ins.trend|last %}{% if t %}{{ t.average }}{% else %}—{% endif %}{% endwith %}</div><div class="l">Latest average</div><div class="s">{% with t=ins.trend|last %}{% if t %}{{ t.label }}{% else %}no results yet{% endif %}{% endwith %}</div></div>

@@ -649,7 +649,10 @@ GUIDES = [
           steps=['Open [[finance:parent_wallet]].', 'Click **Fund Wallet** and pay online, or upload proof of a bank '
                  'payment (the bursary confirms it).',
                  'Under **Unpaid Fees**, click **Pay** on each fee. Receipts are in the history.'],
-          tips=['One wallet serves all your children at the school.']),
+          tips=['One wallet serves all your children at the school.',
+                "Paying by bank transfer? The school's account is on your dashboard. Transfer, then tap "
+                '**I have paid** there (or **Paid by transfer** in the wallet) with the transfer\'s details. When the school '
+                'confirms the money arrived, the fees show as paid; anything over stays in the wallet.']),
     Guide('parent_online_class', 'Join an online class for parents', ['classroom:family_meetings'],
           ask=['join meeting', 'online class', 'google meet', 'pta meeting online'],
           who=('parent',), owner='the school office',

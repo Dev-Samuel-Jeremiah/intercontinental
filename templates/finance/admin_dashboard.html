@@ -843,7 +843,7 @@ textarea:focus{
                         <i class="bi bi-wallet2"></i>
                     </div>
 
-                    <h3>Pending Top-Ups</h3>
+                    <h3 id="topups" style="scroll-margin-top:90px">Pending Top-Ups &amp; Fee Transfers</h3>
                 </div>
 
                 <span class="badge-lux badge-teal">
@@ -861,6 +861,20 @@ textarea:focus{
                     <div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;">
 
                         <div>
+                            {% if t.for_fees %}
+                            <div style="font-weight:600;">
+                                {{ t.student.full_name|default:t.wallet.student.full_name }}
+                                <span class="badge-lux badge-teal" style="margin-left:6px;">School fees · bank transfer</span>
+                            </div>
+
+                            <div class="student-meta">
+                                {{ t.student.admission_number }}{% if t.student.class_assigned %} · {{ t.student.class_assigned.name }}{% endif %}
+                            </div>
+
+                            <div class="student-meta">
+                                Paid {{ t.paid_on|date:"d M Y" }} from <b>{{ t.payer_name }}</b> · reported {{ t.requested_at|date:"d M, H:i" }}
+                            </div>
+                            {% else %}
                             <div style="font-weight:600;">
                                 {{ t.wallet.student.full_name }}
                             </div>
@@ -869,6 +883,7 @@ textarea:focus{
                                 {{ t.wallet.student.admission_number }}
                                 · {{ t.get_method_display }}
                             </div>
+                            {% endif %}
 
                             {% if t.reference %}
                             <div class="student-meta">
@@ -889,20 +904,37 @@ textarea:focus{
                             {% csrf_token %}
                             <input type="hidden" name="action" value="approve">
 
+                            {% if t.for_fees %}
+                            <button type="submit" class="btn-lux btn-green" title="The money is in the school's account: it pays {{ t.student.full_name }}'s unpaid fees; the rest stays in the family wallet"
+                                    onclick="return confirm('Confirm ₦{{ t.amount|floatformat:2 }} is in the school\'s account? It pays the fees at once.')">
+                                <i class="bi bi-check-lg"></i>
+                                Money received: pay the fees
+                            </button>
+                            {% else %}
                             <button type="submit" class="btn-lux btn-green">
                                 <i class="bi bi-check-lg"></i>
                                 Approve
                             </button>
+                            {% endif %}
                         </form>
 
-                        <form method="POST" action="{% url 'finance:review_topup' t.id %}">
+                        <form method="POST" action="{% url 'finance:review_topup' t.id %}" style="display:flex;gap:6px;flex-wrap:wrap;">
                             {% csrf_token %}
                             <input type="hidden" name="action" value="reject">
 
+                            {% if t.for_fees %}
+                            <input type="text" name="note" required maxlength="300" placeholder="Why? (the parent sees this)"
+                                   style="padding:.45rem .7rem;border-radius:10px;border:1px solid var(--rim2);background:var(--surface);color:var(--white);font-size:.8rem;min-width:210px;">
+                            <button type="submit" class="btn-lux btn-red">
+                                <i class="bi bi-x-lg"></i>
+                                Not received
+                            </button>
+                            {% else %}
                             <button type="submit" class="btn-lux btn-red">
                                 <i class="bi bi-x-lg"></i>
                                 Reject
                             </button>
+                            {% endif %}
                         </form>
 
                         {% if t.payment_proof %}
