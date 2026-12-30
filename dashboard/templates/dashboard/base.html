@@ -43,7 +43,7 @@
     </div>
     <div class="brand-text">
       <div class="brand-name">{{ tenant.name }}</div>
-      <div class="brand-sub">{{ brand.brand_name|default:"School Portal" }}</div>
+      <div class="brand-sub">{% if brand.brand_name %}{{ brand.brand_name }}{% elif anniversary %}<span class="anniv-sub">Est. {{ anniversary.since }} · {{ anniversary.years }} years</span>{% else %}School Portal{% endif %}</div>
     </div>
   </div>
 
@@ -1922,6 +1922,10 @@
       <button type="button" class="cmd-trigger" id="cmdTrigger" aria-label="Search pages">
         <i class="bi bi-search"></i><span>Jump to a page…</span><kbd id="cmdKey">Ctrl K</kbd>
       </button>
+      {% if anniversary %}
+      <a class="anniv-pill" href="{% url 'anniversary' %}" title="{{ anniversary.title }}" aria-label="{{ anniversary.title }}">
+        <img src="{% static 'images/anniversary/30-dark-240.webp' %}" width="44" height="31" alt=""><span>30 Years</span></a>
+      {% endif %}
       {% if active_term %}
       <span class="topbar-pill"><span class="dot"></span>{{ active_term.name }}</span>
       {% endif %}
@@ -2000,6 +2004,7 @@
     </div>
     {% endif %}
 
+    {% if anniversary %}{% include "anniversary/_banner.html" %}{% endif %}
     {% include "users/_enrolment_switch.html" %}
     {% block content %}{% endblock %}
   </main>

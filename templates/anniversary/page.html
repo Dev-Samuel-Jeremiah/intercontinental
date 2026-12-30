@@ -1,0 +1,140 @@
+{% load static %}<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#081a3a">
+<title>{{ anniversary.title }} | {{ tenant.name|default:"Intercontinental Group of Schools" }}</title>
+<meta name="description" content="{{ anniversary.caption }}">
+<meta property="og:type" content="website">
+<meta property="og:title" content="{{ anniversary.title }} · {{ tenant.name|default:'Intercontinental Group of Schools' }}">
+<meta property="og:description" content="{{ anniversary.caption }}">
+<meta property="og:url" content="{{ share_url }}">
+<meta property="og:image" content="{{ share_image }}">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="30th Anniversary, {{ anniversary.since }} to {{ anniversary.to }}: First Among Equals">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="{% static 'images/logo.png' %}" type="image/png">
+{% include "_public_3d.html" %}
+<style>
+  main.an{display:block;padding:0 clamp(16px,4vw,40px) 40px}
+  .an-wrap{max-width:1140px;margin:0 auto}
+  .an-hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(1.5rem,4vw,3.5rem);align-items:center;padding:clamp(1rem,4vw,3rem) 0 2.5rem}
+  @media (max-width:860px){.an-hero{grid-template-columns:1fr;text-align:center}.an-hero .an-pillars,.an-hero .an-ctas,.an-hero .an-share{justify-content:center}}
+  .an-art{position:relative}
+  .an-art::before{content:"";position:absolute;inset:8% 6%;border-radius:50%;background:radial-gradient(circle,rgba(244,210,31,.22),rgba(244,210,31,0) 65%);filter:blur(10px);z-index:-1}
+  .an-art img{width:100%;height:auto;display:block;filter:drop-shadow(0 22px 30px rgba(0,0,0,.55));animation:anFloat 7s ease-in-out infinite}
+  @keyframes anFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  .an-kicker{display:inline-flex;gap:.5rem;align-items:center;font-size:.78rem;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--champagne)}
+  .an-kicker::before{content:"";width:28px;height:1px;background:var(--champagne)}
+  .an h1{font-family:var(--serif);font-weight:600;font-size:clamp(2.5rem,6vw,4.3rem);line-height:1.02;margin:.6rem 0 1rem;text-shadow:0 3px 0 rgba(0,0,0,.35)}
+  .an h1 em{font-style:italic;color:var(--champagne-lt)}
+  .an-lead{font-size:1.08rem;color:var(--slate2);margin:0 0 1.4rem;max-width:36rem}
+  @media (max-width:860px){.an-lead{margin-left:auto;margin-right:auto}}
+  .an-pillars{display:flex;gap:.6rem;flex-wrap:wrap;margin:0 0 1.6rem}
+  .an-pillars span{display:inline-flex;gap:.5rem;align-items:center;padding:.55rem .9rem;border-radius:999px;font-size:.88rem;font-weight:600;
+    background:rgba(2,8,24,.35);box-shadow:inset 0 0 0 1px rgba(244,210,31,.28)}
+  .an-pillars i{color:var(--champagne)}
+  .an-ctas{display:flex;gap:.7rem;flex-wrap:wrap}
+  .an-ctas .btn.pri{width:auto}
+  .an-share{display:flex;gap:.5rem;flex-wrap:wrap;align-items:center;margin-top:1.4rem;font-size:.84rem;color:var(--slate)}
+  .an-share a,.an-share button{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-size:1.05rem;color:var(--white);border:0;cursor:pointer;
+    background:rgba(255,255,255,.07);box-shadow:inset 0 0 0 1px rgba(255,255,255,.1)}
+  .an-share a:hover,.an-share button:hover{background:rgba(244,210,31,.16);color:var(--champagne-lt)}
+  .an-line{border-radius:24px;background:var(--slab);box-shadow:var(--lift);padding:1.6rem clamp(1rem,3vw,2rem);margin:0 0 1.6rem}
+  .an-line h2,.an-nums h2{font-family:var(--serif);font-weight:600;font-size:1.7rem;margin:0 0 1.2rem;text-align:center}
+  .an-line h2 em,.an-nums h2 em{color:var(--champagne-lt)}
+  .an-ruler{position:relative;display:grid;grid-template-columns:repeat(4,1fr);gap:.5rem;text-align:center}
+  .an-ruler::before{content:"";position:absolute;left:12.5%;right:12.5%;top:21px;height:2px;background:linear-gradient(90deg,rgba(244,210,31,.3),var(--champagne))}
+  .an-ruler div{position:relative}
+  .an-ruler b{display:grid;place-items:center;width:44px;height:44px;margin:0 auto .6rem;border-radius:50%;font-size:.82rem;color:#0a1f44;background:var(--jelly);
+    box-shadow:inset 0 2px 1px rgba(255,255,255,.55),0 3px 0 var(--deep)}
+  .an-ruler div:last-child b{width:52px;height:52px;margin-top:-4px;font-size:.95rem}
+  .an-ruler strong{display:block;font-family:var(--serif);font-size:1.5rem;line-height:1}
+  .an-ruler small{color:var(--slate2);font-size:.8rem}
+  .an-nums{margin:0 0 1.6rem}
+  .an-nums .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:.9rem}
+  .an-nums .card{border-radius:20px;background:var(--slab);box-shadow:var(--lift);padding:1.2rem;text-align:center}
+  .an-nums .card b{display:block;font-family:var(--serif);font-size:2.3rem;line-height:1;color:var(--champagne-lt)}
+  .an-nums .card span{font-size:.86rem;color:var(--slate2)}
+  .an-quote{text-align:center;font-family:var(--serif);font-style:italic;font-size:clamp(1.3rem,3vw,1.8rem);color:var(--slate2);max-width:46rem;margin:2.2rem auto 0}
+  .an-quote b{color:var(--champagne-lt);font-weight:600}
+  @media (prefers-reduced-motion:reduce){.an-art img{animation:none}}
+</style>
+</head>
+<body style="--scene:url('{{ home.hero_image }}')">
+<div class="scene" aria-hidden="true"></div>
+
+<header class="bar">
+  <a class="brand" href="{% url 'users:home' %}">
+    <span class="jelly crest-sm"><img src="{% if tenant.logo %}{{ tenant.logo.url }}{% else %}{% static 'images/school-crest.png' %}{% endif %}" alt=""></span>
+    <b>{{ tenant.name|default:"Intercontinental Group of Schools" }}</b>
+  </a>
+  <a class="btn" href="{% url 'users:home' %}"><i class="bi bi-arrow-left"></i><span>The home page</span></a>
+</header>
+
+<main class="an">
+  <div class="an-wrap">
+    <section class="an-hero">
+      <div class="an-art">
+        <picture><source srcset="{% static 'images/anniversary/30-dark-960.webp' %} 960w, {% static 'images/anniversary/30-dark-480.webp' %} 480w" sizes="(max-width:860px) 90vw, 560px" type="image/webp">
+          <img src="{% static 'images/anniversary/30-dark-480.png' %}" width="960" height="684" alt="Intercontinental Group of Schools 30th Anniversary, {{ anniversary.since }} to {{ anniversary.to }}: First Among Equals"></picture>
+      </div>
+      <div>
+        <span class="an-kicker">{{ anniversary.since }} – {{ anniversary.to }}</span>
+        <h1>Celebrating <em>30 Years</em> of Excellence</h1>
+        <p class="an-lead">For three decades, {{ tenant.name|default:"Intercontinental Group of Schools" }} has been shaping minds, building character and inspiring greatness. <b>{{ anniversary.motto }}.</b></p>
+        <div class="an-pillars">{% for icon, label in anniversary.pillars %}<span><i class="bi bi-{{ icon }}"></i> {{ label }}</span>{% endfor %}</div>
+        <div class="an-ctas">
+          <a class="btn pri" href="{% url 'apply' %}"><i class="bi bi-pencil-square"></i> {% if admissions_open %}Apply for {{ admissions_open }}{% else %}Apply for admission{% endif %}</a>
+          <a class="btn" href="{% url 'users:home' %}#photos"><i class="bi bi-images"></i> Moments</a>
+        </div>
+        <div class="an-share" aria-label="Share the celebration">
+          <span>Share</span>
+          <a href="https://wa.me/?text={{ anniversary.caption|urlencode }}%20{{ share_url|urlencode }}" target="_blank" rel="noopener" aria-label="Share on WhatsApp" title="WhatsApp"><i class="bi bi-whatsapp"></i></a>
+          <a href="https://www.facebook.com/sharer/sharer.php?u={{ share_url|urlencode }}" target="_blank" rel="noopener" aria-label="Share on Facebook" title="Facebook"><i class="bi bi-facebook"></i></a>
+          <a href="https://twitter.com/intent/tweet?text={{ anniversary.title|urlencode }}&amp;url={{ share_url|urlencode }}" target="_blank" rel="noopener" aria-label="Share on X" title="X"><i class="bi bi-twitter-x"></i></a>
+          <a href="https://www.linkedin.com/sharing/share-offsite/?url={{ share_url|urlencode }}" target="_blank" rel="noopener" aria-label="Share on LinkedIn" title="LinkedIn"><i class="bi bi-linkedin"></i></a>
+          <button type="button" id="anCopy" data-url="{{ share_url }}" aria-label="Copy the link" title="Copy the link"><i class="bi bi-link-45deg"></i></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="an-line" aria-label="Thirty years">
+      <h2>Three decades, <em>one standard</em></h2>
+      <div class="an-ruler">
+        <div><b>1997</b><strong>Founded</strong><small>the first day</small></div>
+        <div><b>2007</b><strong>10 years</strong><small>a decade of learning</small></div>
+        <div><b>2017</b><strong>20 years</strong><small>two decades strong</small></div>
+        <div><b>2027</b><strong>30 years</strong><small>first among equals</small></div>
+      </div>
+    </section>
+
+    {% if stats %}
+    <section class="an-nums">
+      <h2>The school <em>today</em></h2>
+      <div class="grid">{% for n, label, note, plus in stats %}<div class="card"><b>{{ n }}{% if plus %}+{% endif %}</b><span>{{ label }}</span></div>{% endfor %}</div>
+    </section>
+    {% endif %}
+
+    <p class="an-quote">“{{ anniversary.caption }}”</p>
+  </div>
+</main>
+
+<footer class="legal">
+  <span>© {% now "Y" %} {{ tenant.name|default:"Intercontinental Group of Schools" }} · Est. {{ anniversary.since }}</span>
+  <span><a href="{% url 'privacy_notice' %}">Privacy notice</a></span>
+</footer>
+<script>
+  (function () {
+    var b = document.getElementById('anCopy');
+    if (!b) return;
+    b.addEventListener('click', function () {
+      var done = function () { b.innerHTML = '<i class="bi bi-check2"></i>'; setTimeout(function () { b.innerHTML = '<i class="bi bi-link-45deg"></i>'; }, 1800); };
+      if (navigator.share) { navigator.share({title: document.title, url: b.dataset.url}).catch(function () {}); return; }
+      if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.url).then(done, done); else done();
+    });
+  })();
+</script>
+</body>
+</html>

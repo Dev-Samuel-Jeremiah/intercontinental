@@ -123,6 +123,8 @@ def send_email(to_email: str, subject: str, html_body: str,
     from tenants.middleware import get_current_tenant
     from communications import connect
     connect.copy_email_to_whatsapp(get_current_tenant(), to_email, subject, html_body, student)
+    from lms_project.anniversary import with_band          # the 30th anniversary line at the foot
+    html_body = with_band(html_body)
 
     try:
         from_email = getattr(settings, 'DEFAULT_FROM_EMAIL',

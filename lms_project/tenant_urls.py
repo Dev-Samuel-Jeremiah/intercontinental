@@ -10,6 +10,7 @@ from django.conf import settings
 from django.conf.urls.static import static
 
 from admissions import views as admissions_views
+from lms_project import anniversary
 from lms_project.health import healthz
 from maintenance import views as maintenance_views
 from mobileapp import views as mobileapp_views
@@ -67,6 +68,7 @@ urlpatterns = [
     path('.well-known/security.txt', security_views.security_txt, name='security_txt'),
     path('hooks/', include('communications.hook_urls')),
     # Public application pages, kept at short URLs parents can be told over the phone
+    path('30-years/', anniversary.page, name='anniversary'),
     path('apply/', admissions_views.apply, name='apply'),
     path('apply/status/', admissions_views.check_status, name='apply_status'),
     path('apply/start/', admissions_views.apply_start, name='apply_start'),

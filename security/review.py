@@ -43,7 +43,7 @@ TEACHER_PAGES = {
     'users:my_profile', 'users:profile_update', 'users:user_logout', 'users:logout', 'users:change_password',
     'timetable:teacher_timetable', 'curriculum:homework',
     'security:me', 'security:verify', 'security:setup', 'security:backup_codes', 'security:serve',
-    'staffchat:api_unread', 'platform_school:help', 'signed_media', 'privacy_notice', 'healthz', 'users:home',
+    'staffchat:api_unread', 'platform_school:help', 'signed_media', 'privacy_notice', 'healthz', 'users:home', 'anniversary',
     # clock in by phone (camera and location; the demo teacher's own clock-ins only, see safety.views.phone_clock)
     'safety:phone_clock',
     # its own staff ID card

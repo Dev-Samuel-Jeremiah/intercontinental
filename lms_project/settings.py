@@ -167,6 +167,7 @@ TEMPLATES = [{
         'teaching.my_class.context',
         'users.enrolments.context',
         'security.review.context',
+        'lms_project.anniversary.context',
     ],
         'builtins': ['dashboard.templatetags.paging'],     # {% paginate %} / {% pager %} on every page
     },
@@ -387,6 +388,8 @@ APP_MIN_VERSION = config('APP_MIN_VERSION', default='1.0.0')
 APP_LATEST_VERSION = config('APP_LATEST_VERSION', default='1.0.0')
 APP_ANDROID_URL = config('APP_ANDROID_URL', default='')
 APP_IOS_URL = config('APP_IOS_URL', default='')
+# The school's 30th anniversary (lms_project/anniversary.py) shows across the portal until this day; empty turns it off
+ANNIVERSARY_UNTIL = config('ANNIVERSARY_UNTIL', default='2027-12-31')
 # The desktop app (desktop/): its installers are uploaded to this folder, which nginx serves at /downloads/
 # (desktop/scripts/publish.sh writes desktop.json there). Older desktop apps than DESKTOP_MIN_VERSION are
 # told the update is needed; any older than the newest published one are offered it.
