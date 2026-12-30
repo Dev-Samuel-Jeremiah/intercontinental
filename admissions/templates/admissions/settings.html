@@ -51,6 +51,20 @@
         <div><label>{{ form.rules_text.label }}</label>{{ form.rules_text }}
           <p style="font-size:.78rem;color:var(--slate);margin:.3rem 0 0">The parent reads these and ticks to accept them before submitting. They also print on Part II of the admission form.</p></div>
         <label style="display:flex;gap:.6rem;align-items:center;font-weight:500">{{ form.fee_not_refundable }} {{ form.fee_not_refundable.label }}</label>
+
+        <fieldset id="bank" style="border:1px solid var(--rim2);border-radius:14px;padding:.9rem 1rem 1rem;margin:.2rem 0 0;display:grid;gap:.9rem">
+          <legend style="padding:0 .4rem;font-size:.8rem;font-weight:700;color:var(--white)"><i class="bi bi-bank"></i> School bank account for the application fee</legend>
+          <p style="font-size:.78rem;color:var(--slate);margin:0">Parents see this account after applying, transfer the fee, then tap <b>I have paid</b> with the transfer's details. You confirm it on the application once the money is in the account. Leave these empty to stop taking transfers.</p>
+          {% for e in form.non_field_errors %}<p style="font-size:.8rem;color:var(--red);margin:0">{{ e }}</p>{% endfor %}
+          {% if not request.user.is_superuser %}<p style="font-size:.78rem;color:var(--amber);margin:0"><i class="bi bi-shield-lock"></i> Only the school's super administrator can change the bank account.</p>{% endif %}
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:.9rem">
+            <div><label>{{ form.bank_name.label }}</label>{{ form.bank_name }}{% for e in form.bank_name.errors %}<span style="font-size:.76rem;color:var(--red)">{{ e }}</span>{% endfor %}</div>
+            <div><label>{{ form.account_number.label }}</label>{{ form.account_number }}{% for e in form.account_number.errors %}<span style="font-size:.76rem;color:var(--red)">{{ e }}</span>{% endfor %}</div>
+          </div>
+          <div><label>{{ form.account_name.label }}</label>{{ form.account_name }}</div>
+          <div><label>{{ form.transfer_note.label }}</label>{{ form.transfer_note }}<span style="font-size:.76rem;color:var(--slate)">{{ form.transfer_note.help_text }}</span></div>
+          {% if settings_obj.takes_transfers %}<p style="font-size:.78rem;color:var(--green);margin:0"><i class="bi bi-check-circle-fill"></i> Parents can pay by transfer into {{ settings_obj.bank_name }} · {{ settings_obj.account_number }}.</p>{% endif %}
+        </fieldset>
         <div><button class="adm-btn adm-btn-gold" type="submit"><i class="bi bi-save"></i> Save settings</button></div>
       </form>
     </div>

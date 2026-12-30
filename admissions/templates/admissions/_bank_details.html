@@ -1,0 +1,29 @@
+{% comment %}The school's bank account for the application fee, with the amount and the narration to use. settings_obj, application.{% endcomment %}
+<div class="bank">
+  <div class="bank-row"><span>Bank</span><b>{{ settings_obj.bank_name }}</b></div>
+  <div class="bank-row"><span>Account name</span><b>{{ settings_obj.account_name }}</b></div>
+  <div class="bank-row"><span>Account number</span>
+    <b class="bank-no"><span id="acctNo">{{ settings_obj.account_number }}</span>
+      <button type="button" class="bank-copy" data-copy="{{ settings_obj.account_number }}" aria-label="Copy the account number"><i class="bi bi-clipboard"></i> Copy</button></b></div>
+  <div class="bank-row"><span>Amount</span><b>₦{{ application.fee_amount|floatformat:"0g" }}</b></div>
+  <div class="bank-row"><span>Narration</span>
+    <b class="bank-no">{{ application.reference }}
+      <button type="button" class="bank-copy" data-copy="{{ application.reference }}" aria-label="Copy the reference"><i class="bi bi-clipboard"></i> Copy</button></b></div>
+</div>
+{% if settings_obj.transfer_note %}<p class="help" style="margin-top:.7rem">{{ settings_obj.transfer_note }}</p>{% endif %}
+<style>
+  .bank{display:grid;gap:.1rem;margin-top:.4rem;border:1px solid var(--rim);border-radius:14px;overflow:hidden;text-align:left}
+  .bank-row{display:flex;justify-content:space-between;align-items:center;gap:1rem;padding:.6rem .9rem;background:rgba(255,255,255,.025)}
+  .bank-row span{color:var(--text-3);font-size:.8rem}
+  .bank-row b{color:var(--text);font-weight:600;text-align:right}
+  .bank-no{display:inline-flex;align-items:center;gap:.5rem;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;letter-spacing:.06em}
+  .bank-copy{font:inherit;font-family:inherit;letter-spacing:0;font-size:.72rem;padding:.2rem .55rem;border-radius:99px;border:1px solid var(--rim2);background:none;color:var(--text-2);cursor:pointer}
+</style>
+<script>
+  document.querySelectorAll('.bank-copy').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var done = function () { b.innerHTML = '<i class="bi bi-check2"></i> Copied'; setTimeout(function () { b.innerHTML = '<i class="bi bi-clipboard"></i> Copy'; }, 1800); };
+      if (navigator.clipboard) navigator.clipboard.writeText(b.dataset.copy).then(done); else done();
+    });
+  });
+</script>

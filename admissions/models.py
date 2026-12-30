@@ -70,7 +70,19 @@ class AdmissionSettings(TenantModelMixin, models.Model):
                                   help_text="Part II — the school's rules, one per line. The parent reads and accepts them.")
     fee_not_refundable = models.BooleanField(default=True, help_text='Say on the form that the registration fee is not refundable.')
 
+    # The school's bank account for the application fee: shown to the parent, who says when they have paid
+    bank_name = models.CharField(max_length=80, blank=True)
+    account_name = models.CharField(max_length=120, blank=True)
+    account_number = models.CharField(max_length=10, blank=True)
+    transfer_note = models.CharField(max_length=255, blank=True,
+                                     help_text='Shown with the account details, e.g. where to send the receipt.')
+
     objects = TenantManager()
+
+    @property
+    def takes_transfers(self):
+        """The school's bank account is filled in: parents may pay the application fee by transfer."""
+        return bool(self.bank_name and self.account_name and self.account_number)
 
     class Meta:
         verbose_name = 'Admission settings'
@@ -208,6 +220,23 @@ class Application(TenantModelMixin, models.Model):
     fee_paid = models.BooleanField(default=False)
     fee_reference = models.CharField(max_length=80, blank=True)
     fee_paid_at = models.DateTimeField(null=True, blank=True)
+
+    # The parent's word that they paid by bank transfer, until the school confirms it (or did not receive it)
+    TRANSFER_PENDING, TRANSFER_CONFIRMED, TRANSFER_NOT_RECEIVED = 'PENDING', 'CONFIRMED', 'NOT_RECEIVED'
+    TRANSFER_STATUSES = [(TRANSFER_PENDING, 'Awaiting confirmation'), (TRANSFER_CONFIRMED, 'Confirmed'),
+                         (TRANSFER_NOT_RECEIVED, 'Not received')]
+    transfer_status = models.CharField(max_length=12, choices=TRANSFER_STATUSES, blank=True, db_index=True)
+    transfer_payer = models.CharField('Paid by (account name)', max_length=160, blank=True)
+    transfer_amount = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
+    transfer_date = models.DateField(null=True, blank=True)
+    transfer_reference = models.CharField('Transfer reference / session ID', max_length=80, blank=True)
+    transfer_proof = models.FileField(upload_to='admissions/transfers/', storage=signed_storage, blank=True, null=True)
+    transfer_claimed_at = models.DateTimeField(null=True, blank=True)
+    transfer_checked_by = models.ForeignKey('users.User', on_delete=models.SET_NULL, null=True, blank=True,
+                                            related_name='+')
+    transfer_checked_at = models.DateTimeField(null=True, blank=True)
+    transfer_check_note = models.CharField(max_length=255, blank=True,
+                                           help_text='Why the school could not find the payment.')
 
     # Offer letter
     offer_sent_at = models.DateTimeField(null=True, blank=True)

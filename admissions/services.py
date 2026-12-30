@@ -411,3 +411,108 @@ def rank_applicants(tenant, school_class=None, statuses=None):
     for position, application in enumerate(ranked, start=1):
         application.rank = position
     return ranked
+
+
+# ─────────────────────────────────────────────────────────────────────────────
+# The application fee by bank transfer: the parent says they paid, the office confirms
+# ─────────────────────────────────────────────────────────────────────────────
+
+def _naira(amount):
+    return f'₦{amount:,.0f}' if amount is not None else '—'
+
+
+def claim_transfer(application, data, proof=None):
+    """The parent paid into the school's account (TransferClaimForm's cleaned data). The office is told."""
+    from django.urls import reverse
+    from django.utils import timezone
+
+    from notifications import services as notes
+    application.transfer_status = Application.TRANSFER_PENDING
+    application.transfer_payer = data['transfer_payer']
+    application.transfer_amount = data['transfer_amount']
+    application.transfer_date = data['transfer_date']
+    application.transfer_reference = (data.get('transfer_reference') or '').strip()
+    application.transfer_claimed_at = timezone.now()
+    application.transfer_checked_by, application.transfer_checked_at, application.transfer_check_note = None, None, ''
+    if proof:
+        if application.transfer_proof:
+            application.transfer_proof.delete(save=False)
+        application.transfer_proof.save(proof.name, proof, save=False)
+    application.save()
+    what = (f'{_naira(application.transfer_amount)} on {application.transfer_date:%d %b %Y} from '
+            f'{application.transfer_payer}' + (f', ref {application.transfer_reference}'
+                                               if application.transfer_reference else ''))
+    record_event(application, note=f'Parent says the application fee was paid by bank transfer: {what}.')
+    notes.to_admins(application.tenant, 'admission', f'Application fee transfer to confirm: {application.full_name}',
+                    body=f'{application.reference} · {what}',
+                    url=reverse('admissions:detail', args=[application.pk]),
+                    dedupe=f'adm-transfer:{application.pk}:{application.transfer_claimed_at:%Y%m%d%H%M%S}')
+    return application
+
+
+def confirm_transfer(application, actor):
+    """The money is in the school's account: the fee is paid."""
+    from django.utils import timezone
+    now = timezone.now()
+    application.fee_paid, application.fee_paid_at = True, now
+    application.fee_reference = application.transfer_reference or 'Bank transfer'
+    application.transfer_status = Application.TRANSFER_CONFIRMED
+    application.transfer_checked_by, application.transfer_checked_at = actor, now
+    application.save()
+    record_event(application, actor=actor,
+                 note=f'Bank transfer of {_naira(application.transfer_amount)} confirmed: application fee paid.')
+    _tell_parent_about_transfer(application)
+    return application
+
+
+def transfer_not_received(application, actor, note=''):
+    """The school could not find the payment: the parent sees why and can send the details again."""
+    from django.utils import timezone
+    application.transfer_status = Application.TRANSFER_NOT_RECEIVED
+    application.transfer_checked_by, application.transfer_checked_at = actor, timezone.now()
+    application.transfer_check_note = ' '.join((note or '').split())[:255]
+    application.save()
+    record_event(application, actor=actor, note='Bank transfer not found in the school\'s account'
+                                                + (f': {application.transfer_check_note}' if application.transfer_check_note else '.'))
+    _tell_parent_about_transfer(application)
+    return application
+
+
+def _tell_parent_about_transfer(application):
+    if application.parent_email:
+        from lms_project.tasks import run_in_background
+        run_in_background(email_transfer_outcome, application.pk, tenant=application.tenant)
+
+
+def email_transfer_outcome(application_id):
+    """Email the parent whether the school found their transfer (runs in the background)."""
+    from django.utils.html import escape
+
+    from communications.services import send_email
+    a = Application.objects.filter(pk=application_id).first()
+    if not a or not a.parent_email:
+        return 'nothing to send'
+    name = getattr(a.tenant, 'name', 'the school')
+    school = escape(name)
+    if a.transfer_status == Application.TRANSFER_CONFIRMED:
+        subject = f'{name}: application fee received for {a.full_name}'
+        body = (f'<p>We have received your transfer of <strong>{_naira(a.transfer_amount)}</strong> for the '
+                f'application of <strong>{escape(a.full_name)}</strong>. The application fee is now paid.</p>')
+    elif a.transfer_status == Application.TRANSFER_NOT_RECEIVED:
+        subject = f'{name}: we could not find your application fee transfer'
+        reason = f'<p>{escape(a.transfer_check_note)}</p>' if a.transfer_check_note else ''
+        body = (f'<p>We could not find your transfer of <strong>{_naira(a.transfer_amount)}</strong> for the '
+                f'application of <strong>{escape(a.full_name)}</strong> in the school\'s account.</p>{reason}'
+                f'<p>Please check the details and send them again from the application page, or contact the '
+                f'school office.</p>')
+    else:
+        return 'no outcome yet'
+    send_email(a.parent_email, subject, f"""<html><body style="font-family:Arial,sans-serif;color:#1c1917">
+<div style="max-width:600px;margin:0 auto;padding:20px">
+  <h2 style="margin:0 0 4px">{school}</h2>
+  <p>Dear {escape(a.parent_name or 'Parent/Guardian')},</p>
+  {body}
+  <p>Your reference: <strong>{escape(a.reference)}</strong></p>
+  <p>Regards,<br><strong>{school}</strong></p>
+</div></body></html>""", None)
+    return f'emailed {a.reference}'

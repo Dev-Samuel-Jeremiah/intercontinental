@@ -48,6 +48,14 @@
   </div>
   {% endwith %}
 
+  {% if application.fee_amount %}
+  <p class="help" style="margin-bottom:.7rem"><i class="bi bi-cash-coin"></i> Application fee ₦{{ application.fee_amount|floatformat:"0g" }}:
+    {% if application.fee_paid %}<b style="color:var(--green)">paid</b>
+    {% elif application.transfer_status == 'PENDING' %}<b style="color:var(--gold)">transfer awaiting confirmation</b>
+    {% elif application.transfer_status == 'NOT_RECEIVED' %}<b style="color:var(--red)">transfer not found</b> · <a href="{% url 'applied' application.reference %}">see why and send it again</a>
+    {% else %}<b style="color:var(--red)">not paid yet</b> · <a href="{% url 'applied' application.reference %}">how to pay</a>{% endif %}</p>
+  {% endif %}
+
   <p class="help">Applied on {{ application.created_at|date:"j F Y" }} · Last updated {{ application.updated_at|date:"j F Y" }}</p>
 </div>
 {% endif %}

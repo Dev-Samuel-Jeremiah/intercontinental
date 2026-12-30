@@ -1,0 +1,31 @@
+{% extends "admissions/public_base.html" %}
+{% block title %}I have paid the application fee{% endblock %}
+{% block body %}
+<div class="eyebrow">Application fee · {{ application.reference }}</div>
+<h1>I have <em>paid</em></h1>
+<p class="lead">Tell the school about your bank transfer for <strong style="color:var(--text)">{{ application.full_name }}</strong>. The school confirms it once the money is in its account, and the application page then says "Paid".</p>
+
+<div class="card" style="max-width:640px">
+  <h2>The school's account</h2>
+  <p class="hint" style="margin-bottom:.4rem">Not paid yet? Transfer ₦{{ application.fee_amount|floatformat:"0g" }} here first, using your reference as the narration.</p>
+  {% include "admissions/_bank_details.html" %}
+</div>
+
+<form method="post" enctype="multipart/form-data" class="card" style="max-width:640px" novalidate>
+  {% csrf_token %}
+  <h2>Your transfer</h2>
+  <p class="hint">As it shows on your bank app, receipt or SMS alert.</p>
+  {% if form.non_field_errors %}<div class="note" style="margin-bottom:1rem;color:var(--red)"><i class="bi bi-exclamation-circle" style="color:var(--red)"></i><div>{{ form.non_field_errors|join:" " }}</div></div>{% endif %}
+  <div class="grid">
+    {% include "admissions/_field.html" with f=form.transfer_payer full=True %}
+    {% include "admissions/_field.html" with f=form.transfer_amount %}
+    {% include "admissions/_field.html" with f=form.transfer_date %}
+    {% include "admissions/_field.html" with f=form.transfer_reference full=True help=True %}
+    {% include "admissions/_field.html" with f=form.transfer_proof full=True help=True %}
+  </div>
+  <div style="margin-top:1.4rem;display:flex;gap:.7rem;flex-wrap:wrap">
+    <button class="btn" type="submit"><i class="bi bi-send-check"></i> Send to the school</button>
+    <a class="btn ghost" href="{% url 'applied' application.reference %}"><i class="bi bi-arrow-left"></i> Back</a>
+  </div>
+</form>
+{% endblock %}

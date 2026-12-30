@@ -19,12 +19,12 @@ from django.utils.dateparse import parse_date, parse_datetime
 
 from users.models import Class, Student
 
-from .forms import AdmissionSettingsForm, ApplicationForm, DecisionForm
+from .forms import AdmissionSettingsForm, ApplicationForm, DecisionForm, TransferClaimForm
 from .models import Application, ApplicationDocument
-from .services import (change_status, enrol_applicant, find_sibling, funnel_counts,
-                       generate_reference, get_settings, paystack_configured,
+from .services import (change_status, claim_transfer, confirm_transfer, enrol_applicant, find_sibling,
+                       funnel_counts, generate_reference, get_settings, paystack_configured,
                        rank_applicants, record_event, schedule_exam, seats_left,
-                       start_fee_payment, verify_fee_payment)
+                       start_fee_payment, transfer_not_received, verify_fee_payment)
 
 
 def _staff_required(view):
@@ -117,9 +117,11 @@ def application_form(request, reference):
 
 
 def applied(request, reference):
-    """Confirmation page with the reference to keep."""
+    """Confirmation page with the reference to keep (and how to pay the application fee)."""
     application = get_object_or_404(Application, reference=reference)
-    return render(request, 'admissions/applied.html', {'application': application})
+    return render(request, 'admissions/applied.html', {
+        'application': application, 'settings_obj': get_settings(application.tenant),
+        'pays_online': paystack_configured()})
 
 
 def check_status(request):
@@ -132,7 +134,37 @@ def check_status(request):
         application = Application.objects.filter(reference=reference).first()
     return render(request, 'admissions/status.html', {
         'application': application, 'reference': reference, 'searched': searched,
+        'settings_obj': get_settings(application.tenant) if application else None,
     })
+
+
+def transfer_paid(request, reference):
+    """The parent has paid the application fee into the school's bank account: they say so here (with the
+    transfer's details and, if they like, the receipt), and the office confirms it once the money is in."""
+    application = get_object_or_404(Application, reference=reference)
+    settings_obj = get_settings(application.tenant)
+    if application.fee_paid or not application.fee_amount:
+        messages.info(request, 'The application fee for this application is already paid.')
+        return redirect('applied', reference=reference)
+    if not settings_obj.takes_transfers:
+        return redirect('applied', reference=reference)
+    if application.transfer_status == Application.TRANSFER_PENDING:
+        messages.info(request, 'You have already told the school about your transfer. It will be confirmed once '
+                               'the school finds it in its account.')
+        return redirect('applied', reference=reference)
+    if request.method == 'POST':
+        form = TransferClaimForm(request.POST, request.FILES)
+        if form.is_valid():
+            claim_transfer(application, form.cleaned_data, form.cleaned_data.get('transfer_proof'))
+            messages.success(request, 'Thank you. The school will confirm your payment once it is in its account, '
+                                      'and the status on this page will change to "Paid".')
+            return redirect('applied', reference=reference)
+    else:
+        form = TransferClaimForm(initial={'transfer_amount': application.fee_amount,
+                                          'transfer_payer': application.parent_name,
+                                          'transfer_date': timezone.localdate()})
+    return render(request, 'admissions/transfer.html', {
+        'application': application, 'settings_obj': settings_obj, 'form': form})
 
 
 
@@ -253,11 +285,24 @@ def application_detail(request, pk):
             return redirect('admissions:detail', pk=application.pk)
 
         if action == 'mark_fee_paid':
-            application.fee_paid = True
-            application.fee_reference = request.POST.get('fee_reference', '').strip()
-            application.save(update_fields=['fee_paid', 'fee_reference', 'updated_at'])
+            application.fee_paid, application.fee_paid_at = True, timezone.now()
+            application.fee_reference = request.POST.get('fee_reference', '').strip()[:80]
+            application.save(update_fields=['fee_paid', 'fee_paid_at', 'fee_reference', 'updated_at'])
             record_event(application, actor=request.user, note='Application fee marked as paid')
             messages.success(request, 'Application fee marked as paid.')
+            return redirect('admissions:detail', pk=application.pk)
+
+        if action in ('confirm_transfer', 'transfer_not_received'):
+            if application.fee_paid or application.transfer_status != Application.TRANSFER_PENDING:
+                messages.info(request, 'There is no transfer waiting to be confirmed.')
+            elif action == 'confirm_transfer':
+                confirm_transfer(application, request.user)
+                messages.success(request, 'Transfer confirmed: the application fee is paid.'
+                                          + (' The parent is told by email.' if application.parent_email else ''))
+            else:
+                transfer_not_received(application, request.user, request.POST.get('note', ''))
+                messages.success(request, 'Marked as not received. The parent sees it on the application page and '
+                                          'can send the details again.')
             return redirect('admissions:detail', pk=application.pk)
 
         if action == 'schedule_exam':
@@ -304,18 +349,34 @@ def application_detail(request, pk):
     })
 
 
+BANK_FIELDS = ('bank_name', 'account_name', 'account_number', 'transfer_note')
+
+
+def _settings_form(request, *args, **kwargs):
+    """The admission settings form. Where parents send money is the super administrator's to set: for everyone
+    else the bank account is shown but cannot be changed."""
+    form = AdmissionSettingsForm(*args, **kwargs)
+    if not request.user.is_superuser:
+        for name in BANK_FIELDS:
+            form.fields[name].disabled = True
+    return form
+
+
 @_staff_required
 def settings_page(request):
     settings_obj = get_settings(request.tenant)
     if request.method == 'POST':
-        form = AdmissionSettingsForm(request.POST, instance=settings_obj)
+        before = {name: getattr(settings_obj, name) for name in BANK_FIELDS}
+        form = _settings_form(request, request.POST, instance=settings_obj)
         if form.is_valid():
-            form.save()
+            saved = form.save()
+            if any(getattr(saved, name) != before[name] for name in BANK_FIELDS[:3]):
+                _bank_account_changed(request, saved, before)
             messages.success(request, 'Admission settings saved.')
             return redirect('admissions:settings')
         messages.error(request, 'Please check the form.')
     else:
-        form = AdmissionSettingsForm(instance=settings_obj)
+        form = _settings_form(request, instance=settings_obj)
 
     quotas = []
     for school_class in Class.objects.all().order_by('name'):
@@ -329,6 +390,23 @@ def settings_page(request):
         'form': form, 'settings_obj': settings_obj, 'quotas': quotas,
         'apply_url': request.build_absolute_uri('/apply/'),
     })
+
+
+def _bank_account_changed(request, settings_obj, before):
+    """Every administrator is told when the account parents pay into changes (and the security log keeps it)."""
+    from notifications import services as notes
+    from django.urls import reverse
+    now = (f'{settings_obj.bank_name} · {settings_obj.account_number} · {settings_obj.account_name}'
+           if settings_obj.takes_transfers else 'none (bank transfers turned off)')
+    was = ' · '.join(filter(None, (before['bank_name'], before['account_number'], before['account_name']))) or 'none'
+    who = request.user.get_full_name() or request.user.username
+    notes.to_admins(request.tenant, 'admission', 'Admission fee bank account changed',
+                    body=f'By {who}. Now: {now}. Before: {was}.', url=reverse('admissions:settings') + '#bank',
+                    actor=request.user)
+    from security.services import log_event                 # never raises
+    log_event('SETTINGS', f'Admission fee bank account changed to {now} (was {was})', request=request,
+              obj=settings_obj,
+              changes={name: [before[name], getattr(settings_obj, name)] for name in BANK_FIELDS[:3]})
 
 
 @_staff_required

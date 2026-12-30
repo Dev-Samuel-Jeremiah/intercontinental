@@ -164,8 +164,13 @@ class AdmissionSettingsForm(TenantScopedFormMixin, forms.ModelForm):
         model = AdmissionSettings
         fields = ['applications_open', 'session', 'application_fee', 'number_format',
                   'number_prefix', 'next_number', 'require_documents', 'instructions',
-                  'declaration_text', 'rules_text', 'fee_not_refundable']
+                  'declaration_text', 'rules_text', 'fee_not_refundable',
+                  'bank_name', 'account_name', 'account_number', 'transfer_note']
         widgets = {'instructions': forms.Textarea(attrs={'rows': 3}),
+                   'account_number': forms.TextInput(attrs={'inputmode': 'numeric', 'maxlength': 10,
+                                                            'placeholder': '10 digits', 'autocomplete': 'off'}),
+                   'bank_name': forms.TextInput(attrs={'placeholder': 'e.g. Zenith Bank'}),
+                   'account_name': forms.TextInput(attrs={'placeholder': 'As on the account'}),
                    'declaration_text': forms.Textarea(attrs={'rows': 6}),
                    'rules_text': forms.Textarea(attrs={'rows': 10})}
         labels = {
@@ -180,4 +185,54 @@ class AdmissionSettingsForm(TenantScopedFormMixin, forms.ModelForm):
             'declaration_text': 'Declaration the parent accepts',
             'rules_text': 'Part II — rules the parent accepts (one per line)',
             'fee_not_refundable': 'Say the registration fee is not refundable',
+            'bank_name': 'Bank',
+            'account_name': 'Account name',
+            'account_number': 'Account number',
+            'transfer_note': 'Note for parents (optional)',
         }
+        help_texts = {'transfer_note': 'For example: "Use the reference number as the narration."'}
+
+    def clean_account_number(self):
+        digits = ''.join(ch for ch in (self.cleaned_data.get('account_number') or '') if ch.isdigit())
+        if digits and len(digits) != 10:
+            raise forms.ValidationError('A Nigerian account number has 10 digits.')
+        return digits
+
+    def clean(self):
+        data = super().clean()
+        bank = [data.get('bank_name'), data.get('account_name'), data.get('account_number')]
+        if any(bank) and not all(bank):
+            raise forms.ValidationError('Fill in the bank, the account name and the account number together '
+                                        '(or leave all three empty to stop taking transfers).')
+        return data
+
+
+class TransferClaimForm(forms.Form):
+    """The parent says they have paid the application fee into the school's account."""
+    transfer_payer = forms.CharField(label='Name on the account you paid from', max_length=160)
+    transfer_amount = forms.DecimalField(label='Amount paid (₦)', min_value=1, max_digits=10, decimal_places=2)
+    transfer_date = forms.DateField(label='Date of the transfer', widget=forms.DateInput(attrs={'type': 'date'}))
+    transfer_reference = forms.CharField(label='Transfer reference or session ID', max_length=80, required=False,
+                                         help_text='On your bank app or SMS alert. It helps the school find the payment.')
+    transfer_proof = forms.FileField(label='Receipt or screenshot (optional)', required=False,
+                                     help_text='A PDF or a photo, up to 10 MB.')
+
+    def clean_transfer_payer(self):
+        return ' '.join(self.cleaned_data['transfer_payer'].split())
+
+    def clean_transfer_date(self):
+        from django.utils import timezone
+        day = self.cleaned_data['transfer_date']
+        if day > timezone.localdate():
+            raise forms.ValidationError('The date cannot be in the future.')
+        return day
+
+    def clean_transfer_proof(self):
+        upload = self.cleaned_data.get('transfer_proof')
+        if upload:
+            from users import records
+            try:
+                records.check_upload(upload)
+            except records.RecordError as problem:
+                raise forms.ValidationError(str(problem))
+        return upload

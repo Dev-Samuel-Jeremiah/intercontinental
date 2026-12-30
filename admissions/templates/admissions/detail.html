@@ -139,22 +139,47 @@
     </div>
 
     {% if application.fee_amount %}
-    <div class="panel">
-      <div class="panel-h"><h3><i class="bi bi-cash-coin"></i> Application fee</h3></div>
+    <div class="panel"{% if application.transfer_status == 'PENDING' and not application.fee_paid %} style="box-shadow:inset 0 0 0 1px rgba(244,190,80,.55)"{% endif %} id="fee">
+      <div class="panel-h"><h3><i class="bi bi-cash-coin"></i> Application fee</h3>
+        {% if application.fee_paid %}<span class="chip green">Paid</span>{% elif application.transfer_status == 'PENDING' %}<span class="chip amber">Transfer to confirm</span>{% else %}<span class="chip red">Not paid</span>{% endif %}</div>
       <div class="panel-b">
-        <p style="font-size:.88rem;color:var(--slate2);margin-bottom:.8rem">
-          ₦{{ application.fee_amount|floatformat:0 }} —
-          {% if application.fee_paid %}<span class="chip green">Paid</span>{% else %}<span class="chip red">Not paid</span>{% endif %}
-        </p>
-        {% if not application.fee_paid %}
+        <p style="font-size:.88rem;color:var(--slate2);margin-bottom:.8rem">₦{{ application.fee_amount|floatformat:"0g" }}
+          {% if application.fee_paid and application.fee_reference %}· reference {{ application.fee_reference }}{% endif %}
+          {% if application.fee_paid_at %}· paid {{ application.fee_paid_at|date:"j M Y" }}{% endif %}</p>
+
+        {% if application.transfer_status %}
+        <div style="border:1px solid var(--rim2);border-radius:12px;padding:.75rem .9rem;margin-bottom:.9rem;font-size:.84rem">
+          <div style="font-weight:700;color:var(--white);margin-bottom:.4rem"><i class="bi bi-bank"></i> Bank transfer the parent reported
+            <span class="hint" style="font-weight:400">· {{ application.transfer_claimed_at|date:"j M Y, g:i A" }}</span></div>
+          <div style="display:grid;grid-template-columns:auto 1fr;gap:.25rem .9rem;color:var(--slate2)">
+            <span>Amount</span><b style="color:var(--white)">₦{{ application.transfer_amount|floatformat:"0g" }}{% if application.transfer_amount != application.fee_amount %} <span class="chip amber" style="margin-left:.3rem">fee is ₦{{ application.fee_amount|floatformat:"0g" }}</span>{% endif %}</b>
+            <span>Date</span><b style="color:var(--white)">{{ application.transfer_date|date:"D j M Y" }}</b>
+            <span>Paid by</span><b style="color:var(--white)">{{ application.transfer_payer }}</b>
+            <span>Reference</span><b style="color:var(--white)">{{ application.transfer_reference|default:"—" }}</b>
+            <span>Narration</span><b style="color:var(--white)">{{ application.reference }}</b>
+            {% if application.transfer_proof %}<span>Receipt</span><a href="{{ application.transfer_proof.url }}" target="_blank" rel="noopener"><i class="bi bi-file-earmark-image"></i> Open the receipt</a>{% endif %}
+          </div>
+          {% if application.transfer_status != 'PENDING' %}<p class="adm-sub" style="margin:.6rem 0 0">{{ application.get_transfer_status_display }}{% if application.transfer_checked_by %} by {{ application.transfer_checked_by.get_full_name|default:application.transfer_checked_by.username }}{% endif %}{% if application.transfer_checked_at %}, {{ application.transfer_checked_at|date:"j M Y" }}{% endif %}{% if application.transfer_check_note %}: {{ application.transfer_check_note }}{% endif %}</p>{% endif %}
+        </div>
+        {% endif %}
+
+        {% if not application.fee_paid and application.transfer_status == 'PENDING' %}
+        <p class="adm-sub" style="margin-bottom:.7rem">Check the school's account for this payment, then:</p>
+        <div style="display:flex;gap:.5rem;flex-wrap:wrap;align-items:flex-start">
+          <form method="post">{% csrf_token %}<input type="hidden" name="action" value="confirm_transfer">
+            <button class="adm-btn adm-btn-gold" type="submit"><i class="bi bi-check2-circle"></i> Confirm: money received</button></form>
+          <details style="flex:1 1 220px"><summary class="adm-btn" style="list-style:none;cursor:pointer;display:inline-flex"><i class="bi bi-x-circle"></i> Not received</summary>
+            <form method="post" class="adm-form" style="margin-top:.6rem">{% csrf_token %}<input type="hidden" name="action" value="transfer_not_received">
+              <div><label>Tell the parent why (optional)</label><input type="text" name="note" maxlength="255" placeholder="e.g. No transfer of this amount on that date"></div>
+              <button class="adm-btn" type="submit">Send</button></form></details>
+        </div>
+        {% elif not application.fee_paid %}
         <form method="post" class="adm-form">
           {% csrf_token %}
           <input type="hidden" name="action" value="mark_fee_paid">
           <div><label>Teller / transfer reference</label><input type="text" name="fee_reference" placeholder="Optional"></div>
           <button class="adm-btn" type="submit"><i class="bi bi-check2"></i> Mark as paid</button>
         </form>
-        {% elif application.fee_reference %}
-        <p class="adm-sub">Reference: {{ application.fee_reference }}{% if application.fee_paid_at %} · {{ application.fee_paid_at|date:"j M Y" }}{% endif %}</p>
         {% endif %}
       </div>
     </div>

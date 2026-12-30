@@ -15,12 +15,31 @@
     <p class="help" style="margin-top:.8rem">Keep this. You'll need it to check your status.</p>
   </div>
 
+  {% if messages %}{% for m in messages %}<div class="note" style="max-width:460px;margin:1.2rem auto 0;text-align:left"><i class="bi bi-info-circle-fill"></i><div>{{ m }}</div></div>{% endfor %}{% endif %}
   {% if application.fee_amount and not application.fee_paid %}
-  <div class="card" style="max-width:420px;margin:1.2rem auto 0">
-    <h2 style="font-size:1.1rem">Application fee</h2>
-    <p class="hint" style="margin-bottom:1rem">₦{{ application.fee_amount|floatformat:0 }} is due for this application.</p>
-    <a class="btn" href="{% url 'pay_fee' application.reference %}" style="width:100%"><i class="bi bi-credit-card"></i> Pay online now</a>
-    <p class="help" style="margin-top:.7rem">Or pay at the school office and quote your reference.</p>
+  <div class="card" style="max-width:460px;margin:1.2rem auto 0;text-align:left">
+    <h2 style="font-size:1.1rem">Application fee: ₦{{ application.fee_amount|floatformat:"0g" }}</h2>
+    {% if application.transfer_status == 'PENDING' %}
+      <div class="note" style="margin-top:.6rem;background:rgba(244,190,80,.1);border-color:rgba(244,190,80,.35)">
+        <i class="bi bi-hourglass-split" style="color:var(--gold)"></i>
+        <div><b>Payment awaiting confirmation.</b> You told the school you paid ₦{{ application.transfer_amount|floatformat:"0g" }} by transfer on {{ application.transfer_date|date:"j M Y" }}. This page will say "Paid" once the school finds it in its account.</div></div>
+    {% else %}
+      {% if application.transfer_status == 'NOT_RECEIVED' %}
+      <div class="note" style="margin-top:.6rem;background:rgba(239,107,107,.1);border-color:rgba(239,107,107,.35)">
+        <i class="bi bi-exclamation-triangle-fill" style="color:var(--red)"></i>
+        <div><b>The school could not find your transfer</b> of ₦{{ application.transfer_amount|floatformat:"0g" }}.{% if application.transfer_check_note %} {{ application.transfer_check_note }}{% endif %} Check the details and send them again, or contact the school office.</div></div>
+      {% endif %}
+      {% if settings_obj.takes_transfers %}
+      <p class="hint" style="margin:.4rem 0 .2rem">Pay by bank transfer into the school's account, using your reference as the narration:</p>
+      {% include "admissions/_bank_details.html" %}
+      <a class="btn" href="{% url 'transfer_paid' application.reference %}" style="width:100%;margin-top:1rem"><i class="bi bi-check2-circle"></i> I have paid</a>
+      <p class="help" style="margin-top:.6rem">After the transfer, tap <b>I have paid</b> and give the transfer's details. The school confirms it once the money is in its account.</p>
+      {% endif %}
+      {% if pays_online %}
+      <a class="btn{% if settings_obj.takes_transfers %} ghost{% endif %}" href="{% url 'pay_fee' application.reference %}" style="width:100%;margin-top:.8rem"><i class="bi bi-credit-card"></i> Pay online with a card</a>
+      {% endif %}
+      <p class="help" style="margin-top:.7rem">{% if settings_obj.takes_transfers or pays_online %}Or pay{% else %}Pay{% endif %} at the school office and quote your reference.</p>
+    {% endif %}
   </div>
   {% elif application.fee_paid %}
   <div class="note" style="max-width:420px;margin:1.2rem auto 0;background:rgba(94,203,142,.1);border-color:rgba(94,203,142,.3);color:var(--green)">

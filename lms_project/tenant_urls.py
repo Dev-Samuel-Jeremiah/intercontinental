@@ -73,6 +73,7 @@ urlpatterns = [
     path('apply/<str:reference>/', admissions_views.applied, name='applied'),
     path('apply/<str:reference>/form/', admissions_views.application_form, name='application_form'),
     path('apply/<str:reference>/fee/', admissions_views.pay_fee, name='pay_fee'),
+    path('apply/<str:reference>/fee/transfer/', admissions_views.transfer_paid, name='transfer_paid'),
     path('apply/<str:reference>/fee/callback/', admissions_views.fee_callback, name='fee_callback'),
     path('settings/', include('tenants.settings_urls', namespace='school_settings')),
     path('app/', include('mobileapp.urls', namespace='mobileapp')),
